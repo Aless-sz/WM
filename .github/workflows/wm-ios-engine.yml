@@ -37,5 +37,5 @@ jobs:
           cargo build --locked
           cc -std=c11 -Wall -Wextra -Werror -Iinclude tests/abi.c target/debug/libwm_ios_engine.a -ldl -lpthread -lm -o target/wm-ios-abi
           target/wm-ios-abi
-          swiftc -swift-version 5 -I include tests/abi.swift -L target/debug -lwm_ios_engine -o target/wm-ios-swift
+          swiftc -swift-version 5 -I include tests/abi.swift -L target/debug -lwm_ios_engine -lm -ldl -lpthread -o target/wm-ios-swift
           target/wm-ios-swift

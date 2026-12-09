@@ -102,3 +102,7 @@ Partida `8bbbfe5cd1ffade0dabb15fabe5825ccd078e156`. Ajuste nativo UIKit: globo d
 ### 2026-12-09 · Capacidad de macOS y alternativa Intel
 
 El job original 148614708656 terminó cancelado sin ejecutar ningún paso. Las [anotaciones de GitHub](https://github.com/Aless-sz/WM/actions/runs/48391062510/job/148614708656) indican que ningún runner tomó el job y advierten de mayor espera en macOS ARM64. Eso no es un fallo de Xcode. Se solicita una prueba en `macos-15-intel`, [runner estándar para repositorios públicos](https://docs.github.com/en/actions/reference/runners/github-hosted-runners); no usa un runner de pago. El [job Linux de la revisión visual](https://github.com/Aless-sz/WM/actions/runs/48395976677/job/148632355312) aprobó el parseo Swift del controlador UIKit y la suite de políticas. Parsear no comprueba APIs UIKit ni interacción. Un resultado Intel tampoco sustituirá pruebas de ARM64 o iPhone.
+
+### 2026-12-09 · Primer enlace Swift en CI
+
+El [primer run del motor](https://github.com/Aless-sz/WM/actions/runs/48395895207/job/148632066405) pasó 4/4 pruebas Rust y el cliente C en Ubuntu. Swift importó el module map y llegó al enlace, donde falló por símbolos matemáticos (`log`, `exp`, `tanh` y variantes float) sin resolver. Se agregan las mismas bibliotecas de sistema que en el cliente C (`m`, `dl`, `pthread`) a la invocación Swift de Linux. Pendiente verificar el run de corrección; no se cambia el contrato C ni la app iOS.
