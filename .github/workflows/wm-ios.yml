@@ -32,7 +32,7 @@ jobs:
         working-directory: ios
         run: |
           swiftc --version
-          swiftc -frontend -parse Keyboard/KeyboardViewController.swift Keyboard/WMEmojiPanel.swift Keyboard/WMThemeGallery.swift Keyboard/WMNativeGlide.swift Keyboard/WMGlideGesture.swift App/WMAlessApp.swift App/WMInformationViews.swift App/WMQuickCalcView.swift App/WMUnicodeInspectorView.swift UITests/WMKeyboardExtensionTests.swift UITests/WMKeyboardTestPanelTests.swift
+          swiftc -frontend -parse Keyboard/KeyboardViewController.swift Keyboard/WMEmojiPanel.swift Keyboard/WMThemeGallery.swift Keyboard/WMNativeGlide.swift Keyboard/WMGlideGesture.swift App/WMAlessApp.swift App/WMSettingsHome.swift App/WMInformationViews.swift App/WMQuickCalcView.swift App/WMUnicodeInspectorView.swift UITests/WMKeyboardExtensionTests.swift UITests/WMKeyboardTestPanelTests.swift
           swiftc -swift-version 5 Keyboard/WMEditingPolicy.swift Keyboard/WMSuggestionPolicy.swift Keyboard/WMThemeMode.swift Keyboard/WMSpaceCursor.swift Keyboard/WMToolbarOrder.swift Keyboard/WMKeyboardDimensions.swift Keyboard/WMKeyboardLanguage.swift Keyboard/WMGlideSession.swift App/WMAIPrototype.swift App/WMQuickCalc.swift App/WMUnicodeInspector.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
           "$RUNNER_TEMP/wm-policy-tests"
 

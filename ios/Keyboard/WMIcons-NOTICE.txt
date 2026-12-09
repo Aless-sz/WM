@@ -1,0 +1,6 @@
+Material Symbols Outlined, Copyright Google LLC, Apache License 2.0.
+https://github.com/google/material-design-icons
+Ported as template SVG assets without path changes from the generated WM Keyboard
+core/icons/src/main/java/com/wasimaster/wmkeyboard/core/icons/symbols/
+outlined/Icons.kt and automirrored/outlined/Icons.kt, revision
+8fec63065cfb119b59cfb3848b82443821103695. See bundled apache-2.0.txt.

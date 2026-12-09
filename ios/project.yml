@@ -13,7 +13,9 @@ targets:
     platform: iOS
     sources:
       - path: App
-        excludes: [Info.plist]
+        excludes: [Info.plist, Fonts]
+      - path: App/Fonts
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aless.wm.ios
@@ -29,7 +31,9 @@ targets:
       Release: Engine/KeyboardBridge.xcconfig
     sources:
       - path: Keyboard
-        excludes: [Info.plist]
+        excludes: [Info.plist, WMIcons-NOTICE.txt]
+      - path: Keyboard/WMIcons-NOTICE.txt
+        buildPhase: resources
       - path: Engine/WM-MIT-NOTICE.txt
         buildPhase: resources
       - path: Engine/AOSP-NOTICE.txt

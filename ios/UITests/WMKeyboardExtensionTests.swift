@@ -22,9 +22,20 @@ final class WMKeyboardExtensionTests: XCTestCase {
         let editor = element("wm.test.text", in: app)
         XCTAssertTrue(editor.waitForExistence(timeout: 8))
         editor.tap()
-        try selectWMAless(in: app)
+        try selectWMAless(in: app, focusedField: editor)
+        // Recover an open panel left from an earlier interrupted case before
+        // checking the language. All interactions still use the actual UI.
+        if button("wm.k.settings.back", in: app).exists {
+            try tapVisible(button("wm.k.settings.back", in: app), in: app)
+        }
+        if button("wm.k.done", in: app).exists {
+            try tapVisible(button("wm.k.done", in: app), in: app)
+        }
+        if button("wm.k.emoji.close", in: app).exists {
+            try tapVisible(button("wm.k.emoji.close", in: app), in: app)
+        }
         if !button("wm.k.letter.ñ", in: app).exists {
-            button("wm.k.settings", in: app).tap()
+            try tapVisible(button("wm.k.settings", in: app), in: app)
             let languages = button("wm.k.settings.language", in: app)
             try reveal(languages, in: app, withinKeyboard: true)
             languages.tap()
@@ -61,13 +72,12 @@ final class WMKeyboardExtensionTests: XCTestCase {
 
     func test03AutocorrectionIndependentlyOfSuggestions() throws {
         let (app, editor) = try openHost()
-        try option("Corregir al pulsar espacio: sí", changeTo: "Corregir al pulsar espacio: no", in: app)
+        try writingOptions(suggestions: true, correction: false, in: app)
         try keys("gracais", in: app)
         action("space", in: app).tap()
         assertValue("gracais ", editor)
         erase(8, in: app)
-        try option("Sugerencias locales: sí", changeTo: "Sugerencias locales: no", in: app)
-        try option("Corregir al pulsar espacio: no", changeTo: "Corregir al pulsar espacio: sí", in: app)
+        try writingOptions(suggestions: false, correction: true, in: app)
         try keys("gracais", in: app)
         assertValue("gracais", editor)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wm.k.suggestion.")).firstMatch.exists)
@@ -255,6 +265,17 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertEqual((editor.value as? String)?.filter { $0 == "7" }.count, 1)
         action("symbols", in: app).tap()
         XCTAssertEqual(app.buttons.matching(identifier: "wm.k.letter.7").count, 1)
+        let symbolRows = ["7", "=", "@", "*"].map { button("wm.k.letter." + $0, in: app) }
+        for key in symbolRows {
+            XCTAssertTrue(key.waitForExistence(timeout: 5), "Missing Android symbol-row anchor")
+        }
+        let heights = symbolRows.map { $0.frame.midY } + [action("space", in: app).frame.midY]
+        for (above, below) in zip(heights, heights.dropFirst()) {
+            XCTAssertLessThan(above, below, "Expected Android primary symbol page order")
+        }
+        try tapVisible(symbolRows[2], in: app)
+        XCTAssertEqual((editor.value as? String)?.filter { $0 == "@" }.count, 1)
+        snapshot("SYMBOLS", activity: "Android primary symbol rows and real @ insertion")
         action("symbols", in: app).tap()
         try option("Fila numérica: sí", changeTo: "Fila numérica: no", in: app)
         XCTAssertFalse(digit.exists)
@@ -268,6 +289,9 @@ final class WMKeyboardExtensionTests: XCTestCase {
 
     func test10DismissalAndPrivateFields() throws {
         let (app, _) = try openHost()
+        // Test suppression with both features actually enabled; don’t inherit
+        // a disabled suggestion strip from an earlier independent case.
+        try writingOptions(suggestions: true, correction: true, in: app)
         // Drag downward through the keyboard. A tap on the close control is not a gesture test.
         let start = button("wm.k.settings", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let finish = action("space", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -277,7 +301,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         let url = element("wm.test.url", in: app)
         try reveal(url, in: app)
         url.tap()
-        try selectWMAless(in: app)
+        try selectWMAless(in: app, focusedField: url)
         try keys("gracais", in: app)
         assertValue("gracais", url)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wm.k.suggestion.")).firstMatch.exists)
@@ -289,7 +313,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         let email = element("wm.test.email", in: app)
         try reveal(email, in: app)
         email.tap()
-        try selectWMAless(in: app)
+        try selectWMAless(in: app, focusedField: email)
         try keys("gracais", in: app)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wm.k.suggestion.")).firstMatch.exists)
         assertValue("gracais", email)
@@ -306,7 +330,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
 
     func test11EnglishLayout() throws {
         let (app, editor) = try openHost()
-        button("wm.k.settings", in: app).tap()
+        try tapVisible(button("wm.k.settings", in: app), in: app)
         let languages = button("wm.k.settings.language", in: app)
         try reveal(languages, in: app, withinKeyboard: true)
         languages.tap()
@@ -357,20 +381,91 @@ final class WMKeyboardExtensionTests: XCTestCase {
         button("wm.k.done", in: app).tap()
     }
 
-    private func reveal(_ item: XCUIElement, in app: XCUIApplication, withinKeyboard: Bool = false) throws {
-        let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: withinKeyboard ? 0.90 : 0.73))
-        let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.52, dy: withinKeyboard ? 0.70 : 0.37))
-        for _ in 0..<7 {
-            if item.exists && item.isHittable { return }
-            low.press(forDuration: 0.05, thenDragTo: high)
+    private func writingOptions(suggestions: Bool, correction: Bool, in app: XCUIApplication) throws {
+        try tapVisible(button("wm.k.settings", in: app), in: app)
+        let writing = button("wm.k.settings.writing", in: app)
+        try reveal(writing, in: app, withinKeyboard: true)
+        try tapVisible(writing, in: app)
+        for (id, title, expected) in [
+            ("suggestions", "Sugerencias locales: ", suggestions),
+            ("correction", "Corregir al pulsar espacio: ", correction)
+        ] {
+            let option = button("wm.k.editor." + id, in: app)
+            let wanted = title + (expected ? "sí" : "no")
+            let opposite = title + (expected ? "no" : "sí")
+            try reveal(option, in: app, withinKeyboard: true)
+            if option.label != wanted {
+                XCTAssertEqual(option.label, opposite, "Unexpected writing option state")
+                try tapVisible(option, in: app)
+            }
+            let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", wanted), object: option)
+            XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
         }
-        if !withinKeyboard {
-            for _ in 0..<5 {
-                if item.exists && item.isHittable { return }
-                high.press(forDuration: 0.05, thenDragTo: low)
+        try tapVisible(button("wm.k.settings.back", in: app), in: app)
+        try tapVisible(button("wm.k.done", in: app), in: app)
+    }
+
+    private func canTap(_ item: XCUIElement, in app: XCUIApplication) -> Bool {
+        guard item.exists else { return false }
+        let frame = item.frame
+        guard !frame.isEmpty, !frame.isNull, !frame.isInfinite else { return false }
+        let viewport = app.frame.insetBy(dx: 1, dy: 2)
+        let visible = viewport.intersection(frame)
+        return visible.width >= min(frame.width, 22) && visible.height >= min(frame.height, 16)
+            && viewport.contains(CGPoint(x: frame.midX, y: frame.midY))
+    }
+
+    private func coordinate(_ point: CGPoint, in app: XCUIApplication) -> XCUICoordinate {
+        let origin = app.frame.origin
+        return app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: point.x - origin.x, dy: point.y - origin.y))
+    }
+
+    private func tapVisible(_ item: XCUIElement, in app: XCUIApplication) throws {
+        let onScreen = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in self.canTap(item, in: app) },
+                                                 object: nil)
+        guard XCTWaiter.wait(for: [onScreen], timeout: 6) == .completed,
+              canTap(item, in: app) else {
+            let location = item.exists ? String(describing: item.frame) : "unavailable"
+            _ = try XCTUnwrap(nil as XCUIElement?, "Control outside app viewport: \(item.identifier) \(location)")
+            return
+        }
+        let frame = item.frame
+        // Remote keyboard buttons sometimes have valid visible geometry but
+        // AX's scroll-to-visible action returns a negative hit point.
+        coordinate(CGPoint(x: frame.midX, y: frame.midY), in: app).tap()
+    }
+
+    private func reveal(_ item: XCUIElement, in app: XCUIApplication, withinKeyboard: Bool = false) throws {
+        for step in 0..<(withinKeyboard ? 10 : 12) {
+            let onScreen = canTap(item, in: app)
+            if onScreen && item.isHittable { return }
+            let frame = app.frame
+            let toolbar = button("wm.k.hide", in: app)
+            let toolbarFrame = toolbar.exists ? toolbar.frame : .null
+            let top = withinKeyboard && !toolbarFrame.isEmpty
+                ? max(frame.minY + 30, toolbarFrame.maxY + 8)
+                : frame.minY + frame.height * (withinKeyboard ? 0.70 : 0.37)
+            let bottom = frame.minY + frame.height * (withinKeyboard ? 0.94 : 0.73)
+            guard bottom - top > 36 else { break }
+            let y1 = top + (bottom - top) * 0.18
+            let y2 = bottom - (bottom - top) * 0.12
+            let x = frame.midX
+            let tapHigh = coordinate(CGPoint(x: x, y: y1), in: app)
+            let tapLow = coordinate(CGPoint(x: x, y: y2), in: app)
+            // Reopening settings starts at the top; after a rerender its old
+            // scroll position may be preserved. Search in both directions.
+            let itemFrame = item.exists ? item.frame : .null
+            let shouldScrollUp = !itemFrame.isEmpty && itemFrame.midY < y1
+                ? false : (step < (withinKeyboard ? 6 : 7) || (!itemFrame.isEmpty && itemFrame.midY > y2))
+            if shouldScrollUp {
+                tapLow.press(forDuration: 0.05, thenDragTo: tapHigh)
+            } else {
+                tapHigh.press(forDuration: 0.05, thenDragTo: tapLow)
             }
         }
-        _ = try XCTUnwrap(nil as XCUIElement?, "Could not reveal \(item.identifier)")
+        let location = item.exists ? String(describing: item.frame) : "unavailable"
+        _ = try XCTUnwrap(nil as XCUIElement?, "Could not reveal \(item.identifier) \(location)")
     }
 
     private func assertValue(_ value: String, _ field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
@@ -462,7 +557,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         return nil
     }
 
-    private func selectWMAless(in app: XCUIApplication) throws {
+    private func selectWMAless(in app: XCUIApplication, focusedField: XCUIElement) throws {
         let marker = button("wm.k.hide", in: app)
         let next = NSPredicate(format: "label IN[c] %@ OR identifier IN[c] %@",
                                ["Next keyboard", "Switch Keyboard", "Globe", "Cambiar teclado"],
@@ -473,6 +568,21 @@ final class WMKeyboardExtensionTests: XCTestCase {
         var openedSystemEmoji = false
         var triedSystemMenu = false
         var triedSemanticWM = false
+        var refocused = false
+
+        func settled(_ timeout: TimeInterval) -> Bool {
+            let reachable = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in self.canTap(marker, in: app) }, object: nil)
+            return XCTWaiter.wait(for: [reachable], timeout: timeout) == .completed
+        }
+
+        func restoreFocusIfNeeded() throws {
+            guard !refocused, canTap(focusedField, in: app),
+                  !keyboard.exists || (marker.exists && !canTap(marker, in: app)) else { return }
+            refocused = true
+            print("WM selection: refocusing the same public host field after a hidden or off-screen keyboard")
+            try tapVisible(focusedField, in: app)
+        }
 
         func visible(_ query: XCUIElementQuery, _ predicate: NSPredicate) -> XCUIElement? {
             for control in query.matching(predicate).allElementsBoundByIndex {
@@ -495,9 +605,9 @@ final class WMKeyboardExtensionTests: XCTestCase {
             return nil
         }
 
-        if marker.waitForExistence(timeout: 2) { return }
-        for _ in 0..<4 {
-            if marker.exists { return }
+        if settled(3) { return }
+        for _ in 0..<5 {
+            if canTap(marker, in: app) { return }
             // iOS 26.2 can expose an initial "emoji" key that opens Apple's
             // emoji panel. There, the button label "Next keyboard" has value
             // "WM-Aless". Prefer that observed transition over a generic tap.
@@ -512,7 +622,8 @@ final class WMKeyboardExtensionTests: XCTestCase {
                 openedSystemEmoji = true
                 control = emojiKey
             } else {
-                if marker.waitForExistence(timeout: 2) { return }
+                try restoreFocusIfNeeded()
+                if settled(3) { return }
                 continue
             }
             let visible = control.frame.intersection(app.frame)
@@ -540,8 +651,11 @@ final class WMKeyboardExtensionTests: XCTestCase {
                 print("WM selection route: visible bounds center")
                 point.tap()
             }
-            if marker.waitForExistence(timeout: targetsWM ? 8 : 4) { return }
-            print("WM selection: extension marker absent; system keyboard present: \(keyboard.exists)")
+            if settled(targetsWM ? 8 : 4) { return }
+            print("WM selection: extension marker not within viewport; system keyboard present: \(keyboard.exists)")
+            let wasRefocused = refocused
+            try restoreFocusIfNeeded()
+            if !wasRefocused, refocused, settled(3) { return }
         }
         print(app.debugDescription)
         _ = try XCTUnwrap(nil as XCUIElement?, "Unable to select WM-Aless via a verified visible system control")

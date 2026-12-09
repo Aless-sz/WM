@@ -4,6 +4,11 @@ set -euo pipefail
 app=${1:?Pass the path to the simulator-built WMAless.app}
 extension="$app/PlugIns/WMKeyboardExtension.appex"
 test -d "$extension"
+cmp App/Fonts/inter_regular.ttf "$app/inter_regular.ttf"
+cmp App/Fonts/manrope_bold.ttf "$app/manrope_bold.ttf"
+cmp App/Fonts/WMFonts-OFL.txt "$app/WMFonts-OFL.txt"
+cmp Keyboard/WMIcons-NOTICE.txt "$extension/WMIcons-NOTICE.txt"
+test -s "$extension/Assets.car"
 cmp ../app/src/main/assets/layouts/es_latam.wmlayout.json "$extension/es_latam.wmlayout.json"
 cmp Engine/WM-MIT-NOTICE.txt "$extension/WM-MIT-NOTICE.txt"
 
@@ -117,7 +122,7 @@ import json, pathlib, re, sys
 directory = pathlib.Path(sys.argv[1])
 manifest = directory / "manifest.json"
 if not manifest.is_file(): sys.exit(0)
-allowed = {"LIGHT", "SUGGESTION", "DARK", "URL", "EMOJI", "ICONS", "AUTOCORRECTION", "THEME", "LOCALE", "GLIDE", "ENGLISH"}
+allowed = {"LIGHT", "SUGGESTION", "DARK", "URL", "EMOJI", "ICONS", "AUTOCORRECTION", "THEME", "LOCALE", "GLIDE", "ENGLISH", "SYMBOLS"}
 def items(obj):
     if isinstance(obj, list):
         for val in obj: yield from items(val)

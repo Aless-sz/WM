@@ -175,12 +175,29 @@ check("keyboard height setting wraps", WMKeyboardSize.standard.next == .tall && 
 let sizedKeyboard = WMKeyboardDimensions(size: .standard, expandedSpacing: true, insetSides: true)
 check("narrow keyboard doesn't lose width for side margins", sizedKeyboard.edgeInset(availableWidth: 320) == 4)
 check("invalid viewport stays at base margin", sizedKeyboard.edgeInset(availableWidth: .infinity) == 4)
-check("roomy keyboard applies selected dimensions", sizedKeyboard.edgeInset(availableWidth: 390) == 10 && sizedKeyboard.columnGap == 6 && sizedKeyboard.rowGap == 7)
-check("theme corner editor cycles bounded styles", WMKeyCorners.standard.radius == 10 && WMKeyCorners.square.next.radius == 15)
+check("roomy keyboard applies selected dimensions", sizedKeyboard.edgeInset(availableWidth: 390) == 10 && sizedKeyboard.columnGap == 7 && sizedKeyboard.rowGap == 8)
+check("theme corner editor cycles bounded styles", WMKeyCorners.standard.radius == 8 && WMKeyCorners.square.next.radius == 15)
 check("French chooses a separate dictionary", WMKeyboardLanguage.french.suggestionLanguage == .french && WMKeyboardLanguage.esLatam.suggestionLanguage == .spanish)
 check("French AZERTY letter rows match original", WMKeyboardLanguage.frenchRows == ["azertyuiop", "qsdfghjklm", "wxcvbn'"])
 check("French holds preserve accented characters", WMKeyboardLanguage.frenchHolds["e"]?.contains("é") == true && WMKeyboardLanguage.frenchHolds["c"]?.contains("ç") == true)
-check("extended symbols retain alternate operators", WMKeyboardLanguage.extendedHolds["="]?.contains("≠") == true && WMKeyboardLanguage.extendedSymbolRows[1].contains("€"))
+let androidSymbols = WMKeyboardLanguage.esLatam.symbolGrid(extended: false, numberRow: true)
+check("WM Android symbols show the digit, filler, punctuation, and controls rows in order",
+      androidSymbols.map { $0.map(\.title).joined() } == ["1234567890", "=\\<>[]{}|~", "@#$%&-+()/", "*\"':;!?"])
+check("Android digit holds preserve punctuation, superscripts, subscripts and fractions",
+      androidSymbols[0][7].holds == ["*", "⁸", "₈", "⅛", "⅜", "⅝", "⅞"])
+let compactSymbols = WMKeyboardLanguage.esLatam.symbolGrid(extended: false, numberRow: false)
+check("Hidden filler row has one accessible first alternate per digit",
+      compactSymbols.count == 3 && compactSymbols[0].compactMap { $0.holds.first } == WMKeyboardLanguage.symbolFillRow.map(\.title))
+let secondarySymbols = WMKeyboardLanguage.french.symbolGrid(extended: true, numberRow: true)
+let compactSecondarySymbols = WMKeyboardLanguage.french.symbolGrid(extended: true, numberRow: false)
+check("Extended symbols retain comparison row, euro, and deduplicated hidden alternatives",
+      secondarySymbols[0].map(\.title) == WMKeyboardLanguage.symbolComparisonRow.map(\.title)
+      && secondarySymbols[2].map(\.title).contains("€")
+      && compactSecondarySymbols[0][0].holds == ["←", "⟵", "↔"]
+      && compactSecondarySymbols[0].last?.holds == ["≠", "≈", "≤", "≥", "∆", "≫"])
+check("French swaps the currency key but retains the original dollar hold",
+      WMKeyboardLanguage.french.symbolGrid(extended: false, numberRow: false)[1][2].title == "€"
+      && WMKeyboardLanguage.french.symbolGrid(extended: false, numberRow: false)[1][2].holds.first == "$")
 check("offline calculator accepts decimal comma and signed operands", (try? WMQuickCalc.calculate("-1,5", .multiply, "2")) == "-3")
 check("offline calculator division returns exact result for sample", (try? WMQuickCalc.calculate("3", .divide, "4")) == "0.75")
 check("offline calculator rejects expressions and large input", (try? WMQuickCalc.calculate("1+2", .add, "3")) == nil

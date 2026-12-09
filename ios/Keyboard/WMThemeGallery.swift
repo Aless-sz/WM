@@ -3,7 +3,9 @@ import UIKit
 /// Flat colors adapted from Android ThemeSpec.kt's built-in families.
 /// Seeds are exact; adaptive siblings blend in sRGB instead of Compose's color space.
 enum WMThemePreset: String, CaseIterable {
-    case automatic, ocean, snow, forest, sunset, berry, mint, rose, sand
+    case automatic, ocean, snow, forest, sunset, berry, mint, rose, sand, pitchBlack, allBlack
+
+    var isAlwaysDark: Bool { self == .pitchBlack || self == .allBlack }
 
     var title: String {
         switch self {
@@ -16,12 +18,14 @@ enum WMThemePreset: String, CaseIterable {
         case .mint: return "Menta"
         case .rose: return "Rosa"
         case .sand: return "Arena"
+        case .pitchBlack: return "Negro profundo"
+        case .allBlack: return "Todo negro"
         }
     }
 
     private var seed: UInt32 {
         switch self {
-        case .automatic: return 0x4C8DF6
+        case .automatic, .pitchBlack, .allBlack: return 0x4C8DF6
         case .ocean: return 0x3B82C4
         case .snow: return 0x5B7DB1
         case .forest: return 0x3E8E5A
@@ -41,6 +45,17 @@ enum WMThemePreset: String, CaseIterable {
             return .init(board: wmRGB(dark ? 0x1F1F1F : 0xDBDBDB), key: key, text: text,
                          modifier: blue, modifierText: .white, enter: blue, enterText: .white,
                          space: key, spaceText: text, accent: blue)
+        }
+        if self == .pitchBlack || self == .allBlack {
+            // The Android Ocean family's AMOLED variants are dark intrinsically.
+            let ink = wmRGB(0xE9E9EE)
+            let modifier = wmRGB(0x101216)
+            return .init(board: .black, key: wmRGB(0x1A1C21), text: ink,
+                         modifier: modifier, modifierText: ink,
+                         enter: self == .allBlack ? modifier : wmRGB(seed),
+                         enterText: self == .allBlack ? ink : .black,
+                         space: modifier, spaceText: ink, accent: wmRGB(0x82AFF9),
+                         toolFill: wmRGB(0x1E2025))
         }
         let text = wmRGB(dark ? 0xE9E9EE : 0x1B1C20)
         let key = dark ? wmBlend(0x2B2D34, seed, 0.12) : .white
@@ -68,6 +83,17 @@ struct WMThemePalette {
     let space: UIColor
     let spaceText: UIColor
     let accent: UIColor
+    private let explicitToolFill: UIColor?
+    var toolFill: UIColor { explicitToolFill ?? modifier }
+
+    init(board: UIColor, key: UIColor, text: UIColor, modifier: UIColor, modifierText: UIColor,
+         enter: UIColor, enterText: UIColor, space: UIColor, spaceText: UIColor,
+         accent: UIColor, toolFill: UIColor? = nil) {
+        self.board = board; self.key = key; self.text = text
+        self.modifier = modifier; self.modifierText = modifierText
+        self.enter = enter; self.enterText = enterText; self.space = space
+        self.spaceText = spaceText; self.accent = accent; explicitToolFill = toolFill
+    }
 }
 
 private func wmLinear(_ channel: Double) -> Double {

@@ -5,59 +5,13 @@ struct WMAlessApp: App {
     var body: some Scene {
         WindowGroup {
             NavigationStack {
-                Form {
-                    Section("Activar teclado") {
-                        Text("Ajustes → General → Teclado → Teclados → Añadir nuevo teclado → WM-Aless.")
-                        Text("Usa el globo para cambiar de teclado.")
-                    }
-                    Section("Prueba") {
-                        NavigationLink {
-                            WMKeyboardTestView()
-                        } label: {
-                            Label("Probar escritura", systemImage: "keyboard")
-                        }
-                        .accessibilityIdentifier("wm.open-keyboard-test")
-                    }
-                    Section("Personalización") {
-                        Text("Abre Ajustes en la barra del teclado para cambiar tema, color, forma, animación y espaciado.")
-                        Text("Los ajustes se guardan dentro de la extensión, sin acceso completo.")
-                    }
-                    Section("Herramientas locales") {
-                        NavigationLink {
-                            WMQuickCalcView()
-                        } label: {
-                            Label("Calculadora", systemImage: "plus.forwardslash.minus")
-                        }
-                        .accessibilityIdentifier("wm.open-calculator")
-                        NavigationLink {
-                            WMUnicodeInspectorView()
-                        } label: {
-                            Label("Inspector Unicode", systemImage: "character")
-                        }
-                        .accessibilityIdentifier("wm.open-unicode")
-                    }
-                    Section("Datos y ayuda") {
-                        NavigationLink {
-                            WMPrivacyView()
-                        } label: {
-                            Label("Privacidad", systemImage: "lock.shield")
-                        }
-                        .accessibilityIdentifier("wm.open-privacy")
-                        NavigationLink {
-                            WMAboutView()
-                        } label: {
-                            Label("Acerca de", systemImage: "info.circle")
-                        }
-                        .accessibilityIdentifier("wm.open-about")
-                    }
-                }
-                .navigationTitle("WM-Aless")
+                WMSettingsHome()
             }
         }
     }
 }
 
-private struct WMKeyboardTestView: View {
+struct WMKeyboardTestView: View {
     private enum Field: Hashable { case text, email, url, secure }
 
     @Environment(\.scenePhase) private var scenePhase

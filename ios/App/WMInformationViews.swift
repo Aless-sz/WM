@@ -2,35 +2,69 @@ import SwiftUI
 
 struct WMPrivacyView: View {
     var body: some View {
-        Form {
-            Section("Acceso del teclado") {
-                Label("No solicita acceso completo", systemImage: "lock.shield")
-                Text("No hay conexión a internet, micrófono, historial del portapapeles ni aprendizaje persistente en la extensión.")
+        WMSettingsPage {
+            WMSettingsHeading(title: "Privacidad", subtitle: "Qué puede leer el teclado y dónde se guardan sus ajustes.",
+                              symbol: "lock.shield", accent: WMSettingsPalette.blue)
+            WMSettingsGroup("Acceso del teclado") {
+                WMSettingsCard(position: .only) {
+                    WMSettingsRow(title: "No solicita acceso completo",
+                                  subtitle: "No hay conexión a internet, micrófono, historial del portapapeles ni aprendizaje persistente en la extensión.",
+                                  symbol: "lock.shield", accent: WMSettingsPalette.blue)
+                }
             }
-            Section("Texto y sugerencias") {
-                Text("Las sugerencias y la autocorrección son independientes y vienen apagadas. Si las activas, el motor local solo usa contexto de escritura en campos compatibles.")
-                Text("iOS sustituye el teclado personalizado en campos seguros. Prueba esta separación con datos ficticios en el panel de escritura.")
+            WMSettingsGroup("Texto y sugerencias") {
+                WMSettingsCard(position: .first) {
+                    WMSettingsRow(title: "Escritura local",
+                                  subtitle: "Las sugerencias y la autocorrección son independientes y vienen apagadas. Si las activas, el motor local solo usa contexto en campos compatibles.",
+                                  symbol: "keyboard", accent: WMSettingsPalette.accent)
+                }
+                WMSettingsCard(position: .last) {
+                    WMSettingsRow(title: "Campos seguros",
+                                  subtitle: "iOS sustituye el teclado personalizado en campos seguros. Prueba esta separación con datos ficticios en el panel de escritura.",
+                                  symbol: "lock", accent: WMSettingsPalette.blue)
+                }
             }
-            Section("Ajustes") {
-                Text("Los datos de prueba se limpian al cerrar el panel. Las preferencias del teclado se guardan en su propio espacio y no se leen desde esta aplicación.")
+            WMSettingsGroup("Ajustes") {
+                WMSettingsCard(position: .only) {
+                    WMSettingsRow(title: "Espacios separados",
+                                  subtitle: "Los datos de prueba se limpian al cerrar el panel. Las preferencias se guardan en la extensión y esta app no las lee.",
+                                  symbol: "square.stack", accent: WMSettingsPalette.green)
+                }
             }
         }
         .navigationTitle("Privacidad")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
 struct WMAboutView: View {
     var body: some View {
-        Form {
-            Section("WM-Aless") {
-                LabeledContent("Versión", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
-                Text("Port de WM Keyboard de Wasi Master (MIT).")
+        WMSettingsPage {
+            WMSettingsHeading(title: "Acerca de", subtitle: "Versión, licencias y avisos de código abierto.",
+                              symbol: "info.circle", accent: WMSettingsPalette.accent)
+            WMSettingsGroup("WM-Aless") {
+                WMSettingsCard(position: .first) {
+                    WMSettingsRow(title: "Versión",
+                                  subtitle: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—",
+                                  symbol: "info.circle", accent: WMSettingsPalette.accent)
+                }
+                WMSettingsCard(position: .last) {
+                    WMSettingsRow(title: "WM Keyboard", subtitle: "Port de WM Keyboard de Wasi Master (MIT).",
+                                  symbol: "keyboard", accent: WMSettingsPalette.blue)
+                }
             }
-            Section("Recursos originales") {
-                Text("Distribución Español (Latinoamérica) de WM Keyboard.")
-                Text("Lista AOSP de español con licencia Apache 2.0; los avisos se incluyen en la extensión instalada.")
+            WMSettingsGroup("Recursos originales") {
+                WMSettingsCard(position: .first) {
+                    WMSettingsRow(title: "Distribuciones", subtitle: "Español (Latinoamérica), inglés QWERTY y francés AZERTY.",
+                                  symbol: "globe", accent: WMSettingsPalette.blue)
+                }
+                WMSettingsCard(position: .last) {
+                    WMSettingsRow(title: "Listas de palabras", subtitle: "Listas AOSP de español, inglés y francés (Apache 2.0). Los avisos se incluyen en la extensión instalada.",
+                                  symbol: "character.book.closed", accent: WMSettingsPalette.green)
+                }
             }
         }
         .navigationTitle("Acerca de")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

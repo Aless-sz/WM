@@ -36,7 +36,7 @@ enum WMThemeMode: String, CaseIterable {
 
 /// Safe subset of Android's role-based theme editing: opaque, bundled swatches only.
 enum WMThemeColorRole: String, CaseIterable {
-    case board, letters, modifiers, space, enter
+    case board, letters, modifiers, space, enter, toolbar
 
     var label: String {
         switch self {
@@ -45,12 +45,13 @@ enum WMThemeColorRole: String, CaseIterable {
         case .modifiers: return "Modificadores"
         case .space: return "Espacio"
         case .enter: return "Intro"
+        case .toolbar: return "Herramientas"
         }
     }
 }
 
 enum WMThemeSwatch: String, CaseIterable {
-    case preset, blue, green, amber, violet, graphite
+    case preset, blue, green, amber, violet, graphite, lavender
 
     var label: String {
         switch self {
@@ -60,6 +61,7 @@ enum WMThemeSwatch: String, CaseIterable {
         case .amber: return "ámbar"
         case .violet: return "violeta"
         case .graphite: return "grafito"
+        case .lavender: return "lavanda"
         }
     }
 
@@ -71,6 +73,7 @@ enum WMThemeSwatch: String, CaseIterable {
         case .amber: return 0xE07B39
         case .violet: return 0x8859BF
         case .graphite: return 0x454955
+        case .lavender: return 0xD2BCFA
         }
     }
 

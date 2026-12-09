@@ -40,7 +40,7 @@ enum WMKeyCorners: String {
         case .round: return "muy redondeado"
         }
     }
-    var radius: Double { self == .square ? 2 : (self == .round ? 15 : 10) }
+    var radius: Double { self == .square ? 2 : (self == .round ? 15 : 8) }
 
     var next: WMKeyCorners {
         switch self {
@@ -56,8 +56,8 @@ struct WMKeyboardDimensions {
     var expandedSpacing = false
     var insetSides = false
 
-    var columnGap: Double { expandedSpacing ? 6 : 4 }
-    var rowGap: Double { expandedSpacing ? 7 : 5 }
+    var columnGap: Double { expandedSpacing ? 7 : 5 }
+    var rowGap: Double { expandedSpacing ? 8 : 6 }
 
     func edgeInset(availableWidth: Double) -> Double {
         // Never narrow an already small extension; keep the row accessible.

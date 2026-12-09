@@ -162,3 +162,8 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 
 - [Run 48420316466](https://github.com/Aless-sz/WM/actions/runs/48420316466/job/148719472819): predicción «graci» → «gracias» al tocar y glide con inserción solo tras aceptar, verificados en el teclado real. También pasaron emoji, oscuro/rotación, galería y barra, dimensiones/AZERTY/€, espacio y fila numérica. El preset visual no comprueba personalización de los cinco colores ni el símbolo prueba el diccionario francés.
 - Pendientes: autocorrección positiva (XCTest no alcanzó el ajuste), escritura inglesa (Ajustes fuera de alcance de AX), globo estable y caso de campos privados. El selector funcionó intermitentemente; no sustituye la comprobación en iPhone físico.
+
+### Paridad visual Android, primer tramo
+
+- [Comparación con fuentes y brechas](VISUAL_PARITY.md): símbolos primarios y alternantes desde código original, herramientas circulares e iconos Material, dos temas AMOLED, personalización por rol y navegación agrupada. Pendientes: verificación de captura de la misma página, popup animado de Android, geometría exacta por modo y port de todos los editores compatibles.
+- No se habilitan portapapeles, música integrada, red, permisos ni acceso completo. Los ajustes de la app y la extensión no se sincronizan por sandbox. Se conserva la cobertura previa de predicción y glide separada del nuevo CI.
