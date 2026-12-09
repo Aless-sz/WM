@@ -22,6 +22,14 @@ struct WMAlessApp: App {
                         Text("Abre Ajustes en la barra del teclado para cambiar tema, color, forma, animación y espaciado.")
                         Text("Los ajustes se guardan dentro de la extensión, sin acceso completo.")
                     }
+                    Section("Herramientas locales") {
+                        NavigationLink {
+                            WMQuickCalcView()
+                        } label: {
+                            Label("Calculadora", systemImage: "plus.forwardslash.minus")
+                        }
+                        .accessibilityIdentifier("wm.open-calculator")
+                    }
                     Section("Datos y ayuda") {
                         NavigationLink {
                             WMPrivacyView()

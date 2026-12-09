@@ -105,3 +105,12 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 | Galería | Original + ocho paletas con semillas de Android. Vista previa UIKit, modo claro/oscuro independiente y selección persistente. | Aún sin prueba visual real. No equivalencia exacta de Compose, edición de colores por rol, texturas ni packs. |
 | Barra | Fijar, ocultar y mover Emojis, Flechas y Números/Símbolos. Restablecimiento confirmado, sin mover Ajustes, Ocultar ni el globo. | Validación de orden en Swift y XCTest preparada; falta drag and drop y toolbox completo. |
 | Gestos | Ajuste para deslizar hacia abajo y ocultar, separado de deslizar espacio para mover cursor. Botón manual independiente. | Pendiente prueba real del gesto; no hay pad 2D, glide ni asignación por duración y zona. |
+
+### Dimensiones, idioma, caracteres y herramientas (inicial)
+
+- ARM64 antes de este checkpoint: compilación cruzada iOS/simulador y enlace Rust comprobados; no prueba en dispositivo. Swift del checkpoint previo: 80/80. El panel de la app pasó escritura ficticia y navegación; el selector corregido del teclado sigue pendiente.
+- Apariencia y dimensiones: tres radios, borde y animación en editor básico; tres alturas adaptadas, separación y margen lateral acotados. Sin editor de geometría libre, fondos ni importación. UIKit pendiente.
+- Escritura: ajustes de corrección, sugerencias, espacio y gestos agrupados; todavía no hay aprendizaje persistente.
+- Idiomas y caracteres: AZERTY francés original con pulsaciones largas, euro y página de símbolos extendida; Rust y diccionario solo en español. Sin tecla muerta, layouts de usuario ni varios diccionarios.
+- Herramientas: calculadora básica local en la app, no dentro de la extensión. Pendientes las herramientas avanzadas compatibles.
+- Glide: [diseño de puente y pruebas](GLIDE_ROADMAP.md), no implementado ni probado.

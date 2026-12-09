@@ -5,6 +5,7 @@ app=${1:?Pass the path to the simulator-built WMAless.app}
 extension="$app/PlugIns/WMKeyboardExtension.appex"
 test -d "$extension"
 cmp ../app/src/main/assets/layouts/es_latam.wmlayout.json "$extension/es_latam.wmlayout.json"
+cmp Engine/WM-MIT-NOTICE.txt "$extension/WM-MIT-NOTICE.txt"
 
 python3 - "$app" "$extension" <<'PY'
 from pathlib import Path
