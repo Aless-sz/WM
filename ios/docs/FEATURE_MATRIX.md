@@ -151,3 +151,9 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 
 - Las compilaciones Apple verifican y empaquetan corpus originales AOSP de US English y francés (hasta 30.000 y 45.000 palabras frecuentes, respectivamente). Seleccionar el idioma elige exclusivamente su diccionario local para sugerencias y corrección conservadora; no hay mezcla entre idiomas, servicios externos ni aprendizaje persistente.
 - Español conserva su corpus, incluida ñ, y sigue siendo el único con glide. Los nuevos corpus son de palabras sueltas; no cubren apóstrofos, frases ni todas las variantes regionales. No se afirma que la calidad, latencia o memoria en iPhone físico estén validadas.
+
+### Verificación CI de léxicos y piloto Apple
+
+- Inglés/francés: pasa el puente de producción Swift/Rust con las listas originales empaquetadas y 10 pruebas Rust con los tres corpus. Escritura de la extensión con estos idiomas aún sin evidencia de simulador.
+- IA: [piloto de enlace aprobado](https://github.com/Aless-sz/WM/actions/runs/48420316491), ARM64 para iOS y x86_64 para simulador, conservando iOS 16.0 y aislado en la app. No hay motor en el teclado, inferencia, instalación, modelos ni mediciones en dispositivo.
+- [XCTest 48416050654](https://github.com/Aless-sz/WM/actions/runs/48416050654/job/148704302185): la activación bloqueó las pruebas nuevas de escritura antes de ejercitarlas. No confundir con un fallo demostrado del motor; sin capturas nuevas.
