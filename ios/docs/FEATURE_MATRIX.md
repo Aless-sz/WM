@@ -167,3 +167,9 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 
 - [Comparación con fuentes y brechas](VISUAL_PARITY.md): símbolos primarios y alternantes desde código original, herramientas circulares e iconos Material, dos temas AMOLED, personalización por rol y navegación agrupada. Pendientes: verificación de captura de la misma página, popup animado de Android, geometría exacta por modo y port de todos los editores compatibles.
 - No se habilitan portapapeles, música integrada, red, permisos ni acceso completo. Los ajustes de la app y la extensión no se sincronizan por sandbox. Se conserva la cobertura previa de predicción y glide separada del nuevo CI.
+
+### Herramientas y edición con perfil visual iPhone 14 Pro
+
+- Menú flotante de alternantes portado con pulsar/deslizar/cancelar y reducción de movimiento. Composición de teclas muertas sigue pendiente. No se usa la antigua UIMenu de iOS para alternantes.
+- Caja de herramientas: calculadora Decimal en el teclado con inserción voluntaria, cursor, símbolos, emoji y personalización. No se simulan ni habilitan herramientas que requieran red, multimedia o portapapeles.
+- Editor: radios por tipo y vista previa; pantalla de tema de app independiente y guía de activación funcional. Todo pendiente de validación UIKit. El perfil del simulador no representa rendimiento ni privacidad del dispositivo físico.

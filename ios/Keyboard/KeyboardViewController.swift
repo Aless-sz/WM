@@ -16,6 +16,21 @@ private struct WMLayout: Decodable {
 }
 
 final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDelegate {
+    private lazy var alternatesPopup = WMAlternatesPopup(host: view, theme: { [weak self] in
+        guard let self else { return nil }
+        return WMAlternatesPopup.Style(
+            surface: self.palette?.key ?? (self.dark ? UIColor(white: 0.19, alpha: 1) : .white),
+            ink: self.palette?.text ?? (self.dark ? .white : .black),
+            selected: self.palette?.modifier ?? (self.dark ? UIColor(white: 0.37, alpha: 1) : UIColor(white: 0.80, alpha: 1)),
+            selectedInk: self.palette?.modifierText ?? (self.dark ? .white : .black),
+            cornerRadius: CGFloat(self.shapeOverrides.radius(for: .popup, baseKeyRadius: self.corners.radius)),
+            animate: self.animateKeys)
+    }, displayed: { [weak self] glyph in
+        guard let self, self.shifted, !self.symbols else { return glyph }
+        return glyph.uppercased()
+    }, onOpen: { [weak self] in self?.invalidateGlide(cancelTouch: true) },
+       onInsert: { [weak self] glyph in self?.insert(glyph) })
+
     private var glideOptIn = false
     private var glide: WMGlideGesture?
     private var glideLetters: [(button: UIButton, label: String, holds: [String])] = []
@@ -35,6 +50,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var themeMode: WMThemeMode = .system
     private var themePreset: WMThemePreset = .automatic
     private var themeOverrides = WMThemeOverrides()
+    private var shapeOverrides = WMThemeShapeOverrides()
     private var palette: WMThemePalette?
     private var spaceCursor = WMSpaceCursor()
     private var draggingSpace = false
@@ -56,7 +72,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var strongerKeyContrast = false
     private var animateKeys = true
     private var punctuationSpace = true
-    private enum SettingsPanel { case root, toolbox, toolbar, themes, themeEditor, dimensions, writing, language }
+    private enum SettingsPanel { case root, toolbox, toolboxCalculator, toolboxCursor, toolbar, themes, themeEditor, dimensions, writing, language }
     private var settingsPanel = SettingsPanel.root
     private var confirmingToolbarReset = false
     private var showingSettings = false
@@ -82,6 +98,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(cursorDrag, forKey: "wm.cursorDrag")
         prefs.set(themePreset.rawValue, forKey: "wm.themePreset")
         prefs.set(themeOverrides.stored, forKey: "wm.themeOverrides")
+        prefs.set(shapeOverrides.stored, forKey: "wm.shapeOverrides")
         prefs.set(themeMode.rawValue, forKey: "wm.themeMode")
         prefs.set(accent, forKey: "wm.accent")
         prefs.set(strongerKeyContrast, forKey: "wm.strongerKeyContrast")
@@ -104,6 +121,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let priorDark = Bundle.main.bundleIdentifier.flatMap { prefs.persistentDomain(forName: $0)?["wm.dark"] as? Bool }
         themePreset = prefs.string(forKey: "wm.themePreset").flatMap(WMThemePreset.init(rawValue:)) ?? .automatic
         themeOverrides = WMThemeOverrides(stored: prefs.dictionary(forKey: "wm.themeOverrides") as? [String: String] ?? [:])
+        shapeOverrides = WMThemeShapeOverrides(stored: prefs.dictionary(forKey: "wm.shapeOverrides") as? [String: Int] ?? [:])
         themeMode = WMThemeMode.restore(prefs.string(forKey: "wm.themeMode"), legacyDark: priorDark)
         prefs.register(defaults: ["wm.accent": 0, "wm.rounded": true,
                                   "wm.animation": true, "wm.cornerHints": true, "wm.punctuationSpace": true, "wm.cursorDrag": true, "wm.toolbarCursorArrows": true, "wm.numberRow": false, "wm.swipeToHide": true])
@@ -180,6 +198,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         super.viewDidLayoutSubviews()
         if view.bounds.size != lastKeyboardSize {
             lastKeyboardSize = view.bounds.size
+            alternatesPopup.dismiss()
             invalidateGlide(cancelTouch: true)
         }
         let inset = CGFloat(sizing.edgeInset(availableWidth: Double(view.bounds.width)))
@@ -199,6 +218,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
         guard isViewLoaded, !editingLocally, !draggingSpace else { return }
+        alternatesPopup.dismiss()
         invalidateGlide(cancelTouch: true)
         if renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji { render() }
         else { refreshSuggestions() }
@@ -207,16 +227,19 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     override func selectionDidChange(_ textInput: UITextInput?) {
         super.selectionDidChange(textInput)
         guard isViewLoaded, !editingLocally, !draggingSpace else { return }
+        alternatesPopup.dismiss()
         invalidateGlide(cancelTouch: true)
     }
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
+        if isViewLoaded { alternatesPopup.dismiss() }
         invalidateGlide(cancelTouch: true)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        alternatesPopup.dismiss()
         invalidateGlide(cancelTouch: true)
         glide?.isEnabled = false
         draggingSpace = false
@@ -471,7 +494,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private func toolbarArtwork(_ icon: String) -> UIImage? {
         let original = ["square.grid.2x2": "grid", "face.smiling": "emoji", "gearshape": "settings",
                         "delete.left": "backspace", "return.left": "return", "chevron.down": "hide",
-                        "arrow.left": "left", "arrow.right": "right", "globe": "globe"]
+                        "arrow.left": "left", "arrow.right": "right", "globe": "globe",
+                        "plus.forwardslash.minus": "calculate", "number": "functions",
+                        "arrow.left.and.right": "cursor", "slider.horizontal.3": "tune"]
         if let name = original[icon], let image = UIImage(named: "wm-" + name) {
             return image.withRenderingMode(.alwaysTemplate)
         }
@@ -483,12 +508,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let face = UIView()
         face.isUserInteractionEnabled = false
         face.translatesAutoresizingMaskIntoConstraints = false
-        if let colors = themeOverrides[.toolbar].colors, let button = control as? UIButton {
+        let toolRadius = shapeOverrides.radius(for: .tool, baseKeyRadius: corners.radius)
+        if toolRadius > 0, let colors = themeOverrides[.toolbar].colors, let button = control as? UIButton {
             button.tintColor = colors.ink
             button.setTitleColor(colors.ink, for: .normal)
         }
         face.backgroundColor = themeOverrides[.toolbar].colors?.fill ?? palette?.toolFill ?? (dark ? UIColor(white: 0.15, alpha: 1) : UIColor(white: 0.91, alpha: 1))
-        face.layer.cornerRadius = 18
+        face.layer.cornerRadius = CGFloat(toolRadius)
+        face.isHidden = toolRadius == 0
         control.insertSubview(face, at: 0)
         NSLayoutConstraint.activate([
             face.centerXAnchor.constraint(equalTo: control.centerXAnchor),
@@ -523,6 +550,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
 
     private func render() {
+        alternatesPopup.dismiss()
         dark = themePreset.isAlwaysDark || themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
         updateKeyboardHeight()
         invalidateGlide(cancelTouch: true)
@@ -565,10 +593,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let backID = nested ? "wm.k.settings.back" : (showingSettings ? "wm.k.done" : "wm.k.settings")
         let settingsControl = button(backTitle, identifier: backID, icon: showingSettings ? nil : "gearshape") { [weak self] in
             guard let self else { return }
+            let fromTool = self.settingsPanel == .toolboxCalculator || self.settingsPanel == .toolboxCursor
             if !nested || self.settingsPanel == .toolbox { self.showingSettings.toggle() }
             self.confirmingToolbarReset = false
             self.settingsScroll = nil
-            self.settingsPanel = .root
+            self.settingsPanel = fromTool ? .toolbox : .root
             self.showingEmoji = false
             self.render()
         }
@@ -619,27 +648,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         stack.addArrangedSubview(toolbar)
         toolbar.heightAnchor.constraint(equalToConstant: showingSettings ? 36 : 40).isActive = true
         if showingSettings {
-            if settingsPanel == .toolbox {
-                let emoji = button("Emojis", identifier: "wm.k.toolbox.emoji") { [weak self] in
-                    guard let self, self.allowsEmoji else { return }
-                    self.settingsPanel = .root
-                    self.showingSettings = false
-                    self.showingEmoji = true
-                    self.render()
-                }
-                emoji.isEnabled = emojiAllowed
-                let numbers = button("Números y símbolos", identifier: "wm.k.toolbox.symbols") { [weak self] in
-                    guard let self else { return }
-                    self.settingsPanel = .root
-                    self.showingSettings = false
-                    self.symbols = true
-                    self.extendedSymbols = false
-                    self.render()
-                }
-                let pin = button("Personalizar barra", identifier: "wm.k.toolbox.customize") { [weak self] in
-                    self?.openSettingsPanel(.toolbar)
-                }
-                addSettingsScroll([emoji, numbers, pin], offset: settingsOffset)
+            if settingsPanel == .toolbox || settingsPanel == .toolboxCalculator || settingsPanel == .toolboxCursor {
+                renderToolbox(offset: settingsOffset)
                 return
             }
             if settingsPanel == .toolbar {
@@ -690,6 +700,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 guard let self else { return }
                 self.themePreset = .automatic
                 self.themeOverrides = WMThemeOverrides()
+                self.shapeOverrides = WMThemeShapeOverrides()
                 self.themeMode = .system
                 self.dark = self.themeMode.resolvesDark(systemDark: self.traitCollection.userInterfaceStyle == .dark)
                 self.accent = 0
@@ -806,6 +817,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                     b.backgroundColor = palette.space
                     b.setTitleColor(palette.spaceText, for: .normal)
                 }
+                let shapeRole = WMThemeShapeRole.keyRole(action: action)
+                b.layer.cornerRadius = CGFloat(shapeOverrides.radius(for: shapeRole, baseKeyRadius: corners.radius))
                 let colorRole: WMThemeColorRole?
                 switch action {
                 case "enter": colorRole = .enter
@@ -860,8 +873,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                     glideLetters.append((b, item.label, item.longPress ?? []))
                 }
                 if let values = item.longPress, !values.isEmpty {
-                    b.menu = UIMenu(children: values.map { value in UIAction(title: value) { [weak self] _ in self?.insert(value) } })
-                    b.showsMenuAsPrimaryAction = false
+                    alternatesPopup.register(b, glyphs: values)
                     if cornerHints, let hint = values.first, hint.count <= 2 {
                         let label = UILabel()
                         label.text = hint
@@ -887,6 +899,99 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         }
         refreshSuggestions()
     }
+    private func renderToolbox(offset: CGPoint?) {
+        if settingsPanel == .toolboxCalculator, allowsEmoji {
+            let calculator = WMKeyboardCalculatorView(
+                ink: palette?.text ?? (dark ? UIColor.white : UIColor.black),
+                fill: palette?.key ?? (dark ? UIColor(white: 0.18, alpha: 1) : UIColor.white),
+                accent: palette?.accent ?? accentColor,
+                cornerRadius: CGFloat(corners.radius),
+                insertResult: { [weak self] value in
+                    guard let self, self.settingsPanel == .toolboxCalculator, self.allowsEmoji else { return }
+                    self.editDocument { self.textDocumentProxy.insertText(value) }
+                    self.showingSettings = false
+                    self.settingsPanel = .root
+                    self.render()
+                })
+            addSettingsScroll([calculator], offset: offset)
+            return
+        }
+        if settingsPanel == .toolboxCursor, allowsEmoji {
+            let left = button("Izquierda", identifier: "wm.k.toolbox.cursor.left", icon: "arrow.left") { [weak self] in
+                guard let self, self.allowsEmoji else { return }
+                self.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1)
+            }
+            let right = button("Derecha", identifier: "wm.k.toolbox.cursor.right", icon: "arrow.right") { [weak self] in
+                guard let self, self.allowsEmoji else { return }
+                self.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1)
+            }
+            // These controls never read, select, copy or persist surrounding text.
+            addSettingsScroll([toolboxRow([left, right])], offset: offset)
+            return
+        }
+        var tools: [UIView] = []
+        if allowsEmoji {
+            tools.append(toolboxTile("Emojis", icon: "face.smiling", id: "emoji") { [weak self] in
+                guard let self, self.allowsEmoji else { return }
+                self.settingsPanel = .root
+                self.showingSettings = false
+                self.showingEmoji = true
+                self.shifted = false
+                self.render()
+            })
+            tools.append(toolboxTile("Calculadora", icon: "plus.forwardslash.minus", id: "calculator") { [weak self] in
+                guard let self, self.allowsEmoji else { return }
+                self.openSettingsPanel(.toolboxCalculator)
+            })
+            tools.append(toolboxTile("Cursor", icon: "arrow.left.and.right", id: "cursor") { [weak self] in
+                guard let self, self.allowsEmoji else { return }
+                self.openSettingsPanel(.toolboxCursor)
+            })
+        }
+        tools.append(toolboxTile("Símbolos", icon: "number", id: "symbols") { [weak self] in
+            guard let self else { return }
+            self.settingsPanel = .root
+            self.showingSettings = false
+            self.symbols = true
+            self.extendedSymbols = false
+            self.render()
+        })
+        tools.append(toolboxTile("Editar barra", icon: "slider.horizontal.3", id: "customize") { [weak self] in
+            self?.openSettingsPanel(.toolbar)
+        })
+        let rows = stride(from: 0, to: tools.count, by: 3).map { index in
+            let slice = Array(tools[index..<min(index + 3, tools.count)])
+            return toolboxRow(slice + (slice.count..<3).map { _ in UIView() })
+        }
+        addSettingsScroll(rows, offset: offset)
+    }
+
+    private func toolboxRow(_ tiles: [UIView]) -> UIStackView {
+        let row = UIStackView(arrangedSubviews: tiles)
+        row.spacing = 6
+        row.distribution = .fillEqually
+        return row
+    }
+
+    private func toolboxTile(_ title: String, icon: String, id: String, action: @escaping () -> Void) -> UIView {
+        let tile = button(title, identifier: "wm.k.toolbox." + id, action: action)
+        var configuration = UIButton.Configuration.plain()
+        configuration.title = title
+        configuration.image = toolbarArtwork(icon)
+        configuration.imagePlacement = .top
+        configuration.imagePadding = 4
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 2, bottom: 7, trailing: 2)
+        configuration.baseForegroundColor = palette?.text ?? (dark ? .white : .black)
+        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var transformed = incoming
+            transformed.font = .systemFont(ofSize: 13, weight: .medium)
+            return transformed
+        }
+        tile.configuration = configuration
+        tile.heightAnchor.constraint(greaterThanOrEqualToConstant: 58).isActive = true
+        return tile
+    }
+
     private func openSettingsPanel(_ panel: SettingsPanel) {
         settingsScroll = nil
         settingsPanel = panel
@@ -954,7 +1059,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 ("Pistas de caracteres: " + (cornerHints ? "sí" : "no"), "hints", { $0.cornerHints.toggle() }),
                 ("Letras grandes: " + (largeKeyLabels ? "sí" : "no"), "keyfont", { $0.largeKeyLabels.toggle() }),
                 ("Contraste reforzado: " + (strongerKeyContrast ? "sí" : "no"), "contrast", { $0.strongerKeyContrast.toggle() }),
-                ("Restablecer estilo de teclas", "style.reset", { $0.corners = .standard; $0.keyOutline = false; $0.largeKeyLabels = false; $0.strongerKeyContrast = false; $0.cornerHints = true; $0.animateKeys = true })
+                ("Restablecer estilo de teclas", "style.reset", { $0.corners = .standard; $0.shapeOverrides = WMThemeShapeOverrides(); $0.keyOutline = false; $0.largeKeyLabels = false; $0.strongerKeyContrast = false; $0.cornerHints = true; $0.animateKeys = true })
             ]
         case .writing:
             settings = [
@@ -977,18 +1082,29 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                  { $0.themeOverrides.cycle(role) })
             }
             settings.append(("Restablecer colores", "color.reset", { $0.themeOverrides = WMThemeOverrides() }))
+            settings += WMThemeShapeRole.allCases.map { role in
+                let value = shapeOverrides[role].map { "\($0) pt" } ?? "heredado"
+                return ("Radio · " + role.label + ": " + value, "shape." + role.rawValue,
+                        { $0.shapeOverrides.cycle(role) })
+            }
+            settings.append(("Restablecer radios", "shape.reset", { $0.shapeOverrides = WMThemeShapeOverrides() }))
         }
         var rows: [UIView] = settings.map { entry in
-            button(entry.title, identifier: "wm.k.editor." + entry.id) { [weak self] in
+            let row = button(entry.title, identifier: "wm.k.editor." + entry.id) { [weak self] in
                 guard let self else { return }
                 entry.change(self)
                 self.persist()
                 self.render()
             }
+            if entry.id.hasPrefix("shape."), entry.id != "shape.reset" {
+                row.accessibilityHint = "Cambia el radio y actualiza la vista previa."
+            }
+            return row
         }
         if panel == .themeEditor {
             rows.insert(themePreset.palette(dark: dark, originalAccent: accentColor)
-                .editorPreview(overrides: themeOverrides, dark: dark, strongerContrast: strongerKeyContrast), at: 0)
+                .editorPreview(overrides: themeOverrides, shapes: shapeOverrides, baseKeyRadius: corners.radius,
+                               dark: dark, strongerContrast: strongerKeyContrast), at: 0)
         }
         addSettingsScroll(rows, offset: offset)
     }

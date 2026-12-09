@@ -23,6 +23,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 8))
         editor.tap()
         try selectWMAless(in: app, focusedField: editor)
+        print("WM VIEWPORT: \(Int(app.frame.width))x\(Int(app.frame.height)) UIKit points (portrait)")
         // Recover an open panel left from an earlier interrupted case before
         // checking the language. All interactions still use the actual UI.
         if button("wm.k.settings.back", in: app).exists {
@@ -50,7 +51,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         let (app, editor) = try openHost()
         try keys("ñ", in: app)
         assertValue("ñ", editor)
-        snapshot("ICONS", activity: "Custom ñ key inserted Spanish character with native toolbar icons")
+        snapshot("ICONS", activity: "WM letter layout after real ñ insertion")
         print("WM VERIFIED: system globe selected WM-Aless; its ñ key inserted ñ.")
     }
 
@@ -125,6 +126,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
     func test05EmojiPanel() throws {
         let (app, editor) = try openHost()
         try keys("ñ", in: app)
+        snapshot("LETTERS", activity: "WM letter layout before opening the emoji panel")
         let openEmoji = button("wm.k.emoji.open", in: app)
         openEmoji.tap()
         let grin = button("wm.k.emoji.smileys.0", in: app)
@@ -176,6 +178,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         let (app, _) = try openHost()
         // Preferences are changed through the actual keyboard extension.
         button("wm.k.settings", in: app).tap()
+        snapshot("KSETTINGS", activity: "Real extension settings after opening from the keyboard")
         let gallery = button("wm.k.settings.themes", in: app)
         try reveal(gallery, in: app, withinKeyboard: true)
         gallery.tap()
@@ -345,6 +348,38 @@ final class WMKeyboardExtensionTests: XCTestCase {
 
     private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    func test12ToolboxCalculatorInsertsOnlyOnRequest() throws {
+        let (app, editor) = try openHost()
+        let before = editor.value as? String
+        let toolbox = button("wm.k.toolbox", in: app)
+        try tapVisible(toolbox, in: app)
+        let calculator = button("wm.k.toolbox.calculator", in: app)
+        XCTAssertTrue(calculator.waitForExistence(timeout: 5))
+        snapshot("TOOLBOX", activity: "Android-style tool grid with working local actions")
+        try tapVisible(calculator, in: app)
+        for key in ["2", "add", "3", "equals"] {
+            try tapVisible(button("wm.k.calc." + key, in: app), in: app)
+        }
+        let display = element("wm.k.calc.display", in: app)
+        XCTAssertTrue(display.waitForExistence(timeout: 5))
+        XCTAssertEqual(display.label, "5")
+        XCTAssertEqual(editor.value as? String, before)
+        try tapVisible(button("wm.k.calc.insert", in: app), in: app)
+        assertValue("5", editor)
+        print("WM VERIFIED: toolbox calculator inserted 5 only after explicit request.")
+    }
+
+    func test13LongPressInsertsOriginalAlternate() throws {
+        let (app, editor) = try openHost()
+        try option("Fila numérica: no", changeTo: "Fila numérica: sí", in: app)
+        let digit = button("wm.k.letter.1", in: app)
+        XCTAssertTrue(digit.waitForExistence(timeout: 5))
+        digit.press(forDuration: 0.65)
+        assertValue("!", editor)
+        print("WM VERIFIED: long press on original number row inserted ! without inserting 1.")
+        try option("Fila numérica: sí", changeTo: "Fila numérica: no", in: app)
     }
 
     private func button(_ id: String, in app: XCUIApplication) -> XCUIElement {

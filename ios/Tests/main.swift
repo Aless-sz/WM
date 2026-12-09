@@ -282,7 +282,23 @@ check("Theme swatches wrap to preset and remove persisted override",
 check("Opaque theme swatches choose legible ink",
       WMThemeSwatch.amber.usesDarkInk && !WMThemeSwatch.graphite.usesDarkInk)
 
-let total = cases.count + extraCount
+var editedShapes = WMThemeShapeOverrides(stored: ["key": 12, "action": 4, "modifier": 999, "other": 18])
+check("Theme shapes validate role-specific bounded persisted radii",
+      editedShapes.stored == ["key": 12, "action": 4] && editedShapes[.modifier] == nil)
+check("Theme modifiers inherit key radius while action and toolbar stay independent",
+      editedShapes.radius(for: .modifier, baseKeyRadius: 8) == 12
+      && editedShapes.radius(for: .action, baseKeyRadius: 8) == 4
+      && editedShapes.radius(for: .tool, baseKeyRadius: 8) == 18
+      && editedShapes.radius(for: .popup, baseKeyRadius: 8) == 12)
+editedShapes.cycle(.tool)
+check("Theme tools can use an unfilled state without changing keys",
+      editedShapes.radius(for: .tool, baseKeyRadius: 8) == 0
+      && editedShapes.radius(for: .key, baseKeyRadius: 8) == 12)
+for _ in WMThemeShapeOverrides.steps { editedShapes.cycle(.tool) }
+check("Theme per-role cycle restores inheritance at its end",
+      editedShapes[.tool] == nil && editedShapes[.action] == 4
+      && WMThemeShapeRole.keyRole(action: "enter") == .action && WMThemeShapeRole.keyRole(action: "delete") == .modifier)
+
 check("French accepts canonical accents without changing the document token",
       WMSuggestionPolicy.snapshot(after: "", selection: nil, before: "E\u{0301}col", purpose: .suggestions, language: .french)?.token == "Écol")
 check("English excludes accented tokens from its single-word dictionary",
@@ -290,5 +306,21 @@ check("English excludes accented tokens from its single-word dictionary",
 check("French does not make unknown right context eligible for correction",
       WMSuggestionPolicy.snapshot(after: nil, selection: nil, before: "éocle", purpose: .correction, language: .french) == nil)
 
+let visualBounds = CGRect(x: 0, y: 0, width: 393, height: 270)
+let edgeKey = CGRect(x: 351, y: 112, width: 38, height: 40)
+let menuPlacement = WMAlternatePlacement(bounds: visualBounds, anchor: edgeKey, count: 10)
+check("Alternate tray wraps and stays inside the iPhone-width board",
+      menuPlacement.map { visualBounds.contains($0.panel) && $0.entries.allSatisfy { visualBounds.contains($0) } } == true)
+var steered = false
+let holdOrigin = CGPoint(x: edgeKey.midX, y: edgeKey.midY)
+check("Stationary hold chooses the first alternate without steering",
+      menuPlacement?.selection(at: holdOrigin, origin: holdOrigin, steering: &steered)?.index == 0 && !steered)
+check("Dragging well outside the alternate tray cancels selection",
+      menuPlacement?.selection(at: CGPoint(x: -100, y: -100), origin: holdOrigin, steering: &steered) == nil)
+check("Alternate tray rejects zero or unbounded controls",
+      WMAlternatePlacement(bounds: visualBounds, anchor: edgeKey, count: 0) == nil
+      && WMAlternatePlacement(bounds: visualBounds, anchor: edgeKey, count: 60) == nil)
+
+let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)

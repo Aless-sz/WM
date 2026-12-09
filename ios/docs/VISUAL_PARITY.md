@@ -12,3 +12,9 @@ Referencia Android: [8fec630](https://github.com/Aless-sz/WM/tree/8fec63065cfb11
 | Menús y motion | UIMenu nativo para mantener pulsado; animación breve iOS con Reducción de movimiento. | Las pistas y opciones de pulsación larga se portan; el panel flotante propio de Android y su animación/seguimiento táctil aún no son equivalentes. Composición de teclas muertas, fondos importados y otros editores completos siguen pendientes. |
 
 La comparación de entrada se hizo con la captura Android privada y las evidencias reales del run anterior; no se presenta una maqueta como evidencia del nuevo resultado. La captura iOS de símbolos equivalente y la reevaluación de autocorrección, inglés, selector y campos privados esperan CI. Las ramas Android no se modifican.
+
+## Capturas comparables, tamaño 14 Pro
+
+La corrida visual siguiente usa primero iPhone 14 Pro de simulador y verifica tamaño lógico observado por XCTest. [Apple](https://support.apple.com/en-us/111849) indica 1179 × 2556 píxeles para dicho modelo; las capturas se exportan reducidas para entrega y se registra la resolución original. Si se usa otra geometría, se identifica como tal. APP muestra ajustes de la app; LETTERS, SYMBOLS, EMOJI, TOOLBOX y KSETTINGS muestran el teclado o sus propios paneles después de llegar a ellos por interacción real. Una foto en simulador no equivale a un iPhone 14 Pro físico.
+
+El menú alternante ahora está dibujado dentro del teclado y sigue el hold/steer del original; la animación respetará Reducción de movimiento. El editor conserva colores y añade formas independientes de ThemeSpec. No se portan los botones de datos/sistema incompatibles como decoraciones. Quedan la comparación real de la nueva corrida y la lista completa de utilidades compatibles; sin ampliación de permisos.

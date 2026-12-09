@@ -11,16 +11,17 @@ struct WMSettingsHome: View {
         WMSettingsPage {
             if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 WMSettingsGroup("Activación") {
-                    WMSettingsCard(position: .only) {
-                        WMSettingsRow(title: "Configurar WM-Aless", subtitle: "Activa y selecciona tu teclado en iOS.",
-                                      symbol: "keyboard.badge.ellipsis", accent: .purple)
+                    WMSettingsGroupRow(position: .first) {
+                        NavigationLink {
+                            WMSettingsActivationView()
+                        } label: {
+                            WMSettingsRow(title: "Configurar WM-Aless", subtitle: "Pasos para activar y seleccionar el teclado.",
+                                          symbol: "keyboard.badge.ellipsis", accent: WMSettingsPalette.accent, navigates: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("wm.open-activation")
                     }
-                    .padding(.bottom, 2)
-                    Text("Ajustes → General → Teclado → Teclados → Añadir nuevo teclado → WM-Aless. Después, usa el globo para seleccionarlo.")
-                        .font(WMSettingsText.caption)
-                        .foregroundStyle(WMSettingsPalette.muted)
-                        .padding(.horizontal, 16)
-                    WMSettingsGroupRow(position: .only) {
+                    WMSettingsGroupRow(position: .last) {
                         WMTestLink()
                     }
                 }
@@ -214,6 +215,20 @@ private struct WMExtensionSettingGuide: View {
     var body: some View {
         WMSettingsPage {
             WMSettingsHeading(title: route.title, subtitle: route.subtitle, symbol: route.symbol, accent: route.accent)
+            if route == .appearance {
+                WMSettingsGroup("En esta app") {
+                    WMSettingsGroupRow(position: .only) {
+                        NavigationLink {
+                            WMSettingsDisplayModeView()
+                        } label: {
+                            WMSettingsRow(title: "Tema de la app", subtitle: "Sistema, claro, oscuro o AMOLED",
+                                          symbol: "circle.lefthalf.filled", accent: route.accent, navigates: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("wm.open-app-theme")
+                    }
+                }
+            }
             WMSettingsGroup("En el teclado") {
                 ForEach(Array(route.instructions.enumerated()), id: \.offset) { i, entry in
                     WMSettingsCard(position: .at(i, in: route.instructions.count + 1)) {
@@ -312,6 +327,7 @@ enum WMSettingsText {
 }
 
 struct WMSettingsPage<Content: View>: View {
+    @Environment(\.wmSettingsDisplayMode) private var displayMode
     let content: Content
 
     init(@ViewBuilder content: () -> Content) { self.content = content() }
@@ -326,7 +342,8 @@ struct WMSettingsPage<Content: View>: View {
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
         }
-        .background(WMSettingsPalette.page)
+        .background(displayMode == .amoled ? Color.black : WMSettingsPalette.page)
+        .toolbarBackground(displayMode == .amoled ? Color.black : WMSettingsPalette.page, for: .navigationBar)
         .tint(WMSettingsPalette.accent)
     }
 }
@@ -410,6 +427,7 @@ private struct WMSettingsCardShape: Shape {
 }
 
 struct WMSettingsCard<Content: View>: View {
+    @Environment(\.wmSettingsDisplayMode) private var displayMode
     let position: WMSettingsCardPosition
     let content: Content
 
@@ -420,7 +438,8 @@ struct WMSettingsCard<Content: View>: View {
 
     var body: some View {
         content
-            .background(WMSettingsPalette.card, in: WMSettingsCardShape(position: position))
+            .background(displayMode == .amoled ? Color(red: 20 / 255, green: 18 / 255, blue: 26 / 255) : WMSettingsPalette.card,
+                        in: WMSettingsCardShape(position: position))
             .clipShape(WMSettingsCardShape(position: position))
     }
 }
@@ -479,5 +498,129 @@ struct WMSettingsRow: View {
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+
+/// Android AppTheme has independent System, Light, Dark and AMOLED choices.
+/// In WM-iOS the app mode is deliberately stored apart from the extension.
+enum WMSettingsDisplayMode: String, CaseIterable, Identifiable {
+    case system, light, dark, amoled
+
+    static let storageKey = "wm.app.settingsDisplayMode"
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .system: return "Sistema"
+        case .light: return "Claro"
+        case .dark: return "Oscuro"
+        case .amoled: return "AMOLED"
+        }
+    }
+    var subtitle: String {
+        switch self {
+        case .system: return "Sigue el modo de iOS"
+        case .light: return "Superficies claras"
+        case .dark: return "Superficies oscuras"
+        case .amoled: return "Fondo negro con tarjetas distinguibles"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .system: return "circle.lefthalf.filled"
+        case .light: return "sun.max"
+        case .dark: return "moon"
+        case .amoled: return "circle.fill"
+        }
+    }
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark, .amoled: return .dark
+        }
+    }
+}
+
+private struct WMSettingsDisplayModeKey: EnvironmentKey {
+    static let defaultValue = WMSettingsDisplayMode.system
+}
+
+extension EnvironmentValues {
+    var wmSettingsDisplayMode: WMSettingsDisplayMode {
+        get { self[WMSettingsDisplayModeKey.self] }
+        set { self[WMSettingsDisplayModeKey.self] = newValue }
+    }
+}
+
+private struct WMSettingsDisplayModeView: View {
+    @AppStorage(WMSettingsDisplayMode.storageKey) private var selected = WMSettingsDisplayMode.system
+
+    var body: some View {
+        WMSettingsPage {
+            WMSettingsHeading(title: "Tema de la app", subtitle: "Este ajuste cambia la app contenedora, no el teclado.",
+                              symbol: "circle.lefthalf.filled", accent: WMSettingsPalette.accent)
+            WMSettingsGroup("Modo") {
+                ForEach(Array(WMSettingsDisplayMode.allCases.enumerated()), id: \.element) { index, mode in
+                    WMSettingsCard(position: .at(index, in: WMSettingsDisplayMode.allCases.count)) {
+                        Button {
+                            selected = mode
+                        } label: {
+                            ZStack(alignment: .trailing) {
+                                WMSettingsRow(title: mode.title, subtitle: mode.subtitle,
+                                              symbol: mode.symbol, accent: WMSettingsPalette.accent)
+                                    .padding(.trailing, 22)
+                                if selected == mode {
+                                    Image(systemName: "checkmark")
+                                        .font(.body.weight(.semibold))
+                                        .foregroundStyle(WMSettingsPalette.accent)
+                                        .padding(.trailing, 16)
+                                        .accessibilityHidden(true)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected == mode ? .isSelected : [])
+                        .accessibilityIdentifier("wm.app-theme." + mode.rawValue)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Tema de la app")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct WMSettingsActivationView: View {
+    var body: some View {
+        WMSettingsPage {
+            WMSettingsHeading(title: "Configurar WM-Aless", subtitle: "Actívalo en iOS y comprueba que puedes escribir.",
+                              symbol: "keyboard", accent: WMSettingsPalette.accent)
+            WMSettingsGroup("Pasos") {
+                WMSettingsCard(position: .first) {
+                    WMSettingsRow(title: "1. Añade el teclado",
+                                  subtitle: "Ve a Ajustes → General → Teclado → Teclados → Añadir nuevo teclado y elige WM-Aless.",
+                                  symbol: "gearshape", accent: WMSettingsPalette.accent)
+                }
+                WMSettingsCard(position: .middle) {
+                    WMSettingsRow(title: "2. Selecciónalo al escribir",
+                                  subtitle: "En el campo de prueba, mantén pulsado el globo y elige WM-Aless. No actives «Permitir acceso total».",
+                                  symbol: "globe", accent: WMSettingsPalette.blue)
+                }
+                WMSettingsGroupRow(position: .last) {
+                    WMTestLink()
+                }
+            }
+            WMSettingsGroup("Si no aparece") {
+                WMSettingsCard(position: .only) {
+                    WMSettingsRow(title: "Comprueba el campo",
+                                  subtitle: "Prueba en Texto normal. iOS no permite el teclado personalizado en campos de contraseña. Ver su barra de herramientas confirma que está seleccionado.",
+                                  symbol: "lock.shield", accent: WMSettingsPalette.green)
+                }
+            }
+        }
+        .navigationTitle("Configurar WM-Aless")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

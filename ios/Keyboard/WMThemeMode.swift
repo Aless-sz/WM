@@ -113,3 +113,59 @@ struct WMThemeOverrides {
         choices[role] = next == .preset ? nil : next
     }
 }
+
+/// Android ThemeSpec's independent key, modifier, action, popup and tool corner overrides.
+enum WMThemeShapeRole: String, CaseIterable {
+    case key, modifier, action, tool, popup
+
+    var label: String {
+        switch self {
+        case .key: return "Letras y símbolos"
+        case .modifier: return "Modificadores"
+        case .action: return "Intro y espacio"
+        case .tool: return "Herramientas"
+        case .popup: return "Menú flotante"
+        }
+    }
+
+    static func keyRole(action: String?) -> Self {
+        switch action {
+        case "space", "enter": return .action
+        case nil: return .key
+        default: return .modifier
+        }
+    }
+}
+
+struct WMThemeShapeOverrides {
+    static let steps = [0, 4, 8, 12, 16, 18]
+    private var choices: [WMThemeShapeRole: Int] = [:]
+
+    init(stored: [String: Int] = [:]) {
+        for role in WMThemeShapeRole.allCases {
+            if let radius = stored[role.rawValue], Self.steps.contains(radius) {
+                choices[role] = radius
+            }
+        }
+    }
+
+    var stored: [String: Int] {
+        Dictionary(uniqueKeysWithValues: choices.map { ($0.key.rawValue, $0.value) })
+    }
+
+    subscript(_ role: WMThemeShapeRole) -> Int? { choices[role] }
+
+    func radius(for role: WMThemeShapeRole, baseKeyRadius: Double) -> Double {
+        if let exact = choices[role] { return Double(exact) }
+        if role == .tool { return 18 }
+        return choices[.key].map { Double($0) } ?? baseKeyRadius
+    }
+
+    mutating func cycle(_ role: WMThemeShapeRole) {
+        guard let current = choices[role], let index = Self.steps.firstIndex(of: current) else {
+            choices[role] = Self.steps.first
+            return
+        }
+        choices[role] = index + 1 < Self.steps.count ? Self.steps[index + 1] : nil
+    }
+}

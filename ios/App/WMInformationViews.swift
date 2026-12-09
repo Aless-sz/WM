@@ -38,6 +38,11 @@ struct WMPrivacyView: View {
 }
 
 struct WMAboutView: View {
+    private var fontNotice: String? {
+        guard let url = Bundle.main.url(forResource: "WMFonts-OFL", withExtension: "txt") else { return nil }
+        return try? String(contentsOf: url, encoding: .utf8)
+    }
+
     var body: some View {
         WMSettingsPage {
             WMSettingsHeading(title: "Acerca de", subtitle: "Versión, licencias y avisos de código abierto.",
@@ -58,9 +63,28 @@ struct WMAboutView: View {
                     WMSettingsRow(title: "Distribuciones", subtitle: "Español (Latinoamérica), inglés QWERTY y francés AZERTY.",
                                   symbol: "globe", accent: WMSettingsPalette.blue)
                 }
-                WMSettingsCard(position: .last) {
+                let notice = fontNotice
+                WMSettingsCard(position: notice == nil ? .last : .middle) {
                     WMSettingsRow(title: "Listas de palabras", subtitle: "Listas AOSP de español, inglés y francés (Apache 2.0). Los avisos se incluyen en la extensión instalada.",
                                   symbol: "character.book.closed", accent: WMSettingsPalette.green)
+                }
+                if let notice {
+                    WMSettingsCard(position: .last) {
+                        NavigationLink {
+                            WMSettingsPage {
+                                Text(notice)
+                                    .font(WMSettingsText.caption)
+                                    .foregroundStyle(WMSettingsPalette.ink)
+                                    .textSelection(.enabled)
+                            }
+                            .navigationTitle("Avisos tipográficos")
+                            .navigationBarTitleDisplayMode(.inline)
+                        } label: {
+                            WMSettingsRow(title: "Inter y Manrope", subtitle: "SIL Open Font License",
+                                          symbol: "textformat", accent: WMSettingsPalette.accent, navigates: true)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }

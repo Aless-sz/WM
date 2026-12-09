@@ -56,25 +56,19 @@ fi
 
 inventory=$(mktemp)
 device=""
-trap 'rm -f "$inventory"; if [[ -n "$device" ]]; then xcrun simctl shutdown "$device" || true; fi' EXIT
-xcrun simctl list devices available --json > "$inventory"
-device=$(python3 - "$inventory" <<'PY'
-import json, re, sys
-with open(sys.argv[1]) as f:
-    devices = json.load(f)["devices"]
-ios = re.compile(r"\.iOS-(\d+(?:-\d+)*)$")
-candidates = [
-    (tuple(map(int, ios.search(runtime)[1].split("-"))), row["name"], row["udid"])
-    for runtime, rows in devices.items() if ios.search(runtime)
-    for row in rows if row.get("isAvailable") and row["state"] == "Shutdown" and row["name"].startswith("iPhone")
-]
-if not candidates:
-    sys.exit("No available iPhone simulator")
-version, name, udid = max(candidates)
-print(f"Simulator: {name} / iOS {'.'.join(map(str, version))}", file=sys.stderr)
-print(udid)
-PY
-)
+ephemeral=0
+cleanup() {
+  rm -f "$inventory"
+  if [[ -n "$device" ]]; then
+    xcrun simctl shutdown "$device" || true
+    if [[ "$ephemeral" == 1 ]]; then xcrun simctl delete "$device" || true; fi
+  fi
+}
+trap cleanup EXIT
+xcrun simctl list --json > "$inventory"
+selection=$(python3 Tests/sim-device.py "$inventory")
+IFS=$'\t' read -r device ephemeral <<< "$selection"
+test -n "$device"
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl ui "$device" appearance light
@@ -90,6 +84,8 @@ if [[ "${WM_SAVE_EVIDENCE:-0}" == 1 ]]; then
     trap 'rm -rf "$capture"' EXIT
     sleep 3
     xcrun simctl io "$device" screenshot "$capture/launch.png"
+    echo "WM NATIVE SCREEN SIZE:"
+    sips -g pixelWidth -g pixelHeight "$capture/launch.png"
     sips -Z 950 -s format jpeg -s formatOptions 70 "$capture/launch.png" --out "$capture/launch.jpg"
     openssl smime -encrypt -binary -aes-256-cbc -outform DER -in "$capture/launch.jpg" \
       -out "$capture/screen.der" Tests/WM-CI-evidence.pem
@@ -122,7 +118,7 @@ import json, pathlib, re, sys
 directory = pathlib.Path(sys.argv[1])
 manifest = directory / "manifest.json"
 if not manifest.is_file(): sys.exit(0)
-allowed = {"LIGHT", "SUGGESTION", "DARK", "URL", "EMOJI", "ICONS", "AUTOCORRECTION", "THEME", "LOCALE", "GLIDE", "ENGLISH", "SYMBOLS"}
+allowed = {"LIGHT", "SUGGESTION", "DARK", "URL", "EMOJI", "ICONS", "AUTOCORRECTION", "THEME", "LOCALE", "GLIDE", "ENGLISH", "SYMBOLS", "LETTERS", "TOOLBOX", "KSETTINGS", "ALTERNATES"}
 def items(obj):
     if isinstance(obj, list):
         for val in obj: yield from items(val)

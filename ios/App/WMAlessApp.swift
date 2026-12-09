@@ -2,11 +2,15 @@ import SwiftUI
 
 @main
 struct WMAlessApp: App {
+    @AppStorage(WMSettingsDisplayMode.storageKey) private var settingsDisplayMode = WMSettingsDisplayMode.system
+
     var body: some Scene {
         WindowGroup {
             NavigationStack {
                 WMSettingsHome()
             }
+            .environment(\.wmSettingsDisplayMode, settingsDisplayMode)
+            .preferredColorScheme(settingsDisplayMode.colorScheme)
         }
     }
 }

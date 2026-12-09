@@ -32,6 +32,8 @@ targets:
     sources:
       - path: Keyboard
         excludes: [Info.plist, WMIcons-NOTICE.txt]
+      - path: App/WMQuickCalc.swift
+        buildPhase: sources
       - path: Keyboard/WMIcons-NOTICE.txt
         buildPhase: resources
       - path: Engine/WM-MIT-NOTICE.txt

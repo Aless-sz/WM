@@ -210,7 +210,8 @@ extension WMThemeSwatch {
 }
 
 extension WMThemePalette {
-    func editorPreview(overrides: WMThemeOverrides, dark: Bool, strongerContrast: Bool) -> UIView {
+    func editorPreview(overrides: WMThemeOverrides, shapes: WMThemeShapeOverrides, baseKeyRadius: Double,
+                       dark: Bool, strongerContrast: Bool) -> UIView {
         let sample = UIStackView()
         sample.spacing = 4
         sample.distribution = .fillEqually
@@ -219,19 +220,26 @@ extension WMThemePalette {
         sample.backgroundColor = overrides[.board].colors?.fill ?? board
         sample.layer.cornerRadius = 8
         sample.isAccessibilityElement = true
-        sample.accessibilityLabel = "Vista previa de colores"
+        sample.accessibilityLabel = "Vista previa de colores y formas"
+        sample.accessibilityIdentifier = "wm.k.editor.preview"
         let contrast: (fill: UIColor, ink: UIColor) = dark ? (.black, .white) : (.white, .black)
         let regular: (fill: UIColor, ink: UIColor) = strongerContrast ? contrast : (overrides[.letters].colors ?? (key, text))
         let modifierStyle: (fill: UIColor, ink: UIColor) = overrides[.modifiers].colors ?? (modifier, modifierText)
         let spaceStyle: (fill: UIColor, ink: UIColor) = strongerContrast ? contrast : (overrides[.space].colors ?? (space, spaceText))
         let enterStyle: (fill: UIColor, ink: UIColor) = overrides[.enter].colors ?? (enter, enterText)
-        for (title, colors) in [("⇧", modifierStyle), ("A", regular), ("⎵", spaceStyle), ("↵", enterStyle)] {
+        let tools = overrides[.toolbar].colors ?? (toolFill, text)
+        let samples: [(String, (fill: UIColor, ink: UIColor), WMThemeShapeRole)] = [
+            ("⇧", modifierStyle, .modifier), ("A", regular, .key), ("⎵", spaceStyle, .action),
+            ("↵", enterStyle, .action), ("⚙", tools, .tool), ("á", (key, text), .popup)
+        ]
+        for (title, colors, role) in samples {
+            let radius = shapes.radius(for: role, baseKeyRadius: baseKeyRadius)
             let label = UILabel()
             label.text = title
             label.textAlignment = .center
-            label.backgroundColor = colors.fill
-            label.textColor = colors.ink
-            label.layer.cornerRadius = 5
+            label.backgroundColor = role == .tool && radius == 0 ? .clear : colors.fill
+            label.textColor = role == .tool && radius == 0 ? text : colors.ink
+            label.layer.cornerRadius = CGFloat(min(radius, 14))
             label.layer.masksToBounds = true
             label.heightAnchor.constraint(equalToConstant: 28).isActive = true
             sample.addArrangedSubview(label)
