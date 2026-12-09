@@ -68,3 +68,6 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 - AOSP español original (Apache-2.0): 50.000 entradas seleccionadas al compilar; no se consulta red en la extensión. Corpus general, no es-419 específico. Sin siguiente palabra, reemplazo automático o aprendizaje.
 - Barra de sugerencias local opt-in: completados y propuestas de corrección aplicadas explícitamente. Campos especializados, selección y edición en mitad de palabra no admiten propuestas.
 - Pantalla nativa de prueba: texto, email, URL y campo seguro, sin persistencia. Arranque del contenedor anterior verificado en iOS 26.2; comportamiento de esta nueva versión y activación del teclado aún pendientes.
+
+- Apariencia: tres modos (sistema, claro, oscuro), nombres de acento y restablecimiento sin cambiar preferencias de escritura. Conserva el tema explícito anterior; aún no se portan la galería de temas ni los materiales de Android.
+- Autocorrector opt-in independiente: una propuesta única del corpus, al final del campo normal y solo por inversión contigua en palabra minúscula de cinco letras o más. Las correcciones dudosas se mantienen manuales. Pendiente medir falsos positivos con un conjunto ciego.

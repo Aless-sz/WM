@@ -8,6 +8,7 @@ on:
       - 'ios/App/**'
       - 'ios/Keyboard/**'
       - 'ios/Tests/**'
+      - 'ios/UITests/**'
       - 'ios/Engine/build-apple.sh'
       - 'ios/Engine/stage-source.sh'
       - 'ios/Engine/KeyboardBridge.xcconfig'
@@ -31,7 +32,7 @@ jobs:
         run: |
           swiftc --version
           swiftc -frontend -parse Keyboard/KeyboardViewController.swift App/WMAlessApp.swift
-          swiftc -swift-version 5 Keyboard/WMEditingPolicy.swift Keyboard/WMSuggestionPolicy.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
+          swiftc -swift-version 5 Keyboard/WMEditingPolicy.swift Keyboard/WMSuggestionPolicy.swift Keyboard/WMThemeMode.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
           "$RUNNER_TEMP/wm-policy-tests"
 
   simulator:
@@ -73,4 +74,4 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/wm-ios-build" CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" build
       - name: Verify bundle and launch container on an iPhone simulator
         working-directory: ios
-        run: bash Tests/sim-smoke.sh "$RUNNER_TEMP/wm-ios-build/Build/Products/Debug-iphonesimulator/WMAless.app" --rust
+        run: bash Tests/sim-smoke.sh "$RUNNER_TEMP/wm-ios-build/Build/Products/Debug-iphonesimulator/WMAless.app" --rust --ui-test

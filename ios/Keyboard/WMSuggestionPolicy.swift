@@ -15,6 +15,21 @@ enum WMSuggestionPolicy {
         return token
     }
 
+    // Only undo a single adjacent transposition, when the lexical engine found
+    // one possible correction. Do not guess after an insertion or substitution.
+    static func conservativeCorrection(_ token: String, candidates: [String]) -> String? {
+        guard candidates.count == 1, let candidate = candidates.first,
+              token == token.lowercased() else { return nil }
+        let a = Array(token.precomposedStringWithCanonicalMapping)
+        let b = Array(candidate.precomposedStringWithCanonicalMapping)
+        guard a.count >= 5, a.count == b.count else { return nil }
+        let mismatches = a.indices.filter { a[$0] != b[$0] }
+        guard mismatches.count == 2 else { return nil }
+        let i = mismatches[0], j = mismatches[1]
+        guard j == i + 1, a[i] == b[j], a[j] == b[i] else { return nil }
+        return candidate
+    }
+
     static func matchCase(_ candidate: String, to original: String) -> String {
         if original == original.uppercased() { return candidate.uppercased() }
         if let first = original.first, first.isUppercase {

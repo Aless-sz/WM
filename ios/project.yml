@@ -42,10 +42,24 @@ targets:
         INFOPLIST_FILE: Keyboard/Info.plist
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
+  WMAlessUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: UITests
+    dependencies:
+      - target: WMAless
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aless.wm.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: WMAless
 schemes:
   WMAless:
     build:
       targets:
         WMAless: all
+    test:
+      config: Debug
+      targets: [WMAlessUITests]
     run:
       config: Debug

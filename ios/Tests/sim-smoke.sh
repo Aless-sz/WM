@@ -67,3 +67,10 @@ xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 xcrun simctl launch "$device" com.aless.wm.ios
 echo 'PASS: containing app launched. Keyboard activation and typing are not exercised by this smoke test.'
+
+if [[ "${3:-}" == --ui-test ]]; then
+  xcodebuild -project WMAless.xcodeproj -scheme WMAless \
+    -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
+    -derivedDataPath "${RUNNER_TEMP:-$PWD}/wm-ios-build" \
+    CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" -only-testing:WMAlessUITests test
+fi

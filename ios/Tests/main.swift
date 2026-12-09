@@ -69,6 +69,20 @@ check("token length is bounded", WMSuggestionPolicy.token(before: String(repeati
 check("preserves initial capitalization", WMSuggestionPolicy.matchCase("mañana", to: "Ma") == "Mañana")
 check("preserves uppercase", WMSuggestionPolicy.matchCase("café", to: "CA") == "CAFÉ")
 
+check("unique adjacent transposition can auto-correct", WMSuggestionPolicy.conservativeCorrection("gracais", candidates: ["gracias"]) == "gracias")
+check("ambiguous corrections stay manual", WMSuggestionPolicy.conservativeCorrection("graicas", candidates: ["gracias", "gráficas"]) == nil)
+check("short typos are not auto-corrected", WMSuggestionPolicy.conservativeCorrection("chlie", candidates: ["chile"]) == "chile" && WMSuggestionPolicy.conservativeCorrection("paot", candidates: ["pato"]) == nil)
+check("names with capitals stay manual", WMSuggestionPolicy.conservativeCorrection("Santigao", candidates: ["santiago"]) == nil)
+check("append is not a transposition", WMSuggestionPolicy.conservativeCorrection("santiag", candidates: ["santiago"]) == nil)
+check("substitution stays manual", WMSuggestionPolicy.conservativeCorrection("mando", candidates: ["mundo"]) == nil)
+check("two separated differences stay manual", WMSuggestionPolicy.conservativeCorrection("gracias", candidates: ["grasica"]) == nil)
+check("system theme is default", WMThemeMode.restore(nil, legacyDark: nil) == .system)
+check("migrate explicit light and dark", WMThemeMode.restore(nil, legacyDark: false) == .light && WMThemeMode.restore(nil, legacyDark: true) == .dark)
+check("stored mode takes priority", WMThemeMode.restore("system", legacyDark: true) == .system)
+check("system theme follows current appearance", WMThemeMode.system.resolvesDark(systemDark: true) && !WMThemeMode.system.resolvesDark(systemDark: false))
+check("explicit modes ignore system appearance", WMThemeMode.dark.resolvesDark(systemDark: false) && !WMThemeMode.light.resolvesDark(systemDark: true))
+check("theme cycle loops", WMThemeMode.system.next == .light && WMThemeMode.light.next == .dark && WMThemeMode.dark.next == .system)
+
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)

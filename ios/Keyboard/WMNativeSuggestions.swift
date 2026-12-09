@@ -11,7 +11,7 @@ enum WMNativeSuggestions {
         #endif
     }()
 
-    static func candidates(for token: String) -> [String] {
+    static func candidates(for token: String, correctionsOnly: Bool = false) -> [String] {
         #if WM_RUST_ENGINE
         let bytes = Array(token.utf8)
         func lookup(_ mode: UInt32) -> [String] {
@@ -25,6 +25,7 @@ enum WMNativeSuggestions {
             return String(decoding: result.prefix(Int(written)), as: UTF8.self)
                 .split(separator: "\n").map(String.init)
         }
+        if correctionsOnly { return lookup(UInt32(WM_IOS_CORRECTIONS)) }
         let completions = lookup(UInt32(WM_IOS_COMPLETE)).filter { $0 != token.lowercased() }
         let raw = completions.isEmpty ? lookup(UInt32(WM_IOS_CORRECTIONS)) : completions
         return raw.prefix(3).map { WMSuggestionPolicy.matchCase($0, to: token) }

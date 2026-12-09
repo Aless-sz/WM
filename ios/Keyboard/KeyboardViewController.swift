@@ -20,12 +20,16 @@ final class KeyboardViewController: UIInputViewController {
     private var shifted = false
     private var symbols = false
     private var dark = false
+    private var themeMode: WMThemeMode = .system
+    private var hideSwipe: UISwipeGestureRecognizer?
+    private weak var settingsScroll: UIScrollView?
     private var accent = 0
     private var rounded = true
     private var animateKeys = true
     private var punctuationSpace = true
     private var showingSettings = false
     private var suggestionsEnabled = false
+    private var correctionEnabled = false
     private var suggestionBar: UIStackView?
     private var applyingSuggestion = false
     private var renderedSwitchKey: Bool?
@@ -34,26 +38,29 @@ final class KeyboardViewController: UIInputViewController {
         [UIColor.systemBlue, .systemPurple, .systemTeal, .systemOrange][accent % 4]
     }
     private func persist() {
-        prefs.set(dark, forKey: "wm.dark")
+        prefs.set(themeMode.rawValue, forKey: "wm.themeMode")
         prefs.set(accent, forKey: "wm.accent")
         prefs.set(rounded, forKey: "wm.rounded")
         prefs.set(animateKeys, forKey: "wm.animation")
         prefs.set(punctuationSpace, forKey: "wm.punctuationSpace")
         prefs.set(suggestionsEnabled, forKey: "wm.localSuggestions")
+        prefs.set(correctionEnabled, forKey: "wm.localCorrection")
     }
     private var stack = UIStackView()
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        prefs.register(defaults: ["wm.dark": traitCollection.userInterfaceStyle == .dark,
-                                  "wm.accent": 0, "wm.rounded": true,
+        let priorDark = Bundle.main.bundleIdentifier.flatMap { prefs.persistentDomain(forName: $0)?["wm.dark"] as? Bool }
+        themeMode = WMThemeMode.restore(prefs.string(forKey: "wm.themeMode"), legacyDark: priorDark)
+        prefs.register(defaults: ["wm.accent": 0, "wm.rounded": true,
                                   "wm.animation": true, "wm.punctuationSpace": true])
-        dark = prefs.bool(forKey: "wm.dark")
+        dark = themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
         accent = max(0, min(3, prefs.integer(forKey: "wm.accent")))
         rounded = prefs.bool(forKey: "wm.rounded")
         animateKeys = prefs.bool(forKey: "wm.animation")
         punctuationSpace = prefs.bool(forKey: "wm.punctuationSpace")
         suggestionsEnabled = prefs.bool(forKey: "wm.localSuggestions")
+        correctionEnabled = prefs.bool(forKey: "wm.localCorrection")
         if let url = Bundle.main.url(forResource: "es_latam.wmlayout", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let model = try? JSONDecoder().decode(WMLayout.self, from: data) {
@@ -73,8 +80,18 @@ final class KeyboardViewController: UIInputViewController {
         let swipe = UISwipeGestureRecognizer(target: self, action: #selector(hideKeyboard))
         swipe.direction = .down
         view.addGestureRecognizer(swipe)
+        hideSwipe = swipe
         render()
     }
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard isViewLoaded else { return }
+        let resolved = themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
+        guard resolved != dark else { return }
+        dark = resolved
+        render()
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         if renderedSwitchKey != needsInputModeSwitchKey { render() }
@@ -179,7 +196,10 @@ final class KeyboardViewController: UIInputViewController {
     private func render() {
         let showSwitchKey = needsInputModeSwitchKey
         renderedSwitchKey = showSwitchKey
+        let settingsOffset = settingsScroll?.contentOffset
+        settingsScroll = nil
         suggestionBar = nil
+        hideSwipe?.isEnabled = !showingSettings
         stack.removeFromSuperview()
         stack = UIStackView()
         stack.axis = .vertical
@@ -211,8 +231,12 @@ final class KeyboardViewController: UIInputViewController {
         toolbar.heightAnchor.constraint(equalToConstant: 36).isActive = true
         if showingSettings {
             var settings: [(String, () -> Void)] = [
-                (dark ? "Tema: oscuro" : "Tema: claro", { [weak self] in self?.dark.toggle() }),
-                ("Color de acento", { [weak self] in guard let self else { return }; self.accent = (self.accent + 1) % 4 }),
+                ("Tema: " + themeMode.label, { [weak self] in
+                    guard let self else { return }
+                    self.themeMode = self.themeMode.next
+                    self.dark = self.themeMode.resolvesDark(systemDark: self.traitCollection.userInterfaceStyle == .dark)
+                }),
+                ("Acento: " + ["azul", "morado", "turquesa", "naranja"][accent], { [weak self] in guard let self else { return }; self.accent = (self.accent + 1) % 4 }),
                 (rounded ? "Teclas redondeadas" : "Teclas rectas", { [weak self] in self?.rounded.toggle() }),
                 (animateKeys ? "Animación: sí" : "Animación: no", { [weak self] in self?.animateKeys.toggle() }),
                 (punctuationSpace ? "Espacio tras signos: sí" : "Espacio tras signos: no", { [weak self] in self?.punctuationSpace.toggle() })
@@ -220,17 +244,47 @@ final class KeyboardViewController: UIInputViewController {
             if WMNativeSuggestions.available {
                 settings.append(("Sugerencias locales: " + (suggestionsEnabled ? "sí" : "no"),
                                  { [weak self] in self?.suggestionsEnabled.toggle() }))
+                if suggestionsEnabled {
+                    settings.append(("Corregir al pulsar espacio: " + (correctionEnabled ? "sí" : "no"),
+                                     { [weak self] in self?.correctionEnabled.toggle() }))
+                }
             }
+            settings.append(("Restablecer apariencia", { [weak self] in
+                guard let self else { return }
+                self.themeMode = .system
+                self.dark = self.themeMode.resolvesDark(systemDark: self.traitCollection.userInterfaceStyle == .dark)
+                self.accent = 0
+                self.rounded = true
+                self.animateKeys = true
+            }))
+            let scroll = UIScrollView()
+            scroll.alwaysBounceVertical = true
             let controls = UIStackView()
             controls.axis = .vertical
-            controls.distribution = .fillEqually
             controls.spacing = 4
+            controls.translatesAutoresizingMaskIntoConstraints = false
+            scroll.addSubview(controls)
+            NSLayoutConstraint.activate([
+                controls.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+                controls.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+                controls.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+                controls.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+                controls.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
+            ])
             for (title, change) in settings {
-                controls.addArrangedSubview(button(title) { [weak self] in
+                let row = button(title) { [weak self] in
                     change(); self?.persist(); self?.render()
-                })
+                }
+                row.heightAnchor.constraint(greaterThanOrEqualToConstant: 36).isActive = true
+                controls.addArrangedSubview(row)
             }
-            stack.addArrangedSubview(controls)
+            stack.addArrangedSubview(scroll)
+            settingsScroll = scroll
+            if let settingsOffset {
+                view.layoutIfNeeded()
+                let maxY = max(0, scroll.contentSize.height - scroll.bounds.height)
+                scroll.setContentOffset(CGPoint(x: 0, y: min(max(0, settingsOffset.y), maxY)), animated: false)
+            }
             return
         }
         if suggestionsEnabled && WMNativeSuggestions.available {
@@ -305,12 +359,29 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    private func insertSpace() {
+        let proxy = textDocumentProxy
+        if correctionEnabled, let token = currentSuggestionToken(),
+           proxy.documentContextAfterInput?.isEmpty == true,
+           let replacement = WMSuggestionPolicy.conservativeCorrection(
+                token, candidates: WMNativeSuggestions.candidates(for: token, correctionsOnly: true)
+           ) {
+            applyingSuggestion = true
+            for _ in token { proxy.deleteBackward() }
+            proxy.insertText(replacement + " ")
+            applyingSuggestion = false
+        } else {
+            proxy.insertText(" ")
+        }
+        refreshSuggestions()
+    }
+
     private func press(_ item: WMKey) {
         switch item.action?.type {
         case "shift": shifted.toggle()
         case "delete": textDocumentProxy.deleteBackward(); refreshSuggestions(); return
         case "symbols": symbols.toggle()
-        case "space": textDocumentProxy.insertText(" "); refreshSuggestions(); return
+        case "space": insertSpace(); return
         case "enter": textDocumentProxy.insertText("\n"); refreshSuggestions(); return
         case "language_switch": return
         case nil: insert(item.label); return

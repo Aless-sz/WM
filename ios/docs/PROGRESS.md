@@ -131,3 +131,9 @@ El build recibe [la lista original AOSP de español](https://github.com/wasi-mas
 ### 2026-12-09 · Diagnóstico de CI del puente
 
 En el [run de la integración](https://github.com/Aless-sz/WM/actions/runs/48398258848/job/148640568498) Swift aprobó el parseo y las 39 pruebas de política. El [job Rust](https://github.com/Aless-sz/WM/actions/runs/48398258801/job/148640567615) se detuvo antes de probar por un fallo de Cargo al leer la lista de exclusión del checkout disperso al calcular el fingerprint del nuevo build script. Los runners Bash de WM-iOS compilan ahora una copia temporal de las fuentes seleccionadas, sin metadatos Git, igual que la prueba local ya exitosa. No se modifica Android. Se vuelve a probar en CI.
+
+### 2026-12-09 · Corrección opcional y apariencia nativa
+
+Primer equivalente de Apariencia/Teclas: sistema/claro/oscuro, nombres de acento, restablecimiento de apariencia y ajustes desplazables. Se conserva el modo anterior si había una elección persistida. La corrección automática tiene otro interruptor, desactivado de fábrica, además del de sugerencias. Solo se aplica al pulsar espacio al final de campo normal para intercambio contiguo inequívoco en minúscula de al menos cinco letras. Con datos ficticios del corpus se observó `gracais`→`gracias` como candidato único y `graicas` con dos candidatos, que la política nueva rechaza. No se proclama equivalencia con el corrector Android.
+
+CI añade pruebas puras de política y una prueba de interfaz de la app contenedora: navegación al panel, escritura de texto ficticio, campo seguro enmascarado y limpiar. No prueba que WM-Aless esté activado; la propia extensión requiere una prueba real separada. No se publican binarios, capturas ni artefactos.
