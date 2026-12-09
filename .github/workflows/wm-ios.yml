@@ -7,10 +7,26 @@ on:
       - 'ios/project.yml'
       - 'ios/App/**'
       - 'ios/Keyboard/**'
+      - 'ios/Tests/**'
       - 'app/src/main/assets/layouts/es_latam.wmlayout.json'
 permissions:
   contents: read
 jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: ios
+      - name: Run Swift editing regression suite
+        working-directory: ios
+        run: |
+          swiftc --version
+          swiftc -swift-version 5 Keyboard/WMEditingPolicy.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
+          "$RUNNER_TEMP/wm-policy-tests"
+
   simulator:
     runs-on: macos-15
     timeout-minutes: 20
@@ -21,11 +37,18 @@ jobs:
           sparse-checkout: |
             ios
             app/src/main/assets/layouts
-      - run: |
+      - name: Check tools
+        run: |
           xcodebuild -version
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen --version
-      - working-directory: ios
+      - name: Build container and extension
+        working-directory: ios
         run: |
           xcodegen generate
-          xcodebuild -project WMAless.xcodeproj -scheme WMAless -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project WMAless.xcodeproj -scheme WMAless -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/wm-ios-build" CODE_SIGNING_ALLOWED=NO build
+      - name: Verify bundle and launch container on an iPhone simulator
+        working-directory: ios
+        run: bash Tests/sim-smoke.sh "$RUNNER_TEMP/wm-ios-build/Build/Products/Debug-iphonesimulator/WMAless.app"

@@ -47,3 +47,8 @@ Fuentes: native/wm-engine/Cargo.toml, build.rs, src/lib.rs, src/predict.rs, src/
 
 ## Próxima etapa Rust
 No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuando la compilación base esté validada. Primero comprobar targets aarch64-apple-ios, aarch64-apple-ios-sim y x86_64-apple-ios cuando corresponda. Compilar y probar un contrato mínimo de normalización antes de exponer Predictor; auditar dependencias y recursos, mantener ABI explícita y memoria con ownership definido. Ningún build de Rust para iOS se ha realizado todavía.
+
+### Avance de validación de 0.2
+
+- Escritura: el espacio automático se limita a campos de texto ordinarios sin selección. Con la función apagada, o para letras, no se consulta el texto circundante. Se añadieron seis regresiones de política; su resultado se registra en la bitácora.
+- Privacidad y empaquetado: CI verifica `RequestsOpenAccess=false` y el layout es_latam del paquete instalado. El arranque de la app contenedora no demuestra activación del teclado, tráfico cero ni comportamiento dentro de otros hosts.

@@ -185,10 +185,21 @@ final class KeyboardViewController: UIInputViewController {
         let output = WMEditingPolicy.punctuation(value, before: proxy.documentContextBeforeInput,
                                                   after: proxy.documentContextAfterInput,
                                                   enabled: punctuationSpace && !symbols &&
-                                                  proxy.keyboardType != .URL && proxy.keyboardType != .emailAddress)
+                                                  allowsProseSpacing(in: proxy.keyboardType),
+                                                  selection: proxy.selectedText)
         proxy.insertText(output)
         if shifted { shifted = false; render() }
     }
+    private func allowsProseSpacing(in type: UIKeyboardType?) -> Bool {
+        // Treat specialized input fields conservatively; preserve literal text.
+        switch type {
+        case .some(.default), .some(.asciiCapable):
+            return true
+        default:
+            return false
+        }
+    }
+
     private func press(_ item: WMKey) {
         switch item.action?.type {
         case "shift": shifted.toggle()

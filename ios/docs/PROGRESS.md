@@ -70,3 +70,13 @@ Partida `cd7c0846ded14e80d2a98ca3b3c3be6ea3a440d5`. Run macOS original https://g
 En Linux x86_64, Swift 6.2.1 (swift-6.2.1-RELEASE), se compiló una copia textual de WMEditingPolicy.swift recuperada del repositorio junto con el nuevo harness de pruebas. Comando reproducible desde ios/: `swiftc Keyboard/WMEditingPolicy.swift Tests/main.swift -o /tmp/wm-policy-tests && /tmp/wm-policy-tests`. Resultado: 22/22 PASS, 0 fallidas, salida 0. Cubre signos, tildes compuestas y descompuestas, ñ, dígitos, contexto ausente, texto posterior, espacios y desactivación. No cubre UIKit ni la política del proxy del sistema. Harness incorporado a Tests/main.swift para futuras regresiones.
 
 Se añadió FEATURE_MATRIX.md con las rutas raíz de Android, fuentes, prioridades, restricciones y primer plan del puente Rust. Inventario de subpantallas no exhaustivo. El motor no está integrado; no hay compilación iOS verificada. Próximo paso: revisar resultado de run original, corregir errores si existen, añadir harness a CI después de la validación inicial y continuar matriz detallada. Este commit es exclusivamente QA/documentación.
+
+### 2026-12-09 · Etapa A: espaciado conservador y pruebas automáticas
+
+Partida `48d67ac85e816f0f4560bf3e2fc42ac0c1e75cda`. Antes de editar, `git ls-remote --heads` confirmó Main-WM, WM-Aless y WM-Testing en `8fec63065cfb119b59cfb3848b82443821103695`. El [build del prototipo 0.2](https://github.com/Aless-sz/WM/actions/runs/48391062510) seguía en cola al comprobarlo. El entorno de Dot era Debian 13 x86_64, sin macOS, Xcode ni simulador.
+
+Espaciado: no añadir un espacio al reemplazar una selección ni en campos especializados; no consultar el contexto del documento cuando se pulsa una letra o el ajuste no aplica. No se cambia el permiso de acceso completo. Los 22 casos existentes se amplían a 28; distinguir los casos escritos de sus resultados de CI.
+
+CI: Swift en Ubuntu y compilación de app/extensión en macOS estándar. En macOS, comparar el layout empaquetado con el original, verificar identificadores, módulo y acceso completo desactivado, y arrancar la app contenedora en un iPhone simulado real. No activa el teclado ni automatiza texto en otro proceso. El flujo solo responde a cambios iOS en WM-iOS, no sube artefactos ni publica aplicaciones. [Ejecuciones de WM-iOS](https://github.com/Aless-sz/WM/actions/workflows/wm-ios.yml?query=branch%3AWM-iOS).
+
+Validaciones locales: sintaxis Bash, estructura YAML, metadata del plist y layout; no equivalen a compilación Swift ni simulación. Siguiente punto: revisar resultados de ambos jobs. Después, activar la extensión y comprobar escritura en campo normal, sustitución de selección, globo, rotación y campo seguro con datos ficticios.

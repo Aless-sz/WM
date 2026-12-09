@@ -2,11 +2,14 @@ import Foundation
 
 enum WMEditingPolicy {
     // Only append a space in ordinary prose, never inside an existing word
-    // or when the host does not provide enough context.
-    static func punctuation(_ mark: String, before: String?, after: String?, enabled: Bool) -> String {
+    // or when replacing selected text or the host does not provide enough context.
+    // Evaluate document context only for enabled punctuation.
+    static func punctuation(_ mark: String, before: @autoclosure () -> String?, after: @autoclosure () -> String?,
+                            enabled: Bool, selection: @autoclosure () -> String? = nil) -> String {
         guard enabled, mark == "." || mark == ",",
-              let last = before?.last, last.isLetter,
-              let after, after.isEmpty else { return mark }
+              selection()?.isEmpty != false,
+              let last = before()?.last, last.isLetter,
+              after()?.isEmpty == true else { return mark }
         return mark + " "
     }
 }

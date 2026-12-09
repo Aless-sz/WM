@@ -30,5 +30,33 @@ for (name, mark, before, after, enabled, expected) in cases {
     if actual == expected { print("PASS: \(name)") }
     else { failures += 1; print("FAIL: \(name)") }
 }
-print("\(cases.count - failures)/\(cases.count) passed; \(failures) failed")
+var extraCount = 0
+func check(_ name: String, _ condition: Bool) {
+    extraCount += 1
+    if condition { print("PASS: \(name)") }
+    else { failures += 1; print("FAIL: \(name)") }
+}
+
+check("does not add space when replacing selected text",
+      WMEditingPolicy.punctuation(".", before: "hola", after: "", enabled: true, selection: "texto") == ".")
+check("empty selection allows spacing",
+      WMEditingPolicy.punctuation(",", before: "hola", after: "", enabled: true, selection: "") == ", ")
+
+var contextReads = 0
+func context(_ text: String) -> String? { contextReads += 1; return text }
+
+_ = WMEditingPolicy.punctuation("a", before: context("hola"), after: context(""), enabled: true,
+                               selection: context(""))
+check("a letter does not read context", contextReads == 0)
+_ = WMEditingPolicy.punctuation(".", before: context("hola"), after: context(""), enabled: false,
+                               selection: context(""))
+check("disabled spacing does not read context", contextReads == 0)
+_ = WMEditingPolicy.punctuation(",", before: context("hola"), after: context(""), enabled: true, selection: "x")
+check("a replacement does not read surrounding text", contextReads == 0)
+let spaced = WMEditingPolicy.punctuation(".", before: context("hola"), after: context(""), enabled: true,
+                                        selection: context(""))
+check("eligible punctuation reads each value once", spaced == ". " && contextReads == 3)
+
+let total = cases.count + extraCount
+print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)
