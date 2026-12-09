@@ -157,3 +157,8 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 - Inglés/francés: pasa el puente de producción Swift/Rust con las listas originales empaquetadas y 10 pruebas Rust con los tres corpus. Escritura de la extensión con estos idiomas aún sin evidencia de simulador.
 - IA: [piloto de enlace aprobado](https://github.com/Aless-sz/WM/actions/runs/48420316491), ARM64 para iOS y x86_64 para simulador, conservando iOS 16.0 y aislado en la app. No hay motor en el teclado, inferencia, instalación, modelos ni mediciones en dispositivo.
 - [XCTest 48416050654](https://github.com/Aless-sz/WM/actions/runs/48416050654/job/148704302185): la activación bloqueó las pruebas nuevas de escritura antes de ejercitarlas. No confundir con un fallo demostrado del motor; sin capturas nuevas.
+
+### Escritura real y cobertura UIKit
+
+- [Run 48420316466](https://github.com/Aless-sz/WM/actions/runs/48420316466/job/148719472819): predicción «graci» → «gracias» al tocar y glide con inserción solo tras aceptar, verificados en el teclado real. También pasaron emoji, oscuro/rotación, galería y barra, dimensiones/AZERTY/€, espacio y fila numérica. El preset visual no comprueba personalización de los cinco colores ni el símbolo prueba el diccionario francés.
+- Pendientes: autocorrección positiva (XCTest no alcanzó el ajuste), escritura inglesa (Ajustes fuera de alcance de AX), globo estable y caso de campos privados. El selector funcionó intermitentemente; no sustituye la comprobación en iPhone físico.
