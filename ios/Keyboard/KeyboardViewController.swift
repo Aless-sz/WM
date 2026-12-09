@@ -25,6 +25,7 @@ final class KeyboardViewController: UIInputViewController {
     private var animateKeys = true
     private var punctuationSpace = true
     private var showingSettings = false
+    private var renderedSwitchKey: Bool?
     private let prefs = UserDefaults.standard
     private var accentColor: UIColor {
         [UIColor.systemBlue, .systemPurple, .systemTeal, .systemOrange][accent % 4]
@@ -69,6 +70,16 @@ final class KeyboardViewController: UIInputViewController {
         view.addGestureRecognizer(swipe)
         render()
     }
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        if renderedSwitchKey != needsInputModeSwitchKey { render() }
+    }
+
+    override func textDidChange(_ textInput: UITextInput?) {
+        super.textDidChange(textInput)
+        if isViewLoaded && renderedSwitchKey != needsInputModeSwitchKey { render() }
+    }
+
     @objc private func hideKeyboard() { dismissKeyboard() }
 
     private func key(_ title: String, _ action: String, _ width: Double = 1) -> WMKey {
@@ -84,10 +95,15 @@ final class KeyboardViewController: UIInputViewController {
                 "¿?¡!/:;".map { WMKey(label: String($0)) } + [key("⌫", "delete", 1.5)],
                 bottomRow()]
     }
-    private func button(_ title: String, action: @escaping () -> Void) -> UIButton {
+    private func button(_ title: String, accessibilityLabel: String? = nil,
+                        action: @escaping () -> Void) -> UIButton {
         let b = UIButton(type: .system)
         b.setTitle(title, for: .normal)
         b.titleLabel?.font = .systemFont(ofSize: 19, weight: .medium)
+        b.titleLabel?.adjustsFontSizeToFitWidth = true
+        b.titleLabel?.minimumScaleFactor = 0.65
+        b.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        if let accessibilityLabel { b.accessibilityLabel = accessibilityLabel }
         b.setTitleColor(dark ? .white : .black, for: .normal)
         b.backgroundColor = dark ? UIColor(white: 0.25, alpha: 1) : .white
         b.layer.cornerRadius = rounded ? 10 : 2
@@ -103,7 +119,14 @@ final class KeyboardViewController: UIInputViewController {
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return b
     }
+    private func configureSwitchKey(_ button: UIButton) {
+        button.accessibilityLabel = "Cambiar teclado"
+        button.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
+    }
+
     private func render() {
+        let showSwitchKey = needsInputModeSwitchKey
+        renderedSwitchKey = showSwitchKey
         stack.removeFromSuperview()
         stack = UIStackView()
         stack.axis = .vertical
@@ -123,9 +146,14 @@ final class KeyboardViewController: UIInputViewController {
             guard let self else { return }
             self.showingSettings.toggle(); self.render()
         })
-        toolbar.addArrangedSubview(button("←") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
-        toolbar.addArrangedSubview(button("→") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
-        toolbar.addArrangedSubview(button("Ocultar") { [weak self] in self?.dismissKeyboard() })
+        toolbar.addArrangedSubview(button("←", accessibilityLabel: "Mover cursor a la izquierda") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
+        toolbar.addArrangedSubview(button("→", accessibilityLabel: "Mover cursor a la derecha") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
+        if showingSettings && showSwitchKey {
+            let switchKey = button("🌐") {}
+            configureSwitchKey(switchKey)
+            toolbar.addArrangedSubview(switchKey)
+        }
+        toolbar.addArrangedSubview(button("Ocultar", accessibilityLabel: "Ocultar teclado") { [weak self] in self?.dismissKeyboard() })
         stack.addArrangedSubview(toolbar)
         toolbar.heightAnchor.constraint(equalToConstant: 36).isActive = true
         if showingSettings {
@@ -157,16 +185,23 @@ final class KeyboardViewController: UIInputViewController {
             previous = row
             var first: (UIButton, CGFloat)?
             for item in keys {
-                if item.action?.type == "language_switch" && !needsInputModeSwitchKey { continue }
+                let action = item.action?.type
+                if action == "language_switch" && !showSwitchKey { continue }
                 let title = item.action?.type == "space" ? "espacio" : (shifted && item.action == nil && !symbols ? item.label.uppercased() : item.label)
                 let b = button(title) { [weak self] in self?.press(item) }
                 if ["shift", "delete", "enter", "symbols"].contains(item.action?.type ?? "") {
                     b.backgroundColor = accentColor
                     b.setTitleColor(.white, for: .normal)
                 }
-                if item.action?.type == "language_switch" {
-                    b.accessibilityLabel = "Cambiar teclado"
-                    b.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
+                switch action {
+                case "language_switch": configureSwitchKey(b)
+                case "shift":
+                    b.accessibilityLabel = "Mayúsculas"
+                    if shifted { b.accessibilityTraits.insert(.selected) }
+                case "delete": b.accessibilityLabel = "Borrar"
+                case "enter": b.accessibilityLabel = "Salto de línea"
+                case "symbols": b.accessibilityLabel = symbols ? "Mostrar letras" : "Mostrar números y símbolos"
+                default: break
                 }
                 if let values = item.longPress, !values.isEmpty {
                     b.menu = UIMenu(children: values.map { value in UIAction(title: value) { [weak self] _ in self?.insert(value) } })

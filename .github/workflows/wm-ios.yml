@@ -24,6 +24,7 @@ jobs:
         working-directory: ios
         run: |
           swiftc --version
+          swiftc -frontend -parse Keyboard/KeyboardViewController.swift
           swiftc -swift-version 5 Keyboard/WMEditingPolicy.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
           "$RUNNER_TEMP/wm-policy-tests"
 

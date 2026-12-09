@@ -61,3 +61,5 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 | Predicción local | Completado de la palabra por prefijo y frecuencia, verificado en corpus pequeño de prueba. No predice la palabra siguiente. |
 | Corrección | Ofrece candidatos para un error o acento; respeta las palabras conocidas. No sustituye texto automáticamente. |
 | Activación en iOS | Pendiente validar destinos Apple, licencias y memoria, incorporar diccionario y habilitar aceptación explícita en UIKit. |
+
+- Interfaz y accesibilidad: etiquetas en español, estado de mayúsculas y globo en Ajustes cuando el sistema lo exige. Código escrito; VoiceOver, rotación e interacción real aún pendientes.
