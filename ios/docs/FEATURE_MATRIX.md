@@ -1,0 +1,49 @@
+# Matriz inicial de paridad Android → iOS
+Base Android: 8fec63065cfb119b59cfb3848b82443821103695. Estado de código iOS 0.2; no es una lista de funciones probadas.
+
+## Ajustes: rutas principales del original
+Fuente: app/src/main/java/com/wasimaster/wmkeyboard/app/RootEntries.kt (18 rutas), contrastada con los nombres de archivos del mismo directorio y de feature/ime. Inventario de nivel raíz completo; subpantallas y opciones individuales aún requieren inspección.
+
+| Ruta original | Equivalencia propuesta | Prioridad | Estado / evidencia |
+| --- | --- | --- | --- |
+| languages | Idiomas, layouts, diccionarios locales | P0 | Parcial: JSON es_latam; falta selector y packs. |
+| typing | Predicción, autocorrección, puntuación, aprendizaje | P0 | Parcial: WMEditingPolicy; 22 casos aislados. |
+| keypress | Variantes, repetición, gestos y respuesta táctil | P0 | Código inicial de menús, animación y ocultar; UIKit no probado. |
+| appearance | Temas, colores, formas, fondo, fuentes | P0 | Cuatro acentos, claro/oscuro y dos formas; falta ThemeSpec completo. |
+| layout | Dimensiones, distribución, editor, previsualización | P0 | JSON original; falta editor y modos. |
+| rows | Filas y barra de herramientas configurables | P1 | Barra básica, sin personalización integral. |
+| emoji | Emoji, kaomoji, stickers | P1 | Pendiente; inserción de texto separada de contenido multimedia. |
+| voice | Dictado | P2 | Restringido: no micrófono en extensión; evaluar app contenedora y dictado del sistema. |
+| clipboard | Copia, pegado, historial | P2 | Bloqueado para captura automática; evaluar acciones explícitas respetuosas de permisos. |
+| expander | Fragmentos y expansión local | P1 | Pendiente; sin registrar texto sensible. |
+| ai | Asistencia local y proveedores | P2 | Pendiente: memoria, licencias y revisión de seguridad; red no autorizada. |
+| tools | Herramientas integradas | P1 | Pendiente: clasificar por módulo y API disponible. |
+| extensions | Activación/desactivación de funciones | P1 | Pendiente; no confundir con ejecución de plugins externos. |
+| accessibility | VoiceOver, tamaños, contraste, movimiento reducido | P0 | Código reduce animaciones si Reduce Motion; falta evaluación real. |
+| privacy | Ajustes de privacidad e incógnito | P0 | RequestsOpenAccess=false; falta auditoría, UI y pruebas. |
+| backup | Exportar/importar ajustes | P2 | Pendiente; nunca exportar secretos o texto sensible sin diseño y revisión. |
+| advanced | Preferencias avanzadas compatibles | P2 | Pendiente; no trasladar APIs privilegiadas de Android. |
+| about | Versión, licencia, ayuda | P1 | Texto inicial con atribución MIT; falta presentación y avisos completos. |
+
+Nota: la tabla contiene 18 rutas, incluidas languages y about; cada una debe desglosarse en subpantallas a partir de SettingsRoutes.kt y archivos asociados. El estado parcial no implica paridad visual ni funcional.
+
+## Motor y herramientas
+Fuentes: native/wm-engine/Cargo.toml, build.rs, src/lib.rs, src/predict.rs, src/word_key.rs; listados de core, core/prediction y feature/ime/ime.
+
+| Área | Ruta o componente | Plan | Estado |
+| --- | --- | --- | --- |
+| Predicción y autocorrección | wm-engine/predict.rs, fuzzy.rs, wmdict.rs, wmng.rs | Puente C/Swift con datos empaquetados y sesión acotada; comparar fixtures | No integrado |
+| Unicode y segmentación | word_key.rs, segment.rs, ICU4X | Reusar Rust; probar equivalencia en UTF-8 y UTF-16 | No integrado |
+| Deslizamiento | feature/ime/FlickGlide.kt, core/prediction/Glide*; native/wm-engine/src/glide | Auditar cobertura real Rust/Kotlin; trasladar captura de toque a UIKit | Pendiente |
+| Recursos del motor | build.rs y data/khipro | Preservar jerarquía de assets; auditar include_bytes/include_str en todo el crate | Pendiente |
+| Temas | core/theme/ThemeSpec.kt y ThemeLooks.kt | Mapear ARGB, formas y materiales; mantener compatibilidad JSON progresiva | Pendiente |
+| Notas, calendario, cálculo, vocabulario | feature/ime/wmnotes, wmcalendar, calc y app/VocabularyScreens.kt | Port local con persistencia y permisos mínimos | Pendiente |
+| IA, traducción, modelos | core/intelligence, native/llamacpp-jni, native/bergamot-jni | Evaluar offline y seguridad por separado; no portar JNI directamente | Bloqueado hasta revisión |
+| Plugins, shell, automatización | core/plugins, core/shell, feature/ime/KeyboardAutomation.kt | No ejecutar código descargado ni emular privilegios Android; alternativas declarativas sujetas a revisión | Bloqueado |
+| Contraseñas y vault | feature/ime/wmpass, vault, PasswordFieldRequest.kt | No eludir campos seguros; evaluar app contenedora independiente | Bloqueado hasta revisión |
+| Integraciones externas | core/kdeconnect, homeassistant, smarthome, send | Evaluar app contenedora, red y permisos con autorización | Pendiente/bloqueado |
+| Multimedia, cámara, ubicación, archivos | feature/ime/gallery, docscan, location, files, stickers | Evaluar selección explícita en app contenedora y compatibilidad con extensión | Pendiente |
+| Notificaciones, overlay, launcher | app/NotificationSettingsScreen.kt, FloatingButtonScreen.kt, feature/ime/launch | Sin equivalencia directa para acceso a notificaciones de otras apps, overlays o launcher Android | No portar directamente |
+
+## Próxima etapa Rust
+No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuando la compilación base esté validada. Primero comprobar targets aarch64-apple-ios, aarch64-apple-ios-sim y x86_64-apple-ios cuando corresponda. Compilar y probar un contrato mínimo de normalización antes de exponer Predictor; auditar dependencias y recursos, mantener ABI explícita y memoria con ownership definido. Ningún build de Rust para iOS se ha realizado todavía.
