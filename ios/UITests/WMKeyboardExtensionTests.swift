@@ -107,6 +107,23 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertEqual(moved.replacingOccurrences(of: "a", with: ""), "mundo ñ")
         XCTAssertEqual(moved.filter { $0 == "a" }.count, 1)
 
+        try option("Fila numérica: no", changeTo: "Fila numérica: sí", in: app)
+        let digit = button("wm.k.letter.7", in: app)
+        XCTAssertTrue(digit.waitForExistence(timeout: 5))
+        digit.tap()
+        XCTAssertEqual((editor.value as? String)?.filter { $0 == "7" }.count, 1)
+        action("symbols", in: app).tap()
+        XCTAssertEqual(app.buttons.matching(identifier: "wm.k.letter.7").count, 1)
+        action("symbols", in: app).tap()
+        try option("Fila numérica: sí", changeTo: "Fila numérica: no", in: app)
+        XCTAssertFalse(digit.exists)
+        try option("Flechas del cursor: sí", changeTo: "Flechas del cursor: no", in: app)
+        XCTAssertFalse(button("wm.k.cursor.left", in: app).exists)
+        XCTAssertTrue(button("wm.k.settings", in: app).exists)
+        XCTAssertTrue(button("wm.k.hide", in: app).exists)
+        try option("Flechas del cursor: no", changeTo: "Flechas del cursor: sí", in: app)
+        XCTAssertTrue(button("wm.k.cursor.left", in: app).exists)
+
         // Drag downward through the keyboard. A tap on the close control is not a gesture test.
         let start = button("wm.k.settings", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let finish = action("space", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -270,19 +287,54 @@ final class WMKeyboardExtensionTests: XCTestCase {
 
     private func selectWMAless(in app: XCUIApplication) throws {
         let marker = button("wm.k.hide", in: app)
-        if marker.waitForExistence(timeout: 3), marker.isHittable { return }
-        let names = NSPredicate(format: "label IN %@ OR identifier IN %@",
-                                ["Next keyboard", "Next Keyboard", "Switch Keyboard", "Globe", "Cambiar teclado"],
-                                ["Next keyboard", "Next Keyboard", "Next"])
-        for _ in 0..<6 {
-            let candidates = [app.keyboards.buttons.matching(names).firstMatch,
-                              app.keyboards.keys.matching(names).firstMatch,
-                              app.buttons.matching(names).firstMatch]
-            guard let globe = candidates.first(where: { $0.exists && $0.isHittable }) else { break }
-            globe.tap()
-            if marker.waitForExistence(timeout: 2), marker.isHittable { return }
+        let next = NSPredicate(format: "label IN[c] %@ OR identifier IN[c] %@",
+                               ["Next keyboard", "Switch Keyboard", "Globe", "Cambiar teclado"],
+                               ["Next keyboard", "Next"])
+        let nextIsWM = NSPredicate(format: "value CONTAINS[c] %@", "WM-Aless")
+        let emoji = NSPredicate(format: "label ==[c] %@", "emoji")
+        let keyboard = app.keyboards.firstMatch
+        var openedSystemEmoji = false
+
+        func visible(_ query: XCUIElementQuery, _ predicate: NSPredicate) -> XCUIElement? {
+            for control in query.matching(predicate).allElementsBoundByIndex {
+                let bounds = control.frame
+                guard !bounds.isNull, !bounds.isInfinite, !bounds.isEmpty else { continue }
+                let visible = bounds.intersection(app.frame)
+                if visible.width >= min(bounds.width, 22) && visible.height >= min(bounds.height, 22) {
+                    return control
+                }
+            }
+            return nil
+        }
+
+        if marker.waitForExistence(timeout: 2) { return }
+        for _ in 0..<4 {
+            if marker.exists { return }
+            // iOS 26.2 can expose an initial "emoji" key that opens Apple's
+            // emoji panel. There, the button label "Next keyboard" has value
+            // "WM-Aless". Prefer that observed transition over a generic tap.
+            let exact = NSCompoundPredicate(andPredicateWithSubpredicates: [next, nextIsWM])
+            let control: XCUIElement
+            if let direct = visible(keyboard.buttons, exact) ?? visible(keyboard.keys, exact) {
+                control = direct
+            } else if let generic = visible(keyboard.buttons, next) ?? visible(keyboard.keys, next) {
+                control = generic
+            } else if !openedSystemEmoji,
+                      let emojiKey = visible(keyboard.buttons, emoji) ?? visible(keyboard.keys, emoji) {
+                openedSystemEmoji = true
+                control = emojiKey
+            } else {
+                if marker.waitForExistence(timeout: 2) { return }
+                continue
+            }
+            let visible = control.frame.intersection(app.frame)
+            let origin = app.frame.origin
+            print("WM selection: tapping system keyboard control \(control.label), next \(control.value as? String ?? "-")")
+            app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: visible.midX - origin.x, dy: visible.midY - origin.y)).tap()
+            if marker.waitForExistence(timeout: 3) { return }
         }
         print(app.debugDescription)
-        _ = try XCTUnwrap(nil as XCUIElement?, "Unable to select real WM-Aless using the system Globe")
+        _ = try XCTUnwrap(nil as XCUIElement?, "Unable to select WM-Aless via a verified visible system control")
     }
 }

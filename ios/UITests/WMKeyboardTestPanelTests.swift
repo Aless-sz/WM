@@ -1,7 +1,8 @@
 import CoreGraphics
 import XCTest
 
-final class WMKeyboardTestPanelTests: XCTestCase {
+// Host-only checks precede the system keyboard test in the serial scheme.
+final class WMAlessHostPanelTests: XCTestCase {
     func testScratchPanelTypesMasksAndClearsDummyInput() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -16,14 +17,24 @@ final class WMKeyboardTestPanelTests: XCTestCase {
         XCTAssertTrue(normal.waitForExistence(timeout: 8))
         let normalEmpty = normal.value as? String
         normal.tap()
-        normal.typeText("azul")
-        XCTAssertTrue((normal.value as? String)?.localizedCaseInsensitiveContains("azul") == true)
+        // This host-only check must not silently type into the system emoji panel.
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 8), "Expected the system keyboard in the host-only test")
+        for name in ["a", "z", "u", "l"] {
+            let key = keyboard.keys.matching(NSPredicate(format: "label ==[c] %@", name)).firstMatch
+            XCTAssertTrue(key.waitForExistence(timeout: 4), "System QWERTY key not available: \(name)")
+            key.tap()
+        }
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value ==[c] %@", "azul"), object: normal)
+        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 5), .completed, "Host AX value: \(String(describing: normal.value))")
 
         let secure = app.secureTextFields["wm.test.secure"]
         reveal(secure, in: app)
         let secureEmpty = secure.value as? String
         secure.tap()
         secure.typeText("falso423")
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", secureEmpty ?? ""), object: secure)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
         XCTAssertFalse((secure.value as? String)?.contains("falso423") == true)
 
         let clear = app.buttons["wm.test.clear"]

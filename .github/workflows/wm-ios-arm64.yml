@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   arm64:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -30,9 +30,9 @@ jobs:
             /app/src/main/assets/dictionaries/han_levels.txt
             /app/src/main/assets/dictionaries/jyutping_syllables.txt
             /app/src/main/assets/dictionaries/pinyin_syllables.txt
-      - name: Confirm ARM64 runner and Xcode
+      - name: Confirm Intel runner and Xcode cross-build tools
         run: |
-          test "$(uname -m)" = arm64
+          test "$(uname -m)" = x86_64
           xcodebuild -version
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
       - name: Build ARM64 for iOS simulator and unsigned device
@@ -41,7 +41,7 @@ jobs:
           build_variant() {
             local variant="$1" sdk="$2" destination="$3" expected="$4"
             local derived="$RUNNER_TEMP/wm-arm-$variant"
-            bash Engine/build-apple.sh "$variant"
+            bash Engine/build-apple.sh "$variant" arm64
             xcodegen generate
             xcodebuild -project WMAless.xcodeproj -scheme WMAless -configuration Debug \
               -sdk "$sdk" -destination "$destination" -derivedDataPath "$derived" \

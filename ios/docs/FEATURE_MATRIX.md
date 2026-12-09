@@ -90,3 +90,10 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 | Gestos | Movimiento horizontal del cursor en espacio, configurable y con API pública | Seis regresiones preparadas y un XCTest de inserción en la nueva posición. Sin selección, aceleración, pad 2D ni glide. |
 | Temas | Borde opcional de teclas junto con tema, forma y acento | Código escrito; falta comprobación visual en simulador y VoiceOver. Importación de ThemeSpec, texturas y animaciones originales siguen pendientes. |
 | Privacidad / Acerca de | Pantallas nativas en la app, información de aislamiento y atribución | XCTest de navegación preparado. Sin acceso completo, red o duplicación de preferencias entre procesos. |
+
+### Ajustes y verificación de plataforma
+
+- Layout: implementada fila numérica opcional para letras en campo normal. El editor de filas, presets por modo e importación siguen pendientes.
+- Barra: implementado interruptor de flechas; se preservan Ajustes, Ocultar y el cambio del sistema. Falta personalización de orden y herramientas originales compatibles.
+- Prueba real: iOS listó WM-Aless sin acceso completo en los runs 48403202898 y 48405363720. En el segundo se observó el control del sistema que apunta a WM-Aless; no se verificó que la extensión llegara a mostrarse. El nuevo selector todavía no está validado. El fallo de escritura del panel contenedor es distinto y tiene una prueba independiente.
+- ARM64: runner de Apple Silicon cancelado antes de ejecutar. Preparada compilación cruzada en Intel estándar; no equivale a ejecutar o medir en iPhone 14 Pro.

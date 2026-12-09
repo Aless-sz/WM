@@ -7,11 +7,13 @@ if [[ $(uname -s) != Darwin ]]; then
   printf 'This script requires macOS and Xcode.\n' >&2
   exit 1
 fi
-case "$mode:$(uname -m)" in
+requested_arch=${2:-$(uname -m)}
+if [[ "$mode" == device && $# -lt 2 ]]; then requested_arch=arm64; fi
+case "$mode:$requested_arch" in
   simulator:x86_64) sdk=iphonesimulator; target=x86_64-apple-ios; arch=x86_64 ;;
   simulator:arm64) sdk=iphonesimulator; target=aarch64-apple-ios-sim; arch=arm64 ;;
-  device:*) sdk=iphoneos; target=aarch64-apple-ios; arch=arm64 ;;
-  *) printf 'Usage: bash %s [simulator|device]\n' "$0" >&2; exit 2 ;;
+  device:arm64) sdk=iphoneos; target=aarch64-apple-ios; arch=arm64 ;;
+  *) printf 'Usage: bash %s [simulator|device] [x86_64|arm64]\n' "$0" >&2; exit 2 ;;
 esac
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/wm-ios-rust.XXXXXX")

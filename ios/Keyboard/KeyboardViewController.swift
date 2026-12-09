@@ -24,6 +24,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var spaceCursor = WMSpaceCursor()
     private var draggingSpace = false
     private var cursorDrag = true
+    private var cursorArrows = true
+    private var numberRow = false
     private var hideSwipe: UISwipeGestureRecognizer?
     private weak var settingsScroll: UIScrollView?
     private var accent = 0
@@ -45,6 +47,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         [UIColor.systemBlue, .systemPurple, .systemTeal, .systemOrange][accent % 4]
     }
     private func persist() {
+        prefs.set(cursorArrows, forKey: "wm.toolbarCursorArrows")
+        prefs.set(numberRow, forKey: "wm.numberRow")
         prefs.set(cursorDrag, forKey: "wm.cursorDrag")
         prefs.set(themeMode.rawValue, forKey: "wm.themeMode")
         prefs.set(accent, forKey: "wm.accent")
@@ -62,8 +66,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let priorDark = Bundle.main.bundleIdentifier.flatMap { prefs.persistentDomain(forName: $0)?["wm.dark"] as? Bool }
         themeMode = WMThemeMode.restore(prefs.string(forKey: "wm.themeMode"), legacyDark: priorDark)
         prefs.register(defaults: ["wm.accent": 0, "wm.rounded": true,
-                                  "wm.animation": true, "wm.punctuationSpace": true, "wm.cursorDrag": true])
+                                  "wm.animation": true, "wm.punctuationSpace": true, "wm.cursorDrag": true, "wm.toolbarCursorArrows": true, "wm.numberRow": false])
         cursorDrag = prefs.bool(forKey: "wm.cursorDrag")
+        cursorArrows = prefs.bool(forKey: "wm.toolbarCursorArrows")
+        numberRow = prefs.bool(forKey: "wm.numberRow")
         dark = themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
         accent = max(0, min(3, prefs.integer(forKey: "wm.accent")))
         rounded = prefs.bool(forKey: "wm.rounded")
@@ -199,7 +205,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         [key(symbols ? "ABC" : "?123", "symbols", 1.5), WMKey(label: ","), key("🌐", "language_switch"), key(" ", "space", 4), WMKey(label: "."), key("⏎", "enter", 1.5)]
     }
     private func rows() -> [[WMKey]] {
-        if !symbols { return letters }
+        if !symbols {
+            // The optional row is a letter-layer tool only. Never duplicate
+            // the built-in digit row on the symbols layout or in emoji.
+            let acceptsNumberRow = textDocumentProxy.keyboardType == .default
+            return numberRow && acceptsNumberRow ? ["1234567890".map { WMKey(label: String($0)) }] + letters : letters
+        }
         return ["1234567890".map { WMKey(label: String($0)) },
                 "@#$%&-+()".map { WMKey(label: String($0)) },
                 "¿?¡!/:;".map { WMKey(label: String($0)) } + [key("⌫", "delete", 1.5)],
@@ -289,9 +300,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 self?.render()
             })
         }
-        if !showingEmoji {
-            toolbar.addArrangedSubview(button("←", accessibilityLabel: "Mover cursor a la izquierda") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
-            toolbar.addArrangedSubview(button("→", accessibilityLabel: "Mover cursor a la derecha") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
+        if !showingEmoji && !showingSettings && cursorArrows {
+            toolbar.addArrangedSubview(button("←", accessibilityLabel: "Mover cursor a la izquierda", identifier: "wm.k.cursor.left") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
+            toolbar.addArrangedSubview(button("→", accessibilityLabel: "Mover cursor a la derecha", identifier: "wm.k.cursor.right") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
         }
         if showingSettings && showSwitchKey {
             let switchKey = button("🌐") {}
@@ -321,6 +332,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             }
             settings.append(("Borde de teclas: " + (keyOutline ? "sí" : "no"), { [weak self] in self?.keyOutline.toggle() }))
             settings.append(("Deslizar espacio: " + (cursorDrag ? "sí" : "no"), { [weak self] in self?.cursorDrag.toggle() }))
+            settings.append(("Fila numérica: " + (numberRow ? "sí" : "no"), { [weak self] in self?.numberRow.toggle() }))
+            settings.append(("Flechas del cursor: " + (cursorArrows ? "sí" : "no"), { [weak self] in self?.cursorArrows.toggle() }))
             settings.append(("Restablecer apariencia", { [weak self] in
                 guard let self else { return }
                 self.themeMode = .system
