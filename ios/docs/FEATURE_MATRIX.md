@@ -52,3 +52,12 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 
 - Escritura: el espacio automático se limita a campos de texto ordinarios sin selección. Con la función apagada, o para letras, no se consulta el texto circundante. Se añadieron seis regresiones de política; su resultado se registra en la bitácora.
 - Privacidad y empaquetado: CI verifica `RequestsOpenAccess=false` y el layout es_latam del paquete instalado. El arranque de la app contenedora no demuestra activación del teclado, tráfico cero ni comportamiento dentro de otros hosts.
+
+### Piloto del motor de escritura (sin integración UIKit)
+
+| Función | Estado |
+| --- | --- |
+| Puente Rust ↔ C | Archivo estático enlazado a un cliente C en Linux; importación Swift en CI, pendiente. |
+| Predicción local | Completado de la palabra por prefijo y frecuencia, verificado en corpus pequeño de prueba. No predice la palabra siguiente. |
+| Corrección | Ofrece candidatos para un error o acento; respeta las palabras conocidas. No sustituye texto automáticamente. |
+| Activación en iOS | Pendiente validar destinos Apple, licencias y memoria, incorporar diccionario y habilitar aceptación explícita en UIKit. |
