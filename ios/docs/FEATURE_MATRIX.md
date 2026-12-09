@@ -78,3 +78,5 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 
 - **Verificado:** 52/52 de política anterior, Rust local con diccionario AOSP de 50.000, app iniciada en Intel / iOS 26.2 y panel host normal/seguro/limpiar aprobado; extensión incluida sin acceso completo. En la primera activación el runner no llegó a activar por el hit-test de una fila de Ajustes. No hay captura aprobada del teclado ni gestos verificados al registrar este checkpoint.
 - **Escrito, CI pendiente:** acceso al contexto acotado, corrección y sugerencias independientes, XCTest de rotación y corrección sin barra. **IA:** contrato simulado, red y motores desactivados. **ARM64:** prueba de compilación para simulador y dispositivo por separado, sin medición A16.
+
+- **Actualización:** 66/66 en Linux verifican opciones, contexto diferido e IA simulada. Continúan pendientes la evidencia del teclado activado con rotación y la compilación ARM64, que no son parte de esos 66 casos.
