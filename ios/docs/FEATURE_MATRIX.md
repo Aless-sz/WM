@@ -114,3 +114,10 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 - Idiomas y caracteres: AZERTY francés original con pulsaciones largas, euro y página de símbolos extendida; Rust y diccionario solo en español. Sin tecla muerta, layouts de usuario ni varios diccionarios.
 - Herramientas: calculadora básica local en la app, no dentro de la extensión. Pendientes las herramientas avanzadas compatibles.
 - Glide: [diseño de puente y pruebas](GLIDE_ROADMAP.md), no implementado ni probado.
+
+### Evidencia real y primer puente glide
+
+- Extensión seleccionada y ñ escrita con su tecla real: run 48410082243. Captura real entregada. El mismo XCTest falló en la sugerencia de «graci»; no da por comprobada la predicción ni otras interacciones posteriores.
+- Glide: ABI Rust/C y cliente Swift listos para CI de trayectorias ficticias, límites, Unicode y cancelación lógica; todavía no se conecta gesto ni UI.
+- Tema: opción de letras más grandes en teclas imprimibles, independiente de borde, forma y animación; falta comprobación UIKit.
+- IA: ruta app-only evaluada; no motor real, modelo, red, permisos adicionales ni pruebas en A16.

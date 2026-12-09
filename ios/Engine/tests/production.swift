@@ -11,6 +11,28 @@ struct ProductionBridgeTests {
         let ambiguous = WMNativeSuggestions.candidates(for: "graicas", correctionsOnly: true)
         precondition(WMSuggestionPolicy.conservativeCorrection("graicas", candidates: ambiguous) == nil)
         precondition(WMSuggestionPolicy.token(before: "prueba@example", after: "", selection: nil) == nil)
+        let centers = ["qwertyuiop", "asdfghjklñ", "zxcvbnm"].enumerated().flatMap { row, names in
+            names.enumerated().map { column, name in
+                WMNativeGlide.Key(x: 20 + (Float(column) + 0.45 * Float(row)) * 40,
+                                  y: 20 + Float(row) * 46, label: String(name))
+            }
+        }
+        let waypoints = "hola".map { glyph in centers.first { $0.label == String(glyph) }! }
+        var stroke = [WMGlidePoint]()
+        for index in 0..<(waypoints.count - 1) {
+            let a = waypoints[index], b = waypoints[index + 1]
+            for step in 0..<6 {
+                let fraction = Float(step) / 6
+                stroke.append(WMGlidePoint(x: a.x + (b.x - a.x) * fraction, y: a.y + (b.y - a.y) * fraction,
+                                           elapsedMilliseconds: UInt32(stroke.count * 20)))
+            }
+        }
+        let end = waypoints.last!
+        stroke.append(WMGlidePoint(x: end.x, y: end.y, elapsedMilliseconds: UInt32(stroke.count * 20)))
+        let glide = WMNativeGlide.suggestions(points: stroke, centers: centers, width: 40)
+        precondition(!glide.isEmpty && glide.count <= 3, "Original Rust glide returned no valid candidates")
+        precondition(WMNativeGlide.suggestions(points: stroke, centers: centers + [centers[0]], width: 40).isEmpty)
+        print("PASS: native Rust glide called from Swift on a synthetic spatial trajectory")
         print("PASS: production Swift adapter, original corpus and conservative autocorrect")
     }
 }

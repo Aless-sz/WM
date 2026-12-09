@@ -20,6 +20,7 @@ enum WMSuggestionPolicy {
     struct Snapshot {
         let token: String
         let atEnd: Bool
+        let appendOnly: Bool
     }
 
     private static let spanishLetters = Set("abcdefghijklmnñopqrstuvwxyzáéíóúü")
@@ -30,15 +31,17 @@ enum WMSuggestionPolicy {
     }
 
     // Check selection and the right boundary before retrieving any left context.
-    // A missing proxy value is not interpreted as an empty document.
+    // Unknown right context is never interpreted as the end of the document.
+    // For explicit completion only, an unknown right side permits adding a suffix without deletion.
     static func snapshot(after: @autoclosure () -> String?, selection: @autoclosure () -> String?,
                          before: @autoclosure () -> String?, purpose: WMContextPurpose) -> Snapshot? {
-        guard selection()?.isEmpty != false, let right = after() else { return nil }
+        guard selection()?.isEmpty != false else { return nil }
+        let right = after()
         switch purpose {
         case .suggestions:
-            guard right.first.map({ $0.isWhitespace || rightBoundaries.contains($0) }) ?? true else { return nil }
+            guard right?.first.map({ $0.isWhitespace || rightBoundaries.contains($0) }) ?? true else { return nil }
         case .correction:
-            guard right.isEmpty else { return nil }
+            guard right?.isEmpty == true else { return nil }
         }
         guard let before = before() else { return nil }
         let tail = Array(before.reversed().prefix(33).prefix(while: { !$0.isWhitespace }))
@@ -46,7 +49,13 @@ enum WMSuggestionPolicy {
         let token = String(tail.reversed())
         let key = token.precomposedStringWithCanonicalMapping.lowercased()
         guard key.allSatisfy({ spanishLetters.contains($0) }) else { return nil }
-        return Snapshot(token: token, atEnd: right.isEmpty)
+        return Snapshot(token: token, atEnd: right?.isEmpty == true, appendOnly: right == nil)
+    }
+
+    static func explicitSuffix(_ candidate: String, to snapshot: Snapshot) -> String? {
+        guard snapshot.appendOnly, candidate.hasPrefix(snapshot.token),
+              candidate.count > snapshot.token.count else { return nil }
+        return String(candidate.dropFirst(snapshot.token.count))
     }
 
     // Only undo a single adjacent transposition, when the lexical engine found

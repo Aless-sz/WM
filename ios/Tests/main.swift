@@ -59,7 +59,14 @@ check("eligible punctuation reads each value once", spaced == ". " && contextRea
 
 check("word after whitespace", WMSuggestionPolicy.token(before: "buen día ma", after: "", selection: nil) == "ma")
 check("selected text suppresses suggestions", WMSuggestionPolicy.token(before: "ca", after: "", selection: "x") == nil)
-check("missing after context is refused", WMSuggestionPolicy.token(before: "ca", after: nil, selection: nil) == nil)
+let unknownRight = WMSuggestionPolicy.snapshot(after: nil, selection: nil, before: "graci", purpose: .suggestions)
+check("unknown cursor boundary allows explicit suffix only",
+      unknownRight?.appendOnly == true && unknownRight?.atEnd == false
+      && unknownRight.flatMap { WMSuggestionPolicy.explicitSuffix("gracias", to: $0) } == "as")
+check("unknown cursor boundary never substitutes or deletes",
+      unknownRight.flatMap { WMSuggestionPolicy.explicitSuffix("graciax", to: $0) } == "ax"
+      && unknownRight.flatMap { WMSuggestionPolicy.explicitSuffix("grupo", to: $0) } == nil
+      && WMSuggestionPolicy.snapshot(after: nil, selection: nil, before: "gracais", purpose: .correction) == nil)
 check("inside a word is refused", WMSuggestionPolicy.token(before: "ca", after: "fé", selection: nil) == nil)
 check("address is not a token", WMSuggestionPolicy.token(before: "x@dominio", after: "", selection: nil) == nil)
 check("digits are not a token", WMSuggestionPolicy.token(before: "abc123", after: "", selection: nil) == nil)
@@ -179,6 +186,59 @@ check("offline calculator division returns exact result for sample", (try? WMQui
 check("offline calculator rejects expressions and large input", (try? WMQuickCalc.calculate("1+2", .add, "3")) == nil
       && (try? WMQuickCalc.calculate(String(repeating: "9", count: 19), .add, "1")) == nil)
 check("offline calculator guards zero divisor", (try? WMQuickCalc.calculate("5", .divide, "0")) == nil)
+
+func sample(_ t: UInt32, _ x: Float = 10, _ y: Float = 20) -> WMGlidePoint {
+    WMGlidePoint(x: x, y: y, elapsedMilliseconds: t)
+}
+func sampleAcceptedStroke(_ session: inout WMGlideSession) -> WMGlideSession.Stroke? {
+    guard session.begin(first: sample(0), key: "m") else { return nil }
+    session.append(sample(40, 28), key: "a")
+    session.append(sample(100, 51), key: "Ñ")
+    return session.end()
+}
+check("glide only opts in for Spanish normal letter fields",
+      WMGlideSession.allowsCapture(optedIn: true, spanish: true, normalField: true, secure: false, letterLayer: true)
+      && !WMGlideSession.allowsCapture(optedIn: false, spanish: true, normalField: true, secure: false, letterLayer: true)
+      && !WMGlideSession.allowsCapture(optedIn: true, spanish: false, normalField: true, secure: false, letterLayer: true)
+      && !WMGlideSession.allowsCapture(optedIn: true, spanish: true, normalField: true, secure: true, letterLayer: true)
+      && !WMGlideSession.allowsCapture(optedIn: true, spanish: true, normalField: false, secure: false, letterLayer: true)
+      && !WMGlideSession.allowsCapture(optedIn: true, spanish: true, normalField: true, secure: false, letterLayer: false))
+check("glide NFC normalizes combining tilde and preserves distinct Spanish letters",
+      WMGlideSession.normalizedKey("N\u{0303}") == 241 && WMGlideSession.normalizedKey("n") == 110
+      && WMGlideSession.normalizedKey("🇨🇱") == nil && WMGlideSession.normalizedKey("42") == nil)
+var glideSession = WMGlideSession()
+check("glide cancels clock reversal and clears all samples",
+      glideSession.begin(first: sample(0), key: "m")
+      && glideSession.append(sample(50), key: "a")
+      && !glideSession.append(sample(40), key: "ñ") && glideSession.retainedPointCount == 0)
+check("glide cancels non-finite points",
+      glideSession.begin(first: sample(0), key: "m")
+      && !glideSession.append(sample(50, .infinity), key: "a") && glideSession.retainedPointCount == 0)
+check("glide cancels held stroke after its duration limit",
+      glideSession.begin(first: sample(0), key: "m")
+      && !glideSession.append(sample(8_001), key: "a") && glideSession.retainedPointCount == 0)
+_ = glideSession.begin(first: sample(0), key: "h")
+for step in 1..<WMGlideSession.maximumPoints { glideSession.append(sample(UInt32(step * 2)), key: "a") }
+check("glide caps retained capture before Rust call",
+      glideSession.retainedPointCount == 128 && !glideSession.append(sample(300), key: "ñ")
+      && glideSession.retainedPointCount == 0)
+_ = glideSession.begin(first: sample(0), key: "m")
+glideSession.append(sample(60), key: "m")
+glideSession.append(sample(100), key: "m")
+check("glide does not claim dwell on one key", glideSession.end() == nil)
+let firstGlide = sampleAcceptedStroke(&glideSession)
+check("glide returns bounded stroke and releases capture",
+      firstGlide?.points.count == 3 && glideSession.retainedPointCount == 0)
+glideSession.cancel()
+check("glide drops a stale result after cancellation", firstGlide.map { !glideSession.takeResult(for: $0.ticket) } == true)
+let secondGlide = sampleAcceptedStroke(&glideSession)
+check("glide result can be received once only",
+      secondGlide.map { glideSession.takeResult(for: $0.ticket) && !glideSession.takeResult(for: $0.ticket) } == true)
+check("glide decodes canonical Spanish words only",
+      WMGlideSession.decodeCandidates(Array("man\u{0303}ana\ncafé".utf8)[...]) == ["mañana", "café"]
+      && WMGlideSession.decodeCandidates(Array("cafe\ncafe".utf8)[...]).isEmpty
+      && WMGlideSession.decodeCandidates(Array("izq→".utf8)[...]).isEmpty
+      && WMGlideSession.decodeCandidates([UInt8(0xff)][...]).isEmpty)
 
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")

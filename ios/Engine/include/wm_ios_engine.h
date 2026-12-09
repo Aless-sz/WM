@@ -39,6 +39,27 @@ int32_t wm_ios_es_has_dictionary(void);
 int32_t wm_ios_es_query(uint32_t mode, const uint8_t *input, size_t input_len,
                         size_t limit, uint8_t *output, size_t capacity);
 
+enum { WM_IOS_GLIDE_MAX_POINTS = 128, WM_IOS_GLIDE_MAX_KEYS = 40,
+       WM_IOS_GLIDE_OUTPUT_CAPACITY = 386 };
+
+typedef struct { float x; float y; uint32_t t_ms; } wm_ios_glide_point;
+typedef struct { float x; float y; uint32_t code_point; } wm_ios_glide_key;
+
+/*
+ * 3–128 points and 3–40 key entries, 1–3 results. Raw points and centers
+ * share coordinates; typical key width is 8–200. Elapsed time begins at 0,
+ * is nondecreasing, and ends no later than 8000 ms. Key entries are lowercase
+ * Spanish code points; accents may share a center, not a code point.
+ * Caller owns valid input and non-overlapping output. No pointers retained.
+ * Output is newline-separated UTF-8, without a terminator. Returns byte
+ * count, zero or a negative error above. NULL/0 queries size; prefer the
+ * constant output buffer to decode only once. No network, context or learning.
+ */
+int32_t wm_ios_es_glide(const wm_ios_glide_point *points, size_t point_count,
+                       const wm_ios_glide_key *keys, size_t key_count,
+                       float key_width, size_t limit,
+                       uint8_t *output, size_t capacity);
+
 #ifdef __cplusplus
 }
 #endif

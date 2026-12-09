@@ -29,8 +29,10 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertTrue(completion.waitForExistence(timeout: 5), "Real completion missing with Rust enabled")
         snapshot("SUGGESTION", activity: "Rust completion visible above the custom keys")
         completion.tap()
-        assertValue("gracias ", editor)
-        erase(8, in: app)
+        let accepted = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value IN %@", ["gracias", "gracias "]), object: editor)
+        XCTAssertEqual(XCTWaiter.wait(for: [accepted], timeout: 5), .completed)
+        erase((editor.value as? String)?.count ?? 7, in: app)
 
         try keys("gracais", in: app)
         action("space", in: app).tap()

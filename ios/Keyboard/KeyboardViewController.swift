@@ -40,6 +40,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var stackLeft: NSLayoutConstraint?
     private var stackRight: NSLayoutConstraint?
     private var keyOutline = false
+    private var largeKeyLabels = false
     private var animateKeys = true
     private var punctuationSpace = true
     private enum SettingsPanel { case root, toolbar, themes, themeEditor, dimensions, writing, language }
@@ -68,6 +69,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(themePreset.rawValue, forKey: "wm.themePreset")
         prefs.set(themeMode.rawValue, forKey: "wm.themeMode")
         prefs.set(accent, forKey: "wm.accent")
+        prefs.set(largeKeyLabels, forKey: "wm.largeKeyLabels")
         prefs.set(keyOutline, forKey: "wm.keyOutline")
         prefs.set(corners.rawValue, forKey: "wm.keyCorners")
         prefs.set(sizing.size.rawValue, forKey: "wm.keyboardSize")
@@ -100,6 +102,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         sizing.size = prefs.string(forKey: "wm.keyboardSize").flatMap(WMKeyboardSize.init(rawValue:)) ?? .standard
         sizing.expandedSpacing = prefs.bool(forKey: "wm.expandedSpacing")
         sizing.insetSides = prefs.bool(forKey: "wm.insetSides")
+        largeKeyLabels = prefs.bool(forKey: "wm.largeKeyLabels")
         keyOutline = prefs.bool(forKey: "wm.keyOutline")
         animateKeys = prefs.bool(forKey: "wm.animation")
         punctuationSpace = prefs.bool(forKey: "wm.punctuationSpace")
@@ -221,7 +224,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private func refreshSuggestions() {
         clearSuggestions()
         guard let bar = suggestionBar, let context = currentToken(for: .suggestions) else { return }
-        let candidates = WMNativeSuggestions.candidates(for: context.token)
+        let candidates = WMNativeSuggestions.candidates(for: context.token).filter {
+            !context.appendOnly || WMSuggestionPolicy.explicitSuffix($0, to: context) != nil
+        }
         guard !candidates.isEmpty else { return }
         bar.isHidden = false
         for candidate in candidates {
@@ -230,6 +235,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                                                  identifier: "wm.k.suggestion." + candidate) { [weak self] in
                 guard let self, let live = self.currentToken(for: .suggestions),
                       WMNativeSuggestions.candidates(for: live.token).contains(candidate) else { return }
+                if live.appendOnly {
+                    guard let suffix = WMSuggestionPolicy.explicitSuffix(candidate, to: live) else { return }
+                    self.editDocument { self.textDocumentProxy.insertText(suffix) }
+                    self.refreshSuggestions()
+                    return
+                }
                 self.editDocument {
                     let proxy = self.textDocumentProxy
                     for _ in live.token { proxy.deleteBackward() }
@@ -469,6 +480,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 self.accent = 0
                 self.corners = .standard
                 self.keyOutline = false
+                self.largeKeyLabels = false
                 self.animateKeys = true
             }))
             var controls: [UIView] = settings.map { title, change in
@@ -584,6 +596,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 case "symbols_page": b.accessibilityLabel = extendedSymbols ? "Símbolos principales" : "Más caracteres especiales"
                 default: break
                 }
+                if largeKeyLabels && action == nil {
+                    b.titleLabel?.font = .systemFont(ofSize: 23, weight: .semibold)
+                }
                 if keyOutline {
                     b.layer.borderWidth = 1
                     b.layer.borderColor = UIColor(white: dark ? 0.72 : 0.35, alpha: 1).cgColor
@@ -664,7 +679,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 ("Esquinas: " + corners.label, "corners", { $0.corners = $0.corners.next }),
                 ("Borde de teclas: " + (keyOutline ? "sí" : "no"), "outline", { $0.keyOutline.toggle() }),
                 ("Animación: " + (animateKeys ? "sí" : "no"), "motion", { $0.animateKeys.toggle() }),
-                ("Restablecer estilo de teclas", "style.reset", { $0.corners = .standard; $0.keyOutline = false; $0.animateKeys = true })
+                ("Letras grandes: " + (largeKeyLabels ? "sí" : "no"), "keyfont", { $0.largeKeyLabels.toggle() }),
+                ("Restablecer estilo de teclas", "style.reset", { $0.corners = .standard; $0.keyOutline = false; $0.largeKeyLabels = false; $0.animateKeys = true })
             ]
         case .writing:
             settings = [

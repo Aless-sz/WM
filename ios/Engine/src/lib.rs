@@ -7,6 +7,7 @@ use std::{
 
 use wm_engine::{
     fuzzy::{self, RankScale, Tier, WalkSource, Workspace, NO_HABITS},
+    glide::{keymap::KeyMap, Decoder, Point, Source, Tuning},
     wmdict::{self, Dict, PackedTrie},
     proximity::KeyProximity,
     word_key,
@@ -163,8 +164,227 @@ unsafe fn ffi_query(
     })).unwrap_or(PANIC)
 }
 
+const GLIDE_MAX_POINTS: usize = 128;
+const GLIDE_MAX_KEYS: usize = 40;
+const GLIDE_MAX_MS: u32 = 8_000;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct WmIosGlidePoint {
+    pub x: f32,
+    pub y: f32,
+    pub t_ms: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct WmIosGlideKey {
+    pub x: f32,
+    pub y: f32,
+    pub code_point: u32,
+}
+
+fn glide_geometry(
+    points: &[WmIosGlidePoint], keys: &[WmIosGlideKey], key_width: f32,
+) -> Result<(Vec<Point>, KeyMap), i32> {
+    if !(3..=GLIDE_MAX_POINTS).contains(&points.len())
+        || !(3..=GLIDE_MAX_KEYS).contains(&keys.len())
+        || !(8.0..=200.0).contains(&key_width)
+    {
+        return Err(INVALID);
+    }
+    let is_coord = |n: f32| n.is_finite() && n.abs() <= 64.0 * key_width;
+    if points[0].t_ms != 0 || points[points.len() - 1].t_ms > GLIDE_MAX_MS
+        || points.iter().any(|p| !is_coord(p.x) || !is_coord(p.y))
+        || points.windows(2).any(|p| p[0].t_ms > p[1].t_ms)
+    {
+        return Err(INVALID);
+    }
+    let mut xs = Vec::<f32>::new();
+    let mut ys = Vec::<f32>::new();
+    let mut codes = Vec::<(i32, i32)>::with_capacity(keys.len());
+    for key in keys {
+        if !matches!(char::from_u32(key.code_point), Some('a'..='z' | 'á' | 'é' | 'í' | 'ó' | 'ú' | 'ü' | 'ñ'))
+            || !is_coord(key.x) || !is_coord(key.y)
+        {
+            return Err(INVALID);
+        }
+        let (x, y) = (key.x / key_width, key.y / key_width);
+        let index = xs.iter().zip(&ys).position(|(&old_x, &old_y)| {
+            (old_x - x).abs() <= 1e-3 && (old_y - y).abs() <= 1e-3
+        }).unwrap_or_else(|| {
+            let index = xs.len();
+            xs.push(x);
+            ys.push(y);
+            index
+        });
+        codes.push((key.code_point as i32, index as i32));
+    }
+    if !(3..=27).contains(&xs.len()) { return Err(INVALID); }
+    codes.sort_unstable_by_key(|(cp, _)| *cp);
+    if codes.windows(2).any(|pair| pair[0].0 == pair[1].0) { return Err(INVALID); }
+    let (code_points, key_of): (Vec<i32>, Vec<i32>) = codes.into_iter().unzip();
+    let map = KeyMap::new(xs, ys, code_points, key_of);
+    let path = points.iter().map(|p| Point { x: p.x, y: p.y, t: i64::from(p.t_ms) }).collect();
+    Ok((path, map))
+}
+
+fn glide_with<B: AsRef<[u8]>>(
+    points: &[WmIosGlidePoint], keys: &[WmIosGlideKey], key_width: f32, limit: usize,
+    select: impl FnOnce() -> Option<&'static Dict<B>>,
+) -> Result<String, i32> where B: 'static {
+    if !(1..=MAX_LIMIT).contains(&limit) { return Err(INVALID); }
+    let (path, map) = glide_geometry(points, keys, key_width)?;
+    let words = select().ok_or(NO_CORPUS)?;
+    let source = Source { walker: words, log_weight: 0.0, tier: Tier::Dictionary,
+                          min_frequency: 0, scale: RankScale::RAW };
+    let tuning = Tuning { shape_seeding: false, learned_shape_gain: 0.0, ..Tuning::default() };
+    let mut decoder = Decoder::new(tuning);
+    let candidates = decoder.decode(&path, &map, key_width, &[source], limit, None, 0);
+    Ok(candidates.into_iter().filter_map(|candidate| {
+        let word = String::from_utf16(&candidate.word).ok()?;
+        (input_key(&word).as_deref() == Some(word.as_str())).then_some(word)
+    }).take(limit).collect::<Vec<_>>().join("\n"))
+}
+
+/// Decode one completed stroke against the bundled Spanish dictionary only.
+///
+/// # Safety
+/// The declared point/key arrays must be readable/aligned, output writable;
+/// valid for this call, with output disjoint from the inputs. See C header.
+#[no_mangle]
+pub unsafe extern "C" fn wm_ios_es_glide(
+    points: *const WmIosGlidePoint, point_count: usize,
+    keys: *const WmIosGlideKey, key_count: usize, key_width: f32, limit: usize,
+    output: *mut u8, capacity: usize,
+) -> i32 {
+    if !(3..=GLIDE_MAX_POINTS).contains(&point_count) || !(3..=GLIDE_MAX_KEYS).contains(&key_count)
+        || points.is_null() || keys.is_null()
+        || points as usize % std::mem::align_of::<WmIosGlidePoint>() != 0
+        || keys as usize % std::mem::align_of::<WmIosGlideKey>() != 0
+        || (output.is_null() && capacity != 0) || capacity > isize::MAX as usize
+    {
+        return INVALID;
+    }
+    catch_unwind(AssertUnwindSafe(|| {
+        let points = unsafe { slice::from_raw_parts(points, point_count) };
+        let keys = unsafe { slice::from_raw_parts(keys, key_count) };
+        let content = match glide_with(points, keys, key_width, limit, corpus) {
+            Ok(content) => content,
+            Err(code) => return code,
+        };
+        let count = content.len() as i32;
+        if output.is_null() && capacity == 0 { return count; }
+        if content.len() > capacity { return NO_SPACE; }
+        if count != 0 {
+            unsafe { std::ptr::copy_nonoverlapping(content.as_ptr(), output, content.len()) };
+        }
+        count
+    })).unwrap_or(PANIC)
+}
+
 #[cfg(test)]
 mod tests {
+    fn glide_grid() -> Vec<WmIosGlideKey> {
+        let mut keys = Vec::new();
+        for (row, letters) in ["qwertyuiop", "asdfghjklñ", "zxcvbnm"].iter().enumerate() {
+            for (col, ch) in letters.chars().enumerate() {
+                keys.push(WmIosGlideKey {
+                    x: 20.0 + (col as f32 + 0.45 * row as f32) * 40.0,
+                    y: 20.0 + row as f32 * 46.0,
+                    code_point: u32::from(ch),
+                });
+            }
+        }
+        for (base, accent) in [('a','á'), ('e','é'), ('i','í'), ('o','ó'), ('u','ú'), ('u','ü')] {
+            let mut key = *keys.iter().find(|k| k.code_point == u32::from(base)).unwrap();
+            key.code_point = u32::from(accent);
+            keys.push(key);
+        }
+        keys
+    }
+
+    fn glide_stroke(keys: &[WmIosGlideKey], word: &str) -> Vec<WmIosGlidePoint> {
+        let letters: Vec<_> = word.chars().map(|ch| {
+            *keys.iter().find(|k| k.code_point == u32::from(ch)).unwrap()
+        }).collect();
+        let mut stroke = Vec::new();
+        for pair in letters.windows(2) {
+            for i in 0..6 {
+                let f = i as f32 / 6.0;
+                stroke.push(WmIosGlidePoint {
+                    x: pair[0].x + (pair[1].x - pair[0].x) * f,
+                    y: pair[0].y + (pair[1].y - pair[0].y) * f,
+                    t_ms: 20 * stroke.len() as u32,
+                });
+            }
+        }
+        let last = letters.last().unwrap();
+        stroke.push(WmIosGlidePoint { x: last.x, y: last.y, t_ms: 20 * stroke.len() as u32 });
+        stroke
+    }
+
+    #[test]
+    fn glide_fixture_reads_word_and_alias_geometry() {
+        let keys = glide_grid();
+        for word in ["hola", "mañana"] {
+            let stroke = glide_stroke(&keys, word);
+            let (_, map) = glide_geometry(&stroke, &keys, 40.0).unwrap();
+            assert_eq!(map.key_count(), 27);
+            assert_eq!(map.key_index('a' as i32), map.key_index('á' as i32));
+            assert_ne!(map.key_index('n' as i32), map.key_index('ñ' as i32));
+            let candidates = glide_with(&stroke, &keys, 40.0, 3, || Some(demo())).unwrap();
+            assert!(candidates.lines().any(|candidate| candidate == word), "{word}: {candidates}");
+        }
+    }
+
+    #[test]
+    fn glide_rejects_bad_bounds_clocks_and_keys() {
+        let mut keys = glide_grid();
+        let mut stroke = glide_stroke(&keys, "mundo");
+        assert!(glide_geometry(&stroke, &keys, f32::NAN).is_err());
+        assert!(glide_geometry(&stroke, &keys, 0.01).is_err());
+        assert!(glide_geometry(&[stroke[0]; GLIDE_MAX_POINTS + 1], &keys, 40.0).is_err());
+        let original = stroke[3];
+        stroke[3].t_ms = 0;
+        assert!(glide_geometry(&stroke, &keys, 40.0).is_err());
+        stroke[3] = original;
+        stroke[3].x = f32::INFINITY;
+        assert!(glide_geometry(&stroke, &keys, 40.0).is_err());
+        stroke[3] = original;
+        keys.push(keys[0]);
+        assert!(glide_geometry(&stroke, &keys, 40.0).is_err());
+        keys.pop();
+        assert_eq!(glide_with(&stroke, &keys, 40.0, 4, || Some(demo())), Err(INVALID));
+    }
+
+    #[test]
+    fn glide_c_abi_keeps_short_output_intact_and_requires_corpus() {
+        let keys = glide_grid();
+        let points = glide_stroke(&keys, "hola");
+        let run = |out: *mut u8, capacity: usize| unsafe {
+            wm_ios_es_glide(points.as_ptr(), points.len(), keys.as_ptr(), keys.len(), 40.0, 3, out, capacity)
+        };
+        let mut out = [0x7e; 386];
+        assert_eq!(unsafe {
+            wm_ios_es_glide(std::ptr::null(), 3, keys.as_ptr(), keys.len(), 40.0, 3, out.as_mut_ptr(), out.len())
+        }, INVALID);
+        let count = run(std::ptr::null_mut(), 0);
+        if !cfg!(wm_ios_es_dict) {
+            assert_eq!(count, NO_CORPUS);
+            return;
+        }
+        assert!(count > 0, "expected candidates from embedded Spanish AOSP: {count}");
+        assert_eq!(run(out.as_mut_ptr(), count as usize - 1), NO_SPACE);
+        assert!(out.iter().all(|&byte| byte == 0x7e));
+        assert_eq!(run(out.as_mut_ptr(), out.len()), count);
+        let words = std::str::from_utf8(&out[..count as usize]).unwrap();
+        assert!(words.lines().count() <= 3);
+        assert!(words.lines().all(|word| input_key(word).as_deref() == Some(word)));
+        assert!(out[count as usize..].iter().all(|&byte| byte == 0x7e));
+    }
+
+
     use super::*;
 
     #[test]
