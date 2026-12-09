@@ -35,6 +35,25 @@ final class WMKeyboardTestPanelTests: XCTestCase {
         XCTAssertEqual(secure.value as? String, secureEmpty)
     }
 
+    func testPrivacyAndAboutScreensCanBeOpened() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+        let privacy = app.descendants(matching: .any).matching(identifier: "wm.open-privacy").firstMatch
+        reveal(privacy, in: app)
+        privacy.tap()
+        let privacyBar = app.navigationBars["Privacidad"]
+        XCTAssertTrue(privacyBar.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["No solicita acceso completo"].exists)
+        privacyBar.buttons.firstMatch.tap()
+
+        let about = app.descendants(matching: .any).matching(identifier: "wm.open-about").firstMatch
+        reveal(about, in: app)
+        about.tap()
+        XCTAssertTrue(app.navigationBars["Acerca de"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Port de WM Keyboard de Wasi Master (MIT)."].exists)
+    }
+
     private func reveal(_ element: XCUIElement, in app: XCUIApplication,
                         upward: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
         let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.53, dy: 0.49))

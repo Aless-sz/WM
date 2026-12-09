@@ -76,6 +76,37 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertTrue(button("wm.k.hide", in: app).waitForExistence(timeout: 5))
         XCTAssertGreaterThan(app.frame.height, app.frame.width, "Host did not return to portrait")
 
+        let openEmoji = button("wm.k.emoji.open", in: app)
+        openEmoji.tap()
+        let grin = button("wm.k.emoji.smileys.0", in: app)
+        XCTAssertTrue(grin.waitForExistence(timeout: 5))
+        grin.tap()
+        assertValue("mundo ñ😀", editor)
+        let emojiDelete = button("wm.k.emoji.delete", in: app)
+        emojiDelete.tap()
+        assertValue("mundo ñ", editor)
+        button("wm.k.emoji.category.people", in: app).tap()
+        let wave = button("wm.k.emoji.people.0", in: app)
+        XCTAssertTrue(wave.waitForExistence(timeout: 5))
+        wave.tap()
+        assertValue("mundo ñ👋", editor)
+        snapshot("EMOJI", activity: "Original-style text emoji tabs and glyph typed into real host")
+        emojiDelete.tap()
+        assertValue("mundo ñ", editor)
+        button("wm.k.emoji.close", in: app).tap()
+
+        // A horizontal swipe moves the caret, not the document, before the next key.
+        let space = action("space", in: app)
+        let dragFrom = space.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
+        let dragTo = dragFrom.withOffset(CGVector(dx: -48, dy: 0))
+        dragFrom.press(forDuration: 0.05, thenDragTo: dragTo, withVelocity: .slow, thenHoldForDuration: 0)
+        assertValue("mundo ñ", editor)
+        try keys("a", in: app)
+        let moved = editor.value as? String ?? ""
+        XCTAssertNotEqual(moved, "mundo ña", "Caret stayed at the end")
+        XCTAssertEqual(moved.replacingOccurrences(of: "a", with: ""), "mundo ñ")
+        XCTAssertEqual(moved.filter { $0 == "a" }.count, 1)
+
         // Drag downward through the keyboard. A tap on the close control is not a gesture test.
         let start = button("wm.k.settings", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let finish = action("space", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -110,7 +141,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         assertMissing(button("wm.k.hide", in: app), "Custom keyboard is not allowed in secure fields")
         secure.typeText("falso423")
         XCTAssertFalse((secure.value as? String)?.contains("falso423") == true)
-        print("WM VERIFIED: enabled custom keyboard, actual ñ tap, Rust completion, unique and ambiguous autocorrect, known word, theme switch, swipe, URL, email and secure field.")
+        print("WM VERIFIED: enabled custom keyboard, actual ñ tap, Rust completion, unique and ambiguous autocorrect, known word, theme switch, real rotation, emoji tabs and insertion, space drag, swipe, URL, email and secure field.")
     }
 
     private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {

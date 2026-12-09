@@ -131,6 +131,18 @@ var isolatedSession = WMAIPrototype()
 _ = try! isolatedSession.preview(action: .rewrite, route: .simulation, explicitlyEntered: "otra prueba")
 check("AI preview stays within its session", prototypeThrows(.stale) { _ = try isolatedSession.confirm(aiPreview) })
 
+var spaceDrag = WMSpaceCursor()
+check("horizontal space drag wins only off the diagonal",
+      WMSpaceCursor.isHorizontal(x: -60, y: 10)
+      && !WMSpaceCursor.isHorizontal(x: 10, y: 60)
+      && !WMSpaceCursor.isHorizontal(x: 16, y: 16)
+      && !WMSpaceCursor.isHorizontal(x: .infinity, y: 0))
+check("space drag has a signed dead zone", spaceDrag.advance(to: -15) == 0 && spaceDrag.advance(to: 15) == 0)
+check("space drag emits only accumulated delta", spaceDrag.advance(to: -32) == -2 && spaceDrag.advance(to: -38) == 0)
+check("space drag reverses direction", spaceDrag.advance(to: -16) == 1 && spaceDrag.advance(to: 16) == 2)
+check("space drag bounds event conversion", spaceDrag.advance(to: .infinity) == 0 && spaceDrag.advance(to: 100_000) == 39)
+check("new space drag starts independent", { var fresh = WMSpaceCursor(); return fresh.advance(to: 16) == 1 }())
+
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)

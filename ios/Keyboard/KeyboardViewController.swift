@@ -15,31 +15,40 @@ private struct WMLayout: Decodable {
     let layout: Layout
 }
 
-final class KeyboardViewController: UIInputViewController {
+final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDelegate {
     private var letters: [[WMKey]] = []
     private var shifted = false
     private var symbols = false
     private var dark = false
     private var themeMode: WMThemeMode = .system
+    private var spaceCursor = WMSpaceCursor()
+    private var draggingSpace = false
+    private var cursorDrag = true
     private var hideSwipe: UISwipeGestureRecognizer?
     private weak var settingsScroll: UIScrollView?
     private var accent = 0
     private var rounded = true
+    private var keyOutline = false
     private var animateKeys = true
     private var punctuationSpace = true
     private var showingSettings = false
+    private var showingEmoji = false
+    private var emojiCategory = WMEmojiCategory.smileys
     private var suggestionsEnabled = false
     private var correctionEnabled = false
     private var suggestionBar: UIStackView?
     private var editingLocally = false
     private var renderedSwitchKey: Bool?
+    private var renderedEmojiAllowed: Bool?
     private let prefs = UserDefaults.standard
     private var accentColor: UIColor {
         [UIColor.systemBlue, .systemPurple, .systemTeal, .systemOrange][accent % 4]
     }
     private func persist() {
+        prefs.set(cursorDrag, forKey: "wm.cursorDrag")
         prefs.set(themeMode.rawValue, forKey: "wm.themeMode")
         prefs.set(accent, forKey: "wm.accent")
+        prefs.set(keyOutline, forKey: "wm.keyOutline")
         prefs.set(rounded, forKey: "wm.rounded")
         prefs.set(animateKeys, forKey: "wm.animation")
         prefs.set(punctuationSpace, forKey: "wm.punctuationSpace")
@@ -53,10 +62,12 @@ final class KeyboardViewController: UIInputViewController {
         let priorDark = Bundle.main.bundleIdentifier.flatMap { prefs.persistentDomain(forName: $0)?["wm.dark"] as? Bool }
         themeMode = WMThemeMode.restore(prefs.string(forKey: "wm.themeMode"), legacyDark: priorDark)
         prefs.register(defaults: ["wm.accent": 0, "wm.rounded": true,
-                                  "wm.animation": true, "wm.punctuationSpace": true])
+                                  "wm.animation": true, "wm.punctuationSpace": true, "wm.cursorDrag": true])
+        cursorDrag = prefs.bool(forKey: "wm.cursorDrag")
         dark = themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
         accent = max(0, min(3, prefs.integer(forKey: "wm.accent")))
         rounded = prefs.bool(forKey: "wm.rounded")
+        keyOutline = prefs.bool(forKey: "wm.keyOutline")
         animateKeys = prefs.bool(forKey: "wm.animation")
         punctuationSpace = prefs.bool(forKey: "wm.punctuationSpace")
         suggestionsEnabled = prefs.bool(forKey: "wm.localSuggestions")
@@ -94,27 +105,56 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        if renderedSwitchKey != needsInputModeSwitchKey { render() }
-        else { refreshSuggestions() }
+        if renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji || showingEmoji {
+            showingEmoji = false
+            render()
+        } else { refreshSuggestions() }
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
-        guard isViewLoaded, !editingLocally else { return }
-        if renderedSwitchKey != needsInputModeSwitchKey { render() }
+        guard isViewLoaded, !editingLocally, !draggingSpace else { return }
+        if renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji { render() }
         else { refreshSuggestions() }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        draggingSpace = false
         clearSuggestions()
     }
 
     @objc private func hideKeyboard() { dismissKeyboard() }
 
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
+        let velocity = pan.velocity(in: view)
+        return WMSpaceCursor.isHorizontal(x: Double(velocity.x), y: Double(velocity.y))
+    }
+
+    @objc private func moveSpaceCursor(_ pan: UIPanGestureRecognizer) {
+        switch pan.state {
+        case .began:
+            spaceCursor = WMSpaceCursor()
+            draggingSpace = true
+            clearSuggestions()
+        case .changed, .ended:
+            let delta = spaceCursor.advance(to: Double(pan.translation(in: view).x))
+            if delta != 0 { editDocument { textDocumentProxy.adjustTextPosition(byCharacterOffset: delta) } }
+            if pan.state == .ended {
+                draggingSpace = false
+                refreshSuggestions()
+            }
+        case .cancelled, .failed:
+            draggingSpace = false
+            refreshSuggestions()
+        default: break
+        }
+    }
+
     private func currentToken(for purpose: WMContextPurpose) -> WMSuggestionPolicy.Snapshot? {
         let options = WMLocalWritingOptions(suggestions: suggestionsEnabled, correction: correctionEnabled)
-        guard options.enables(purpose), WMNativeSuggestions.available, !symbols, !showingSettings else { return nil }
+        guard options.enables(purpose), WMNativeSuggestions.available, !symbols, !showingSettings, !showingEmoji else { return nil }
         let proxy = textDocumentProxy
         guard proxy.keyboardType == .default, proxy.isSecureTextEntry != true,
               proxy.autocorrectionType != .no else { return nil }
@@ -195,13 +235,31 @@ final class KeyboardViewController: UIInputViewController {
         button.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
     }
 
+    private var allowsEmoji: Bool {
+        let proxy = textDocumentProxy
+        return proxy.keyboardType == .default && proxy.isSecureTextEntry != true
+    }
+
+    private func editFromEmoji(_ action: () -> Void) {
+        guard allowsEmoji else {
+            showingEmoji = false
+            render()
+            return
+        }
+        editDocument(action)
+    }
+
     private func render() {
+        let emojiAllowed = allowsEmoji
+        renderedEmojiAllowed = emojiAllowed
+        if showingEmoji && !emojiAllowed { showingEmoji = false }
         let showSwitchKey = needsInputModeSwitchKey
+        draggingSpace = false
         renderedSwitchKey = showSwitchKey
         let settingsOffset = settingsScroll?.contentOffset
         settingsScroll = nil
         suggestionBar = nil
-        hideSwipe?.isEnabled = !showingSettings
+        hideSwipe?.isEnabled = !showingSettings && !showingEmoji
         stack.removeFromSuperview()
         stack = UIStackView()
         stack.axis = .vertical
@@ -220,10 +278,21 @@ final class KeyboardViewController: UIInputViewController {
         toolbar.addArrangedSubview(button(showingSettings ? "Teclado" : "Ajustes",
                                                  identifier: showingSettings ? "wm.k.done" : "wm.k.settings") { [weak self] in
             guard let self else { return }
-            self.showingSettings.toggle(); self.render()
+            self.showingSettings.toggle()
+            self.showingEmoji = false
+            self.render()
         })
-        toolbar.addArrangedSubview(button("←", accessibilityLabel: "Mover cursor a la izquierda") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
-        toolbar.addArrangedSubview(button("→", accessibilityLabel: "Mover cursor a la derecha") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
+        if !showingSettings && !showingEmoji && emojiAllowed {
+            toolbar.addArrangedSubview(button("☺︎", accessibilityLabel: "Emojis", identifier: "wm.k.emoji.open") { [weak self] in
+                self?.showingEmoji = true
+                self?.shifted = false
+                self?.render()
+            })
+        }
+        if !showingEmoji {
+            toolbar.addArrangedSubview(button("←", accessibilityLabel: "Mover cursor a la izquierda") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
+            toolbar.addArrangedSubview(button("→", accessibilityLabel: "Mover cursor a la derecha") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
+        }
         if showingSettings && showSwitchKey {
             let switchKey = button("🌐") {}
             configureSwitchKey(switchKey)
@@ -250,12 +319,15 @@ final class KeyboardViewController: UIInputViewController {
                 settings.append(("Corregir al pulsar espacio: " + (correctionEnabled ? "sí" : "no"),
                                  { [weak self] in self?.correctionEnabled.toggle() }))
             }
+            settings.append(("Borde de teclas: " + (keyOutline ? "sí" : "no"), { [weak self] in self?.keyOutline.toggle() }))
+            settings.append(("Deslizar espacio: " + (cursorDrag ? "sí" : "no"), { [weak self] in self?.cursorDrag.toggle() }))
             settings.append(("Restablecer apariencia", { [weak self] in
                 guard let self else { return }
                 self.themeMode = .system
                 self.dark = self.themeMode.resolvesDark(systemDark: self.traitCollection.userInterfaceStyle == .dark)
                 self.accent = 0
                 self.rounded = true
+                self.keyOutline = false
                 self.animateKeys = true
             }))
             let scroll = UIScrollView()
@@ -286,6 +358,42 @@ final class KeyboardViewController: UIInputViewController {
                 let maxY = max(0, scroll.contentSize.height - scroll.bounds.height)
                 scroll.setContentOffset(CGPoint(x: 0, y: min(max(0, settingsOffset.y), maxY)), animated: false)
             }
+            return
+        }
+        if showingEmoji {
+            let panel = WMEmojiPanel(category: emojiCategory, makeButton: { [unowned self] title, label, identifier, handler in
+                self.button(title, accessibilityLabel: label, identifier: identifier, action: handler)
+            }, selectCategory: { [weak self] category in
+                self?.emojiCategory = category
+                self?.render()
+            }, insertGlyph: { [weak self] glyph in
+                guard let self else { return }
+                self.editFromEmoji { self.textDocumentProxy.insertText(glyph) }
+            })
+            stack.addArrangedSubview(panel)
+            let actions = UIStackView()
+            actions.spacing = 5
+            actions.distribution = .fillEqually
+            actions.addArrangedSubview(button("ABC", accessibilityLabel: "Volver a las letras", identifier: "wm.k.emoji.close") { [weak self] in
+                self?.showingEmoji = false
+                self?.symbols = false
+                self?.render()
+            })
+            if showSwitchKey {
+                let switchKey = button("🌐") {}
+                configureSwitchKey(switchKey)
+                actions.addArrangedSubview(switchKey)
+            }
+            actions.addArrangedSubview(button("espacio", identifier: "wm.k.emoji.space") { [weak self] in
+                guard let self else { return }
+                self.editFromEmoji { self.textDocumentProxy.insertText(" ") }
+            })
+            actions.addArrangedSubview(button("⌫", accessibilityLabel: "Borrar", identifier: "wm.k.emoji.delete") { [weak self] in
+                guard let self else { return }
+                self.editFromEmoji { self.textDocumentProxy.deleteBackward() }
+            })
+            stack.addArrangedSubview(actions)
+            actions.heightAnchor.constraint(equalToConstant: 36).isActive = true
             return
         }
         if suggestionsEnabled && WMNativeSuggestions.available {
@@ -322,10 +430,22 @@ final class KeyboardViewController: UIInputViewController {
                 case "shift":
                     b.accessibilityLabel = "Mayúsculas"
                     if shifted { b.accessibilityTraits.insert(.selected) }
+                case "space":
+                    if cursorDrag {
+                        let pan = UIPanGestureRecognizer(target: self, action: #selector(moveSpaceCursor(_:)))
+                        pan.maximumNumberOfTouches = 1
+                        pan.delegate = self
+                        b.addGestureRecognizer(pan)
+                        b.accessibilityHint = "Desliza a los lados para mover el cursor."
+                    }
                 case "delete": b.accessibilityLabel = "Borrar"
                 case "enter": b.accessibilityLabel = "Salto de línea"
                 case "symbols": b.accessibilityLabel = symbols ? "Mostrar letras" : "Mostrar números y símbolos"
                 default: break
+                }
+                if keyOutline {
+                    b.layer.borderWidth = 1
+                    b.layer.borderColor = UIColor(white: dark ? 0.72 : 0.35, alpha: 1).cgColor
                 }
                 if let values = item.longPress, !values.isEmpty {
                     b.menu = UIMenu(children: values.map { value in UIAction(title: value) { [weak self] _ in self?.insert(value) } })

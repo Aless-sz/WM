@@ -31,8 +31,8 @@ jobs:
         working-directory: ios
         run: |
           swiftc --version
-          swiftc -frontend -parse Keyboard/KeyboardViewController.swift App/WMAlessApp.swift
-          swiftc -swift-version 5 Keyboard/WMEditingPolicy.swift Keyboard/WMSuggestionPolicy.swift Keyboard/WMThemeMode.swift App/WMAIPrototype.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
+          swiftc -frontend -parse Keyboard/KeyboardViewController.swift Keyboard/WMEmojiPanel.swift App/WMAlessApp.swift App/WMInformationViews.swift UITests/WMKeyboardExtensionTests.swift UITests/WMKeyboardTestPanelTests.swift
+          swiftc -swift-version 5 Keyboard/WMEditingPolicy.swift Keyboard/WMSuggestionPolicy.swift Keyboard/WMThemeMode.swift Keyboard/WMSpaceCursor.swift App/WMAIPrototype.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
           "$RUNNER_TEMP/wm-policy-tests"
 
   simulator:

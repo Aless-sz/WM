@@ -109,7 +109,7 @@ import json, pathlib, re, sys
 directory = pathlib.Path(sys.argv[1])
 manifest = directory / "manifest.json"
 if not manifest.is_file(): sys.exit(0)
-allowed = {"LIGHT", "SUGGESTION", "DARK", "URL"}
+allowed = {"LIGHT", "SUGGESTION", "DARK", "URL", "EMOJI"}
 def items(obj):
     if isinstance(obj, list):
         for val in obj: yield from items(val)

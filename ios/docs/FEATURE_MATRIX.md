@@ -80,3 +80,13 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 - **Escrito, CI pendiente:** acceso al contexto acotado, corrección y sugerencias independientes, XCTest de rotación y corrección sin barra. **IA:** contrato simulado, red y motores desactivados. **ARM64:** prueba de compilación para simulador y dispositivo por separado, sin medición A16.
 
 - **Actualización:** 66/66 en Linux verifican opciones, contexto diferido e IA simulada. Continúan pendientes la evidencia del teclado activado con rotación y la compilación ARM64, que no son parte de esos 66 casos.
+
+### Port visual incremental: controles, texto emoji y gestos
+
+| Área original | Equivalente iOS en este checkpoint | Evidencia / faltante |
+| --- | --- | --- |
+| Barra de herramientas | Entrada a emoji, cursor, acceso a ajustes y ocultar | Implementado; falta validar en XCTest. No sustituye el globo ni permite reordenar herramientas. |
+| Emoji | Diez categorías base, muestra Unicode, ABC/espacio/borrar, sin historial | XCTest preparado con inserción y cambio de categoría; pendientes equivalencia visual, tonos, búsqueda y catálogo completo. GIF/stickers no portados. |
+| Gestos | Movimiento horizontal del cursor en espacio, configurable y con API pública | Seis regresiones preparadas y un XCTest de inserción en la nueva posición. Sin selección, aceleración, pad 2D ni glide. |
+| Temas | Borde opcional de teclas junto con tema, forma y acento | Código escrito; falta comprobación visual en simulador y VoiceOver. Importación de ThemeSpec, texturas y animaciones originales siguen pendientes. |
+| Privacidad / Acerca de | Pantallas nativas en la app, información de aislamiento y atribución | XCTest de navegación preparado. Sin acceso completo, red o duplicación de preferencias entre procesos. |

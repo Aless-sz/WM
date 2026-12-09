@@ -22,13 +22,19 @@ struct WMAlessApp: App {
                         Text("Abre Ajustes en la barra del teclado para cambiar tema, color, forma, animación y espaciado.")
                         Text("Los ajustes se guardan dentro de la extensión, sin acceso completo.")
                     }
-                    Section("Privacidad") {
-                        Label("Sin acceso completo", systemImage: "lock.shield")
-                        Text("Este prototipo no incluye red ni aprendizaje persistente.")
-                    }
-                    Section("Acerca de") {
-                        Text("Prototipo de WM-Aless para iOS.")
-                        Text("Basado en WM Keyboard de Wasi Master (MIT).")
+                    Section("Datos y ayuda") {
+                        NavigationLink {
+                            WMPrivacyView()
+                        } label: {
+                            Label("Privacidad", systemImage: "lock.shield")
+                        }
+                        .accessibilityIdentifier("wm.open-privacy")
+                        NavigationLink {
+                            WMAboutView()
+                        } label: {
+                            Label("Acerca de", systemImage: "info.circle")
+                        }
+                        .accessibilityIdentifier("wm.open-about")
                     }
                 }
                 .navigationTitle("WM-Aless")
