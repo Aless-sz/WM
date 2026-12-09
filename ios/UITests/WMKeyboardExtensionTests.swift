@@ -19,7 +19,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
 
         try keys("ñ", in: app)
         assertValue("ñ", editor)
-        snapshot("LIGHT", activity: "Custom ñ key inserted Spanish character")
+        snapshot("ICONS", activity: "Custom ñ key inserted Spanish character with native toolbar icons")
         action("delete", in: app).tap()
 
         try option("Sugerencias locales: no", changeTo: "Sugerencias locales: sí", in: app)
@@ -45,7 +45,9 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wm.k.suggestion.")).firstMatch.exists)
         action("space", in: app).tap()
         assertValue("gracias ", editor)
+        snapshot("AUTOCORRECTION", activity: "Real opt-in autocorrection with suggestion strip off")
         erase(8, in: app)
+        // The preceding assertion already checked the document result before erase.
         try keys("graicas", in: app)
         action("space", in: app).tap()
         assertValue("graicas ", editor)
@@ -135,6 +137,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertTrue(ocean.waitForExistence(timeout: 5))
         ocean.tap()
         XCTAssertTrue(ocean.isSelected)
+        snapshot("THEME", activity: "Theme gallery open with Océano selected")
         button("wm.k.settings.back", in: app).tap()
         XCTAssertTrue(gallery.label.contains("Océano"))
         let toolbarEditor = button("wm.k.settings.toolbar", in: app)
@@ -179,6 +182,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertTrue(euro.waitForExistence(timeout: 5))
         euro.tap()
         XCTAssertTrue((editor.value as? String)?.contains("€") == true)
+        snapshot("LOCALE", activity: "Euro inserted with French layout and extended symbols")
         button("wm.k.settings", in: app).tap()
         try reveal(languages, in: app, withinKeyboard: true)
         languages.tap()
@@ -221,6 +225,38 @@ final class WMKeyboardExtensionTests: XCTestCase {
         assertMissing(button("wm.k.hide", in: app), "Custom keyboard is not allowed in secure fields")
         secure.typeText("falso423")
         XCTAssertFalse((secure.value as? String)?.contains("falso423") == true)
+        // Public XCTest drags are single segments. Curved paths are exercised
+        // by native fixtures, not claimed from this UI case.
+        let backToHome = app.navigationBars["Probar escritura"].buttons.firstMatch
+        backToHome.tap()
+        open.tap()
+        let glideEditor = element("wm.test.text", in: app)
+        XCTAssertTrue(glideEditor.waitForExistence(timeout: 5))
+        glideEditor.tap()
+        try selectWMAless(in: app)
+        button("wm.k.settings", in: app).tap()
+        let writing = button("wm.k.settings.writing", in: app)
+        try reveal(writing, in: app, withinKeyboard: true)
+        writing.tap()
+        let pilot = button("wm.k.editor.glide", in: app)
+        try reveal(pilot, in: app, withinKeyboard: true)
+        XCTAssertTrue(pilot.label.contains("no"))
+        pilot.tap()
+        XCTAssertTrue(pilot.label.contains("sí"))
+        button("wm.k.settings.back", in: app).tap()
+        button("wm.k.done", in: app).tap()
+
+        let beforeGlide = glideEditor.value as? String
+        let dragR = button("wm.k.letter.r", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let dragO = button("wm.k.letter.o", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        dragR.press(forDuration: 0.03, thenDragTo: dragO, withVelocity: .default, thenHoldForDuration: 0)
+        let tile = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wm.k.glide.")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 6), "Rust glide did not present any candidate")
+        XCTAssertEqual(glideEditor.value as? String, beforeGlide, "Glide must not insert before the user taps")
+        let written = String(tile.identifier.dropFirst("wm.k.glide.".count))
+        tile.tap()
+        assertValue(written, glideEditor)
+        snapshot("GLIDE", activity: "Explicit tap inserted the candidate from a real straight glide")
         print("WM VERIFIED: enabled custom keyboard, actual ñ tap, Rust completion, unique and ambiguous autocorrect, known word, theme switch, real rotation, emoji tabs and insertion, space drag, swipe, URL, email and secure field.")
     }
 
@@ -348,6 +384,16 @@ final class WMKeyboardExtensionTests: XCTestCase {
         print("WM VERIFIED: WM-Aless visible in system keyboard list; Full Access not enabled.")
     }
 
+    private func visibleMenuItem(in app: XCUIApplication, matching predicate: NSPredicate) -> XCUIElement? {
+        for query in [app.buttons, app.cells, app.staticTexts] {
+            for control in query.matching(predicate).allElementsBoundByIndex {
+                let frame = control.frame
+                if !frame.isEmpty, !frame.isNull, control.isHittable { return control }
+            }
+        }
+        return nil
+    }
+
     private func selectWMAless(in app: XCUIApplication) throws {
         let marker = button("wm.k.hide", in: app)
         let next = NSPredicate(format: "label IN[c] %@ OR identifier IN[c] %@",
@@ -357,6 +403,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         let emoji = NSPredicate(format: "label ==[c] %@", "emoji")
         let keyboard = app.keyboards.firstMatch
         var openedSystemEmoji = false
+        var triedSystemMenu = false
 
         func visible(_ query: XCUIElementQuery, _ predicate: NSPredicate) -> XCUIElement? {
             for control in query.matching(predicate).allElementsBoundByIndex {
@@ -371,7 +418,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         }
 
         if marker.waitForExistence(timeout: 2) { return }
-        for _ in 0..<4 {
+        for attempt in 0..<5 {
             if marker.exists { return }
             // iOS 26.2 can expose an initial "emoji" key that opens Apple's
             // emoji panel. There, the button label "Next keyboard" has value
@@ -393,9 +440,19 @@ final class WMKeyboardExtensionTests: XCTestCase {
             let visible = control.frame.intersection(app.frame)
             let origin = app.frame.origin
             print("WM selection: tapping system keyboard control \(control.label), next \(control.value as? String ?? "-")")
-            app.coordinate(withNormalizedOffset: .zero)
-                .withOffset(CGVector(dx: visible.midX - origin.x, dy: visible.midY - origin.y)).tap()
-            if marker.waitForExistence(timeout: 3) { return }
+            let point = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: visible.midX - origin.x, dy: visible.midY - origin.y))
+            if attempt >= 2, !triedSystemMenu, (control.value as? String)?.contains("WM-Aless") == true {
+                triedSystemMenu = true
+                point.press(forDuration: 0.9)
+                let item = NSPredicate(format: "label == %@", "WM-Aless")
+                if let menuChoice = visibleMenuItem(in: app, matching: item) {
+                    menuChoice.tap()
+                }
+            } else {
+                point.tap()
+            }
+            if marker.waitForExistence(timeout: 4) { return }
         }
         print(app.debugDescription)
         _ = try XCTUnwrap(nil as XCUIElement?, "Unable to select WM-Aless via a verified visible system control")

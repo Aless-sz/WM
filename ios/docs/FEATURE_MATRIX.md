@@ -121,3 +121,9 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 - Glide: ABI Rust/C y cliente Swift listos para CI de trayectorias ficticias, límites, Unicode y cancelación lógica; todavía no se conecta gesto ni UI.
 - Tema: opción de letras más grandes en teclas imprimibles, independiente de borde, forma y animación; falta comprobación UIKit.
 - IA: ruta app-only evaluada; no motor real, modelo, red, permisos adicionales ni pruebas en A16.
+
+### Piloto de gestos e iconos
+
+- Glide: conectado como opción experimental apagada de fábrica, con gesto de un dedo en español normal y aceptación explícita. Motor sintético comprobado, toque real y memoria de iPhone pendientes.
+- Iconos: Ajustes, emojis, flechas, ocultar, mayúsculas, borrar e Intro adaptados con equivalentes SF Symbols y nombre accesible. No reutilizan fuentes externas. Falta comparación visual de este cambio con Android.
+- Evidencias: la escritura real de ñ del run 48410082243 ya fue entregada. Un run posterior no seleccionó la extensión; el resultado del sufijo seguro de predicción y la prueba de autocorrección siguen pendientes.

@@ -16,6 +16,16 @@ private struct WMLayout: Decodable {
 }
 
 final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDelegate {
+    private var glideOptIn = false
+    private var glide: WMGlideGesture?
+    private var glideLetters: [(button: UIButton, label: String, holds: [String])] = []
+    private let glideQueue = DispatchQueue(label: "wm.ios.glide", qos: .userInitiated)
+    private var glideBusy = false
+    private var glideEpoch: UInt64 = 0
+    private var showingGlideCandidates = false
+    private var lastKeyboardSize = CGSize.zero
+    private weak var toolbarView: UIView?
+    private weak var spaceKeyView: UIView?
     private var spanishLetters: [[WMKey]] = []
     private var language = WMKeyboardLanguage.esLatam
     private var extendedSymbols = false
@@ -60,6 +70,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         [UIColor.systemBlue, .systemPurple, .systemTeal, .systemOrange][accent % 4]
     }
     private func persist() {
+        prefs.set(glideOptIn, forKey: "wm.glideOptIn")
         prefs.set(language.rawValue, forKey: "wm.keyboardLanguage")
         prefs.set(toolbarOrder.order.map { $0.rawValue }, forKey: "wm.toolbarOrder")
         prefs.set(toolbarOrder.active.map { $0.rawValue }, forKey: "wm.toolbarEnabled")
@@ -89,6 +100,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         themeMode = WMThemeMode.restore(prefs.string(forKey: "wm.themeMode"), legacyDark: priorDark)
         prefs.register(defaults: ["wm.accent": 0, "wm.rounded": true,
                                   "wm.animation": true, "wm.punctuationSpace": true, "wm.cursorDrag": true, "wm.toolbarCursorArrows": true, "wm.numberRow": false, "wm.swipeToHide": true])
+        glideOptIn = prefs.bool(forKey: "wm.glideOptIn")
         cursorDrag = prefs.bool(forKey: "wm.cursorDrag")
         toolbarOrder = WMToolbarOrder(order: prefs.stringArray(forKey: "wm.toolbarOrder"),
                                       enabled: prefs.stringArray(forKey: "wm.toolbarEnabled"),
@@ -129,8 +141,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         height.isActive = true
         let swipe = UISwipeGestureRecognizer(target: self, action: #selector(hideKeyboard))
         swipe.direction = .down
+        swipe.delegate = self
         view.addGestureRecognizer(swipe)
         hideSwipe = swipe
+        let glide = WMGlideGesture(target: self, action: #selector(finishedGlide(_:)))
+        glide.cancelsTouchesInView = true
+        glide.delaysTouchesBegan = false
+        glide.delaysTouchesEnded = false
+        glide.boardAtStart = { [weak self] in self?.currentGlideBoard() }
+        view.addGestureRecognizer(glide)
+        self.glide = glide
         render()
     }
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -149,6 +169,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        if view.bounds.size != lastKeyboardSize {
+            lastKeyboardSize = view.bounds.size
+            invalidateGlide(cancelTouch: true)
+        }
         let inset = CGFloat(sizing.edgeInset(availableWidth: Double(view.bounds.width)))
         if stackLeft?.constant != inset { stackLeft?.constant = inset }
         if stackRight?.constant != -inset { stackRight?.constant = -inset }
@@ -156,6 +180,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        glide?.isEnabled = glideAllowed
         if renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji || showingEmoji {
             showingEmoji = false
             render()
@@ -165,17 +190,106 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
         guard isViewLoaded, !editingLocally, !draggingSpace else { return }
+        invalidateGlide(cancelTouch: true)
         if renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji { render() }
         else { refreshSuggestions() }
     }
 
+    override func selectionDidChange(_ textInput: UITextInput?) {
+        super.selectionDidChange(textInput)
+        guard isViewLoaded, !editingLocally, !draggingSpace else { return }
+        invalidateGlide(cancelTouch: true)
+    }
+
+    override func didReceiveMemoryWarning() {
+        super.didReceiveMemoryWarning()
+        invalidateGlide(cancelTouch: true)
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        invalidateGlide(cancelTouch: true)
+        glide?.isEnabled = false
         draggingSpace = false
         clearSuggestions()
     }
 
     @objc private func hideKeyboard() { dismissKeyboard() }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard gestureRecognizer === hideSwipe else { return true }
+        return [toolbarView, spaceKeyView].compactMap { $0 }.contains {
+            $0.bounds.contains(touch.location(in: $0))
+        }
+    }
+
+    private var glideAllowed: Bool {
+        guard WMNativeSuggestions.available, !showingSettings, !showingEmoji, !shifted else { return false }
+        let proxy = textDocumentProxy
+        return WMGlideSession.allowsCapture(optedIn: glideOptIn, spanish: language.hasLocalDictionary,
+                    normalField: proxy.keyboardType == .default, secure: proxy.isSecureTextEntry == true,
+                    letterLayer: !symbols)
+    }
+
+    private func invalidateGlide(cancelTouch: Bool = false) {
+        glideEpoch &+= 1
+        if showingGlideCandidates { clearSuggestions() }
+        if cancelTouch, let glide, glide.isEnabled {
+            glide.isEnabled = false
+            glide.isEnabled = glideAllowed
+        }
+    }
+
+    private func currentGlideBoard() -> WMGlideGesture.Board? {
+        guard glideAllowed, !glideBusy, view.window != nil else { return nil }
+        let letters = glideLetters.compactMap { item -> WMGlideGesture.Letter? in
+            let rect = item.button.convert(item.button.bounds, to: view)
+            guard !rect.isEmpty, !rect.isNull, !rect.isInfinite else { return nil }
+            return .init(label: item.label, frame: rect, alternates: item.holds)
+        }
+        guard (3...27).contains(letters.count) else { return nil }
+        let widths = letters.map { $0.frame.width }.sorted()
+        let width = widths[widths.count / 2]
+        guard (8...200).contains(width) else { return nil }
+        let bounds = letters.reduce(CGRect.null) { $0.union($1.frame) }
+        return .init(letters: letters, width: width, bounds: bounds)
+    }
+
+    @objc private func finishedGlide(_ gesture: WMGlideGesture) {
+        guard gesture.state == .ended, let request = gesture.takeRequest(),
+              glideAllowed, !glideBusy, view.window != nil else { return }
+        invalidateGlide()
+        clearSuggestions()
+        glideBusy = true
+        let generation = glideEpoch
+        let document = textDocumentProxy.documentIdentifier
+        glideQueue.async { [weak self] in
+            let candidates = WMNativeGlide.suggestions(points: request.points, centers: request.centers, width: request.width)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.glideBusy = false
+                guard self.glideEpoch == generation, self.glideAllowed,
+                      self.view.window != nil, self.textDocumentProxy.documentIdentifier == document,
+                      !candidates.isEmpty, let bar = self.suggestionBar else { return }
+                self.showingGlideCandidates = true
+                for candidate in candidates {
+                    bar.addArrangedSubview(self.button(candidate, accessibilityLabel: "Deslizamiento: " + candidate,
+                                                        identifier: "wm.k.glide." + candidate) { [weak self] in
+                        guard let self, self.glideEpoch == generation, self.glideAllowed,
+                              self.textDocumentProxy.documentIdentifier == document else { return }
+                        self.invalidateGlide()
+                        self.editDocument { self.textDocumentProxy.insertText(candidate) }
+                        self.refreshSuggestions()
+                    })
+                }
+                bar.isHidden = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+                    guard let self, self.glideEpoch == generation else { return }
+                    self.invalidateGlide()
+                }
+            }
+        }
+    }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
@@ -186,6 +300,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     @objc private func moveSpaceCursor(_ pan: UIPanGestureRecognizer) {
         switch pan.state {
         case .began:
+            invalidateGlide(cancelTouch: true)
             spaceCursor = WMSpaceCursor()
             draggingSpace = true
             clearSuggestions()
@@ -216,9 +331,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
 
     private func clearSuggestions() {
+        showingGlideCandidates = false
         guard let bar = suggestionBar else { return }
         for child in bar.arrangedSubviews { child.removeFromSuperview() }
-        bar.isHidden = true
+        bar.isHidden = !glideAllowed
     }
 
     private func refreshSuggestions() {
@@ -307,7 +423,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 [key("=‹", "symbols_page", 1.5)] + "¿?¡!/:;".map { WMKey(label: String($0)) } + [key("⌫", "delete", 1.5)],
                 bottomRow()]
     }
-    private func button(_ title: String, accessibilityLabel: String? = nil, identifier: String? = nil,
+    private func button(_ title: String, accessibilityLabel: String? = nil, identifier: String? = nil, icon: String? = nil,
                         action: @escaping () -> Void) -> UIButton {
         let b = UIButton(type: .system)
         b.setTitle(title, for: .normal)
@@ -319,6 +435,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         b.accessibilityIdentifier = identifier
         b.setTitleColor(palette?.text ?? (dark ? .white : .black), for: .normal)
         b.backgroundColor = palette?.key ?? (dark ? UIColor(white: 0.25, alpha: 1) : .white)
+        if let icon, let artwork = UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)) {
+            b.accessibilityLabel = accessibilityLabel ?? title
+            b.setTitle(nil, for: .normal)
+            b.setImage(artwork, for: .normal)
+            b.tintColor = palette?.text ?? (dark ? .white : .black)
+        }
         b.layer.cornerRadius = CGFloat(corners.radius)
         b.layer.masksToBounds = true
         if animateKeys && !UIAccessibility.isReduceMotionEnabled {
@@ -353,6 +475,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     private func render() {
         updateKeyboardHeight()
+        invalidateGlide(cancelTouch: true)
+        glideLetters = []
+        spaceKeyView = nil
+        glide?.isEnabled = glideAllowed
         palette = themePreset == .automatic ? nil : themePreset.palette(dark: dark)
         let emojiAllowed = allowsEmoji
         renderedEmojiAllowed = emojiAllowed
@@ -381,12 +507,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 5),
             stack.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -5)])
         let toolbar = UIStackView()
+        toolbarView = toolbar
         toolbar.spacing = 5
         toolbar.distribution = .fillEqually
         let nested = showingSettings && settingsPanel != .root
         let backTitle = nested ? "Volver" : (showingSettings ? "Teclado" : "Ajustes")
         let backID = nested ? "wm.k.settings.back" : (showingSettings ? "wm.k.done" : "wm.k.settings")
-        toolbar.addArrangedSubview(button(backTitle, identifier: backID) { [weak self] in
+        toolbar.addArrangedSubview(button(backTitle, identifier: backID, icon: showingSettings ? nil : "gearshape") { [weak self] in
             guard let self else { return }
             if !nested { self.showingSettings.toggle() }
             self.confirmingToolbarReset = false
@@ -399,14 +526,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             for tool in toolbarOrder.active {
                 switch tool {
                 case .emoji where emojiAllowed:
-                    toolbar.addArrangedSubview(button("☺︎", accessibilityLabel: "Emojis", identifier: "wm.k.emoji.open") { [weak self] in
+                    toolbar.addArrangedSubview(button("☺︎", accessibilityLabel: "Emojis", identifier: "wm.k.emoji.open", icon: "face.smiling") { [weak self] in
                         self?.showingEmoji = true
                         self?.shifted = false
                         self?.render()
                     })
                 case .cursor:
-                    toolbar.addArrangedSubview(button("←", accessibilityLabel: "Mover cursor a la izquierda", identifier: "wm.k.cursor.left") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
-                    toolbar.addArrangedSubview(button("→", accessibilityLabel: "Mover cursor a la derecha", identifier: "wm.k.cursor.right") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
+                    toolbar.addArrangedSubview(button("←", accessibilityLabel: "Mover cursor a la izquierda", identifier: "wm.k.cursor.left", icon: "arrow.left") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
+                    toolbar.addArrangedSubview(button("→", accessibilityLabel: "Mover cursor a la derecha", identifier: "wm.k.cursor.right", icon: "arrow.right") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
                 case .symbols:
                     toolbar.addArrangedSubview(button(symbols ? "ABC" : "123",
                                                       accessibilityLabel: symbols ? "Volver a letras" : "Mostrar números y símbolos",
@@ -424,7 +551,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             configureSwitchKey(switchKey)
             toolbar.addArrangedSubview(switchKey)
         }
-        toolbar.addArrangedSubview(button("Ocultar", accessibilityLabel: "Ocultar teclado", identifier: "wm.k.hide") { [weak self] in self?.dismissKeyboard() })
+        toolbar.addArrangedSubview(button("Ocultar", accessibilityLabel: "Ocultar teclado", identifier: "wm.k.hide", icon: "chevron.down") { [weak self] in self?.dismissKeyboard() })
         stack.addArrangedSubview(toolbar)
         toolbar.heightAnchor.constraint(equalToConstant: 36).isActive = true
         if showingSettings {
@@ -539,11 +666,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             actions.heightAnchor.constraint(equalToConstant: 36).isActive = true
             return
         }
-        if language.hasLocalDictionary && suggestionsEnabled && WMNativeSuggestions.available {
+        if glideAllowed || (language.hasLocalDictionary && suggestionsEnabled && WMNativeSuggestions.available) {
             let suggestions = UIStackView()
             suggestions.spacing = 4
             suggestions.distribution = .fillEqually
-            suggestions.isHidden = true
+            suggestions.isHidden = !glideAllowed
             stack.addArrangedSubview(suggestions)
             let height = suggestions.heightAnchor.constraint(equalToConstant: 32)
             height.priority = .defaultHigh
@@ -563,14 +690,23 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 if action == "language_switch" && !showSwitchKey { continue }
                 let title = item.action?.type == "space" ? "espacio" : (shifted && item.action == nil && !symbols ? item.label.uppercased() : item.label)
                 let identifier = action.map { "wm.k.action." + $0 } ?? ("wm.k.letter." + item.label)
-                let b = button(title, identifier: identifier) { [weak self] in self?.press(item) }
+                let icon: String?
+                switch action {
+                case "shift": icon = shifted ? "shift.fill" : "shift"
+                case "delete": icon = "delete.left"
+                case "enter": icon = "return.left"
+                default: icon = nil
+                }
+                let b = button(title, identifier: identifier, icon: icon) { [weak self] in self?.press(item) }
                 if ["shift", "delete", "enter", "symbols"].contains(item.action?.type ?? "") {
                     if action == "enter" {
                         b.backgroundColor = palette?.enter ?? accentColor
                         b.setTitleColor(palette?.enterText ?? .white, for: .normal)
+                        b.tintColor = palette?.enterText ?? .white
                     } else {
                         b.backgroundColor = palette?.modifier ?? accentColor
                         b.setTitleColor(palette?.modifierText ?? .white, for: .normal)
+                        b.tintColor = palette?.modifierText ?? .white
                     }
                 }
                 if action == "space", let palette {
@@ -583,6 +719,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                     b.accessibilityLabel = "Mayúsculas"
                     if shifted { b.accessibilityTraits.insert(.selected) }
                 case "space":
+                    spaceKeyView = b
                     if cursorDrag {
                         let pan = UIPanGestureRecognizer(target: self, action: #selector(moveSpaceCursor(_:)))
                         pan.maximumNumberOfTouches = 1
@@ -602,6 +739,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 if keyOutline {
                     b.layer.borderWidth = 1
                     b.layer.borderColor = UIColor(white: dark ? 0.72 : 0.35, alpha: 1).cgColor
+                }
+                if action == nil, WMGlideSession.normalizedKey(item.label) != nil {
+                    glideLetters.append((b, item.label, item.longPress ?? []))
                 }
                 if let values = item.longPress, !values.isEmpty {
                     b.menu = UIMenu(children: values.map { value in UIAction(title: value) { [weak self] _ in self?.insert(value) } })
@@ -690,6 +830,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             ]
             if WMNativeSuggestions.available {
                 settings += [
+                    ("Deslizamiento experimental: " + (glideOptIn ? "sí" : "no"), "glide", { $0.glideOptIn.toggle() }),
                     ("Sugerencias locales: " + (suggestionsEnabled ? "sí" : "no"), "suggestions", { $0.suggestionsEnabled.toggle() }),
                     ("Corregir al pulsar espacio: " + (correctionEnabled ? "sí" : "no"), "correction", { $0.correctionEnabled.toggle() })
                 ]
@@ -771,6 +912,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
 
     private func insert(_ text: String) {
+        invalidateGlide()
         let value = shifted && !symbols ? text.uppercased() : text
         let proxy = textDocumentProxy
         var output = value
@@ -811,6 +953,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
 
     private func press(_ item: WMKey) {
+        invalidateGlide()
         switch item.action?.type {
         case "shift": shifted.toggle()
         case "delete": editDocument { textDocumentProxy.deleteBackward() }; refreshSuggestions(); return
