@@ -21,10 +21,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var symbols = false
     private var dark = false
     private var themeMode: WMThemeMode = .system
+    private var themePreset: WMThemePreset = .automatic
+    private var palette: WMThemePalette?
     private var spaceCursor = WMSpaceCursor()
     private var draggingSpace = false
     private var cursorDrag = true
-    private var cursorArrows = true
+    private var toolbarOrder = WMToolbarOrder()
+    private var swipeToHide = true
     private var numberRow = false
     private var hideSwipe: UISwipeGestureRecognizer?
     private weak var settingsScroll: UIScrollView?
@@ -33,6 +36,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var keyOutline = false
     private var animateKeys = true
     private var punctuationSpace = true
+    private enum SettingsPanel { case root, toolbar, themes }
+    private var settingsPanel = SettingsPanel.root
+    private var confirmingToolbarReset = false
     private var showingSettings = false
     private var showingEmoji = false
     private var emojiCategory = WMEmojiCategory.smileys
@@ -47,9 +53,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         [UIColor.systemBlue, .systemPurple, .systemTeal, .systemOrange][accent % 4]
     }
     private func persist() {
-        prefs.set(cursorArrows, forKey: "wm.toolbarCursorArrows")
+        prefs.set(toolbarOrder.order.map { $0.rawValue }, forKey: "wm.toolbarOrder")
+        prefs.set(toolbarOrder.active.map { $0.rawValue }, forKey: "wm.toolbarEnabled")
+        prefs.set(swipeToHide, forKey: "wm.swipeToHide")
         prefs.set(numberRow, forKey: "wm.numberRow")
         prefs.set(cursorDrag, forKey: "wm.cursorDrag")
+        prefs.set(themePreset.rawValue, forKey: "wm.themePreset")
         prefs.set(themeMode.rawValue, forKey: "wm.themeMode")
         prefs.set(accent, forKey: "wm.accent")
         prefs.set(keyOutline, forKey: "wm.keyOutline")
@@ -64,11 +73,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     override func viewDidLoad() {
         super.viewDidLoad()
         let priorDark = Bundle.main.bundleIdentifier.flatMap { prefs.persistentDomain(forName: $0)?["wm.dark"] as? Bool }
+        themePreset = prefs.string(forKey: "wm.themePreset").flatMap(WMThemePreset.init(rawValue:)) ?? .automatic
         themeMode = WMThemeMode.restore(prefs.string(forKey: "wm.themeMode"), legacyDark: priorDark)
         prefs.register(defaults: ["wm.accent": 0, "wm.rounded": true,
-                                  "wm.animation": true, "wm.punctuationSpace": true, "wm.cursorDrag": true, "wm.toolbarCursorArrows": true, "wm.numberRow": false])
+                                  "wm.animation": true, "wm.punctuationSpace": true, "wm.cursorDrag": true, "wm.toolbarCursorArrows": true, "wm.numberRow": false, "wm.swipeToHide": true])
         cursorDrag = prefs.bool(forKey: "wm.cursorDrag")
-        cursorArrows = prefs.bool(forKey: "wm.toolbarCursorArrows")
+        toolbarOrder = WMToolbarOrder(order: prefs.stringArray(forKey: "wm.toolbarOrder"),
+                                      enabled: prefs.stringArray(forKey: "wm.toolbarEnabled"),
+                                      legacyCursor: prefs.bool(forKey: "wm.toolbarCursorArrows"))
+        swipeToHide = prefs.bool(forKey: "wm.swipeToHide")
         numberRow = prefs.bool(forKey: "wm.numberRow")
         dark = themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
         accent = max(0, min(3, prefs.integer(forKey: "wm.accent")))
@@ -226,8 +239,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         b.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         if let accessibilityLabel { b.accessibilityLabel = accessibilityLabel }
         b.accessibilityIdentifier = identifier
-        b.setTitleColor(dark ? .white : .black, for: .normal)
-        b.backgroundColor = dark ? UIColor(white: 0.25, alpha: 1) : .white
+        b.setTitleColor(palette?.text ?? (dark ? .white : .black), for: .normal)
+        b.backgroundColor = palette?.key ?? (dark ? UIColor(white: 0.25, alpha: 1) : .white)
         b.layer.cornerRadius = rounded ? 10 : 2
         b.layer.masksToBounds = true
         if animateKeys && !UIAccessibility.isReduceMotionEnabled {
@@ -261,6 +274,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
 
     private func render() {
+        palette = themePreset == .automatic ? nil : themePreset.palette(dark: dark)
         let emojiAllowed = allowsEmoji
         renderedEmojiAllowed = emojiAllowed
         if showingEmoji && !emojiAllowed { showingEmoji = false }
@@ -270,13 +284,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let settingsOffset = settingsScroll?.contentOffset
         settingsScroll = nil
         suggestionBar = nil
-        hideSwipe?.isEnabled = !showingSettings && !showingEmoji
+        hideSwipe?.isEnabled = swipeToHide && !showingSettings && !showingEmoji
         stack.removeFromSuperview()
         stack = UIStackView()
         stack.axis = .vertical
         stack.spacing = 5
         stack.translatesAutoresizingMaskIntoConstraints = false
-        view.backgroundColor = dark ? UIColor(white: 0.12, alpha: 1) : UIColor(white: 0.86, alpha: 1)
+        view.backgroundColor = palette?.board ?? (dark ? UIColor(white: 0.12, alpha: 1) : UIColor(white: 0.86, alpha: 1))
         view.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 4),
@@ -286,23 +300,40 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let toolbar = UIStackView()
         toolbar.spacing = 5
         toolbar.distribution = .fillEqually
-        toolbar.addArrangedSubview(button(showingSettings ? "Teclado" : "Ajustes",
-                                                 identifier: showingSettings ? "wm.k.done" : "wm.k.settings") { [weak self] in
+        let nested = showingSettings && settingsPanel != .root
+        let backTitle = nested ? "Volver" : (showingSettings ? "Teclado" : "Ajustes")
+        let backID = nested ? "wm.k.settings.back" : (showingSettings ? "wm.k.done" : "wm.k.settings")
+        toolbar.addArrangedSubview(button(backTitle, identifier: backID) { [weak self] in
             guard let self else { return }
-            self.showingSettings.toggle()
+            if !nested { self.showingSettings.toggle() }
+            self.confirmingToolbarReset = false
+            self.settingsScroll = nil
+            self.settingsPanel = .root
             self.showingEmoji = false
             self.render()
         })
-        if !showingSettings && !showingEmoji && emojiAllowed {
-            toolbar.addArrangedSubview(button("☺︎", accessibilityLabel: "Emojis", identifier: "wm.k.emoji.open") { [weak self] in
-                self?.showingEmoji = true
-                self?.shifted = false
-                self?.render()
-            })
-        }
-        if !showingEmoji && !showingSettings && cursorArrows {
-            toolbar.addArrangedSubview(button("←", accessibilityLabel: "Mover cursor a la izquierda", identifier: "wm.k.cursor.left") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
-            toolbar.addArrangedSubview(button("→", accessibilityLabel: "Mover cursor a la derecha", identifier: "wm.k.cursor.right") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
+        if !showingSettings && !showingEmoji {
+            for tool in toolbarOrder.active {
+                switch tool {
+                case .emoji where emojiAllowed:
+                    toolbar.addArrangedSubview(button("☺︎", accessibilityLabel: "Emojis", identifier: "wm.k.emoji.open") { [weak self] in
+                        self?.showingEmoji = true
+                        self?.shifted = false
+                        self?.render()
+                    })
+                case .cursor:
+                    toolbar.addArrangedSubview(button("←", accessibilityLabel: "Mover cursor a la izquierda", identifier: "wm.k.cursor.left") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
+                    toolbar.addArrangedSubview(button("→", accessibilityLabel: "Mover cursor a la derecha", identifier: "wm.k.cursor.right") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
+                case .symbols:
+                    toolbar.addArrangedSubview(button(symbols ? "ABC" : "123",
+                                                      accessibilityLabel: symbols ? "Volver a letras" : "Mostrar números y símbolos",
+                                                      identifier: "wm.k.toolbar.symbols") { [weak self] in
+                        self?.symbols.toggle()
+                        self?.render()
+                    })
+                default: break
+                }
+            }
         }
         if showingSettings && showSwitchKey {
             let switchKey = button("🌐") {}
@@ -313,6 +344,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         stack.addArrangedSubview(toolbar)
         toolbar.heightAnchor.constraint(equalToConstant: 36).isActive = true
         if showingSettings {
+            if settingsPanel == .toolbar {
+                renderToolbarSettings(offset: settingsOffset)
+                return
+            }
+            if settingsPanel == .themes {
+                renderThemeGallery(offset: settingsOffset)
+                return
+            }
             var settings: [(String, () -> Void)] = [
                 ("Tema: " + themeMode.label, { [weak self] in
                     guard let self else { return }
@@ -333,9 +372,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             settings.append(("Borde de teclas: " + (keyOutline ? "sí" : "no"), { [weak self] in self?.keyOutline.toggle() }))
             settings.append(("Deslizar espacio: " + (cursorDrag ? "sí" : "no"), { [weak self] in self?.cursorDrag.toggle() }))
             settings.append(("Fila numérica: " + (numberRow ? "sí" : "no"), { [weak self] in self?.numberRow.toggle() }))
-            settings.append(("Flechas del cursor: " + (cursorArrows ? "sí" : "no"), { [weak self] in self?.cursorArrows.toggle() }))
+            settings.append(("Flechas del cursor: " + (toolbarOrder.enabled.contains(.cursor) ? "sí" : "no"), { [weak self] in self?.toolbarOrder.toggle(.cursor) }))
+            if themePreset != .automatic {
+                // The previous four-color override is retained for Original.
+                settings.removeAll { $0.0.hasPrefix("Acento:") }
+            }
+            settings.append(("Ocultar al deslizar: " + (swipeToHide ? "sí" : "no"), { [weak self] in self?.swipeToHide.toggle() }))
             settings.append(("Restablecer apariencia", { [weak self] in
                 guard let self else { return }
+                self.themePreset = .automatic
                 self.themeMode = .system
                 self.dark = self.themeMode.resolvesDark(systemDark: self.traitCollection.userInterfaceStyle == .dark)
                 self.accent = 0
@@ -343,34 +388,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 self.keyOutline = false
                 self.animateKeys = true
             }))
-            let scroll = UIScrollView()
-            scroll.alwaysBounceVertical = true
-            let controls = UIStackView()
-            controls.axis = .vertical
-            controls.spacing = 4
-            controls.translatesAutoresizingMaskIntoConstraints = false
-            scroll.addSubview(controls)
-            NSLayoutConstraint.activate([
-                controls.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
-                controls.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
-                controls.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
-                controls.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
-                controls.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
-            ])
-            for (title, change) in settings {
-                let row = button(title) { [weak self] in
-                    change(); self?.persist(); self?.render()
-                }
-                row.heightAnchor.constraint(greaterThanOrEqualToConstant: 36).isActive = true
-                controls.addArrangedSubview(row)
+            var controls: [UIView] = settings.map { title, change in
+                button(title) { [weak self] in change(); self?.persist(); self?.render() }
             }
-            stack.addArrangedSubview(scroll)
-            settingsScroll = scroll
-            if let settingsOffset {
-                view.layoutIfNeeded()
-                let maxY = max(0, scroll.contentSize.height - scroll.bounds.height)
-                scroll.setContentOffset(CGPoint(x: 0, y: min(max(0, settingsOffset.y), maxY)), animated: false)
-            }
+            controls.append(button("Galería de temas · " + themePreset.title, identifier: "wm.k.settings.themes") { [weak self] in
+                self?.openSettingsPanel(.themes)
+            })
+            controls.append(button("Personalizar barra", identifier: "wm.k.settings.toolbar") { [weak self] in
+                self?.openSettingsPanel(.toolbar)
+            })
+            addSettingsScroll(controls, offset: settingsOffset)
             return
         }
         if showingEmoji {
@@ -435,8 +462,17 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 let identifier = action.map { "wm.k.action." + $0 } ?? ("wm.k.letter." + item.label)
                 let b = button(title, identifier: identifier) { [weak self] in self?.press(item) }
                 if ["shift", "delete", "enter", "symbols"].contains(item.action?.type ?? "") {
-                    b.backgroundColor = accentColor
-                    b.setTitleColor(.white, for: .normal)
+                    if action == "enter" {
+                        b.backgroundColor = palette?.enter ?? accentColor
+                        b.setTitleColor(palette?.enterText ?? .white, for: .normal)
+                    } else {
+                        b.backgroundColor = palette?.modifier ?? accentColor
+                        b.setTitleColor(palette?.modifierText ?? .white, for: .normal)
+                    }
+                }
+                if action == "space", let palette {
+                    b.backgroundColor = palette.space
+                    b.setTitleColor(palette.spaceText, for: .normal)
                 }
                 switch action {
                 case "language_switch": configureSwitchKey(b)
@@ -472,6 +508,96 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         }
         refreshSuggestions()
     }
+    private func openSettingsPanel(_ panel: SettingsPanel) {
+        settingsScroll = nil
+        settingsPanel = panel
+        render()
+    }
+
+    private func addSettingsScroll(_ rows: [UIView], offset: CGPoint?) {
+        let scroll = UIScrollView()
+        scroll.alwaysBounceVertical = true
+        let controls = UIStackView()
+        controls.axis = .vertical
+        controls.spacing = 4
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(controls)
+        NSLayoutConstraint.activate([
+            controls.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            controls.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            controls.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            controls.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            controls.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
+        ])
+        for row in rows {
+            row.heightAnchor.constraint(greaterThanOrEqualToConstant: 38).isActive = true
+            controls.addArrangedSubview(row)
+        }
+        stack.addArrangedSubview(scroll)
+        settingsScroll = scroll
+        if let offset {
+            view.layoutIfNeeded()
+            let maxY = max(0, scroll.contentSize.height - scroll.bounds.height)
+            scroll.setContentOffset(CGPoint(x: 0, y: min(max(0, offset.y), maxY)), animated: false)
+        }
+    }
+
+    private func renderThemeGallery(offset: CGPoint?) {
+        let gallery = WMThemeGallery(selected: themePreset, dark: dark) { [weak self] choice in
+            self?.themePreset = choice
+            self?.persist()
+            self?.render()
+        }
+        stack.addArrangedSubview(gallery)
+        settingsScroll = gallery
+        if let offset {
+            view.layoutIfNeeded()
+            let maxY = max(0, gallery.contentSize.height - gallery.bounds.height)
+            gallery.setContentOffset(CGPoint(x: 0, y: min(max(0, offset.y), maxY)), animated: false)
+        }
+    }
+
+    private func renderToolbarSettings(offset: CGPoint?) {
+        var rows: [UIView] = []
+        for (index, tool) in toolbarOrder.order.enumerated() {
+            let row = UIStackView()
+            row.spacing = 4
+            let name = tool.label + (toolbarOrder.enabled.contains(tool) ? ": sí" : ": no")
+            row.addArrangedSubview(button(name, identifier: "wm.k.toolbar.edit." + tool.rawValue) { [weak self] in
+                self?.toolbarOrder.toggle(tool); self?.persist(); self?.render()
+            })
+            for earlier in [true, false] {
+                let move = button(earlier ? "↑" : "↓",
+                                  accessibilityLabel: (earlier ? "Subir " : "Bajar ") + tool.label,
+                                  identifier: "wm.k.toolbar." + (earlier ? "up." : "down.") + tool.rawValue) { [weak self] in
+                    self?.toolbarOrder.move(tool, earlier: earlier); self?.persist(); self?.render()
+                }
+                move.isEnabled = earlier ? index > 0 : index < toolbarOrder.order.count - 1
+                move.alpha = move.isEnabled ? 1 : 0.42
+                move.widthAnchor.constraint(equalToConstant: 44).isActive = true
+                row.addArrangedSubview(move)
+            }
+            rows.append(row)
+        }
+        if confirmingToolbarReset {
+            rows.append(button("Confirmar restablecer barra", identifier: "wm.k.toolbar.reset.confirm") { [weak self] in
+                self?.toolbarOrder = WMToolbarOrder()
+                self?.confirmingToolbarReset = false
+                self?.persist(); self?.render()
+            })
+            rows.append(button("Cancelar", identifier: "wm.k.toolbar.reset.cancel") { [weak self] in
+                self?.confirmingToolbarReset = false
+                self?.render()
+            })
+        } else {
+            rows.append(button("Restablecer barra", identifier: "wm.k.toolbar.reset") { [weak self] in
+                self?.confirmingToolbarReset = true
+                self?.render()
+            })
+        }
+        addSettingsScroll(rows, offset: offset)
+    }
+
     private func editDocument(_ action: () -> Void) {
         let wasEditing = editingLocally
         editingLocally = true

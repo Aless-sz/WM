@@ -143,6 +143,25 @@ check("space drag reverses direction", spaceDrag.advance(to: -16) == 1 && spaceD
 check("space drag bounds event conversion", spaceDrag.advance(to: .infinity) == 0 && spaceDrag.advance(to: 100_000) == 39)
 check("new space drag starts independent", { var fresh = WMSpaceCursor(); return fresh.advance(to: 16) == 1 }())
 
+check("toolbar defaults preserve emoji and cursor", WMToolbarOrder().active == [.emoji, .cursor])
+check("toolbar legacy cursor off is migrated", WMToolbarOrder(legacyCursor: false).active == [.emoji])
+check("toolbar intentionally empty stays empty", WMToolbarOrder(enabled: []).active.isEmpty)
+check("toolbar ignores stale and duplicated tokens",
+      WMToolbarOrder(order: ["bogus", "symbols", "symbols"], enabled: ["symbols", "bogus", "symbols"]).active == [.symbols])
+var toolbar = WMToolbarOrder()
+toolbar.move(.symbols, earlier: true)
+toolbar.move(.symbols, earlier: true)
+toolbar.move(.symbols, earlier: true)
+check("toolbar movement is stable at boundary", toolbar.order == [.symbols, .emoji, .cursor] && toolbar.active == [.emoji, .cursor])
+toolbar.toggle(.symbols)
+toolbar.toggle(.cursor)
+check("toolbar unpinned items retain order", toolbar.order == [.symbols, .emoji, .cursor] && toolbar.active == [.symbols, .emoji])
+let restoredToolbar = WMToolbarOrder(order: toolbar.order.map { $0.rawValue }, enabled: toolbar.active.map { $0.rawValue })
+check("toolbar serializes pinned order and visibility", restoredToolbar.active == [.symbols, .emoji])
+toolbar.toggle(.emoji)
+toolbar.toggle(.symbols)
+check("toolbar may hide all optional tools", toolbar.active.isEmpty && toolbar.order.count == 3)
+
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)

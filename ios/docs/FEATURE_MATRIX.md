@@ -97,3 +97,11 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 - Barra: implementado interruptor de flechas; se preservan Ajustes, Ocultar y el cambio del sistema. Falta personalización de orden y herramientas originales compatibles.
 - Prueba real: iOS listó WM-Aless sin acceso completo en los runs 48403202898 y 48405363720. En el segundo se observó el control del sistema que apunta a WM-Aless; no se verificó que la extensión llegara a mostrarse. El nuevo selector todavía no está validado. El fallo de escritura del panel contenedor es distinto y tiene una prueba independiente.
 - ARM64: runner de Apple Silicon cancelado antes de ejecutar. Preparada compilación cruzada en Intel estándar; no equivale a ejecutar o medir en iPhone 14 Pro.
+
+### Galería y configuración de herramientas
+
+| Área | Implementado | Validación / pendiente |
+| --- | --- | --- |
+| Galería | Original + ocho paletas con semillas de Android. Vista previa UIKit, modo claro/oscuro independiente y selección persistente. | Aún sin prueba visual real. No equivalencia exacta de Compose, edición de colores por rol, texturas ni packs. |
+| Barra | Fijar, ocultar y mover Emojis, Flechas y Números/Símbolos. Restablecimiento confirmado, sin mover Ajustes, Ocultar ni el globo. | Validación de orden en Swift y XCTest preparada; falta drag and drop y toolbox completo. |
+| Gestos | Ajuste para deslizar hacia abajo y ocultar, separado de deslizar espacio para mover cursor. Botón manual independiente. | Pendiente prueba real del gesto; no hay pad 2D, glide ni asignación por duración y zona. |

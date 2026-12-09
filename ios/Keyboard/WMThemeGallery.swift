@@ -1,0 +1,177 @@
+import UIKit
+
+/// Flat colors adapted from Android ThemeSpec.kt's built-in families.
+/// Seeds are exact; adaptive siblings blend in sRGB instead of Compose's color space.
+enum WMThemePreset: String, CaseIterable {
+    case automatic, ocean, snow, forest, sunset, berry, mint, rose, sand
+
+    var title: String {
+        switch self {
+        case .automatic: return "Original"
+        case .ocean: return "Océano"
+        case .snow: return "Nieve"
+        case .forest: return "Bosque"
+        case .sunset: return "Atardecer"
+        case .berry: return "Baya"
+        case .mint: return "Menta"
+        case .rose: return "Rosa"
+        case .sand: return "Arena"
+        }
+    }
+
+    private var seed: UInt32 {
+        switch self {
+        case .automatic: return 0x4C8DF6
+        case .ocean: return 0x3B82C4
+        case .snow: return 0x5B7DB1
+        case .forest: return 0x3E8E5A
+        case .sunset: return 0xE07B39
+        case .berry: return 0xB84A8E
+        case .mint: return 0x4FA98F
+        case .rose: return 0xC96A85
+        case .sand: return 0xA98052
+        }
+    }
+
+    func palette(dark: Bool) -> WMThemePalette {
+        if self == .automatic {
+            let text = wmRGB(dark ? 0xFFFFFF : 0x000000)
+            let key = wmRGB(dark ? 0x404040 : 0xFFFFFF)
+            let blue = UIColor.systemBlue
+            return .init(board: wmRGB(dark ? 0x1F1F1F : 0xDBDBDB), key: key, text: text,
+                         modifier: blue, modifierText: .white, enter: blue, enterText: .white,
+                         space: key, spaceText: text, accent: blue)
+        }
+        let text = wmRGB(dark ? 0xE9E9EE : 0x1B1C20)
+        let key = dark ? wmBlend(0x2B2D34, seed, 0.12) : .white
+        let r = wmLinear(Double(seed >> 16 & 255) / 255)
+        let g = wmLinear(Double(seed >> 8 & 255) / 255)
+        let b = wmLinear(Double(seed & 255) / 255)
+        let luminosity = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        return .init(board: dark ? wmBlend(0x121318, seed, 0.08) : wmBlend(0xE8EAF0, seed, 0.06),
+                     key: key, text: text,
+                     modifier: dark ? wmBlend(0x1E2026, seed, 0.12) : wmBlend(0xD7DAE2, seed, 0.10),
+                     modifierText: text, enter: wmRGB(seed), enterText: luminosity >= 0.18 ? .black : .white,
+                     space: key, spaceText: text,
+                     accent: dark ? wmBlend(seed, 0xFFFFFF, 0.30) : wmBlend(seed, 0x000000, 0.12))
+    }
+}
+
+struct WMThemePalette {
+    let board: UIColor
+    let key: UIColor
+    let text: UIColor
+    let modifier: UIColor
+    let modifierText: UIColor
+    let enter: UIColor
+    let enterText: UIColor
+    let space: UIColor
+    let spaceText: UIColor
+    let accent: UIColor
+}
+
+private func wmLinear(_ channel: Double) -> Double {
+    channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
+}
+
+private func wmRGB(_ value: UInt32) -> UIColor {
+    wmBlend(value, value, 0)
+}
+
+private func wmBlend(_ from: UInt32, _ to: UInt32, _ fraction: CGFloat) -> UIColor {
+    func component(_ shift: Int) -> CGFloat {
+        let a = CGFloat(from >> shift & 255) / 255
+        let b = CGFloat(to >> shift & 255) / 255
+        return a + (b - a) * fraction
+    }
+    return UIColor(red: component(16), green: component(8), blue: component(0), alpha: 1)
+}
+
+/// Scrollable keyboard-owned previews, with one accessible control per preset.
+final class WMThemeGallery: UIScrollView {
+    init(selected: WMThemePreset, dark: Bool, onSelect: @escaping (WMThemePreset) -> Void) {
+        super.init(frame: .zero)
+        alwaysBounceVertical = true
+        let column = UIStackView()
+        column.axis = .vertical
+        column.spacing = 6
+        column.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(column)
+        NSLayoutConstraint.activate([
+            column.leadingAnchor.constraint(equalTo: contentLayoutGuide.leadingAnchor),
+            column.trailingAnchor.constraint(equalTo: contentLayoutGuide.trailingAnchor),
+            column.topAnchor.constraint(equalTo: contentLayoutGuide.topAnchor),
+            column.bottomAnchor.constraint(equalTo: contentLayoutGuide.bottomAnchor),
+            column.widthAnchor.constraint(equalTo: frameLayoutGuide.widthAnchor)
+        ])
+        let choices = WMThemePreset.allCases
+        for start in stride(from: 0, to: choices.count, by: 2) {
+            let row = UIStackView()
+            row.spacing = 6
+            row.distribution = .fillEqually
+            column.addArrangedSubview(row)
+            for index in start..<(start + 2) {
+                guard choices.indices.contains(index) else {
+                    row.addArrangedSubview(UIView())
+                    continue
+                }
+                let choice = choices[index]
+                let palette = choice.palette(dark: dark)
+                let isSelected = selected == choice
+                let card = UIButton(type: .system)
+                card.accessibilityIdentifier = "wm.k.theme." + choice.rawValue
+                card.accessibilityLabel = choice.title
+                card.isSelected = isSelected
+                if isSelected { card.accessibilityTraits.insert(.selected) }
+                card.backgroundColor = palette.board
+                card.layer.cornerRadius = 10
+                card.layer.borderWidth = isSelected ? 2 : 1
+                card.layer.borderColor = (isSelected ? palette.accent : palette.modifier).cgColor
+                card.addAction(UIAction { _ in onSelect(choice) }, for: .touchUpInside)
+                row.addArrangedSubview(card)
+
+                let sample = UIStackView()
+                sample.axis = .vertical
+                sample.spacing = 5
+                sample.isUserInteractionEnabled = false
+                sample.accessibilityElementsHidden = true
+                sample.translatesAutoresizingMaskIntoConstraints = false
+                card.addSubview(sample)
+                NSLayoutConstraint.activate([
+                    sample.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 8),
+                    sample.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -8),
+                    sample.topAnchor.constraint(equalTo: card.topAnchor, constant: 8),
+                    sample.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -8)
+                ])
+                let title = UILabel()
+                title.text = (isSelected ? "✓ " : "") + choice.title
+                title.font = .preferredFont(forTextStyle: .footnote)
+                title.adjustsFontForContentSizeCategory = true
+                title.numberOfLines = 2
+                title.textColor = palette.text
+                sample.addArrangedSubview(title)
+
+                let keys = UIStackView()
+                keys.spacing = 4
+                keys.distribution = .fillEqually
+                sample.addArrangedSubview(keys)
+                for (text, fill, ink) in [("⇧", palette.modifier, palette.modifierText),
+                                          ("ñ", palette.key, palette.text), ("↵", palette.enter, palette.enterText)] {
+                    let key = UILabel()
+                    key.text = text
+                    key.font = .systemFont(ofSize: 15, weight: .medium)
+                    key.textAlignment = .center
+                    key.textColor = ink
+                    key.backgroundColor = fill
+                    key.layer.cornerRadius = 5
+                    key.layer.masksToBounds = true
+                    key.heightAnchor.constraint(equalToConstant: 26).isActive = true
+                    keys.addArrangedSubview(key)
+                }
+            }
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) no disponible") }
+}
