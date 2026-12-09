@@ -20,11 +20,34 @@ final class KeyboardViewController: UIInputViewController {
     private var shifted = false
     private var symbols = false
     private var dark = false
+    private var accent = 0
+    private var rounded = true
+    private var animateKeys = true
+    private var punctuationSpace = true
+    private var showingSettings = false
+    private let prefs = UserDefaults.standard
+    private var accentColor: UIColor {
+        [UIColor.systemBlue, .systemPurple, .systemTeal, .systemOrange][accent % 4]
+    }
+    private func persist() {
+        prefs.set(dark, forKey: "wm.dark")
+        prefs.set(accent, forKey: "wm.accent")
+        prefs.set(rounded, forKey: "wm.rounded")
+        prefs.set(animateKeys, forKey: "wm.animation")
+        prefs.set(punctuationSpace, forKey: "wm.punctuationSpace")
+    }
     private var stack = UIStackView()
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        dark = traitCollection.userInterfaceStyle == .dark
+        prefs.register(defaults: ["wm.dark": traitCollection.userInterfaceStyle == .dark,
+                                  "wm.accent": 0, "wm.rounded": true,
+                                  "wm.animation": true, "wm.punctuationSpace": true])
+        dark = prefs.bool(forKey: "wm.dark")
+        accent = max(0, min(3, prefs.integer(forKey: "wm.accent")))
+        rounded = prefs.bool(forKey: "wm.rounded")
+        animateKeys = prefs.bool(forKey: "wm.animation")
+        punctuationSpace = prefs.bool(forKey: "wm.punctuationSpace")
         if let url = Bundle.main.url(forResource: "es_latam.wmlayout", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let model = try? JSONDecoder().decode(WMLayout.self, from: data) {
@@ -67,7 +90,16 @@ final class KeyboardViewController: UIInputViewController {
         b.titleLabel?.font = .systemFont(ofSize: 19, weight: .medium)
         b.setTitleColor(dark ? .white : .black, for: .normal)
         b.backgroundColor = dark ? UIColor(white: 0.25, alpha: 1) : .white
-        b.layer.cornerRadius = 7
+        b.layer.cornerRadius = rounded ? 10 : 2
+        b.layer.masksToBounds = true
+        if animateKeys && !UIAccessibility.isReduceMotionEnabled {
+            b.addAction(UIAction { [weak b] _ in
+                UIView.animate(withDuration: 0.07) { b?.transform = CGAffineTransform(scaleX: 0.93, y: 0.93) }
+            }, for: .touchDown)
+            b.addAction(UIAction { [weak b] _ in
+                UIView.animate(withDuration: 0.12) { b?.transform = .identity }
+            }, for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
+        }
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return b
     }
@@ -87,13 +119,35 @@ final class KeyboardViewController: UIInputViewController {
         let toolbar = UIStackView()
         toolbar.spacing = 5
         toolbar.distribution = .fillEqually
-        toolbar.addArrangedSubview(button("Tema") { [weak self] in
+        toolbar.addArrangedSubview(button(showingSettings ? "Teclado" : "Ajustes") { [weak self] in
             guard let self else { return }
-            self.dark.toggle(); self.render()
+            self.showingSettings.toggle(); self.render()
         })
+        toolbar.addArrangedSubview(button("←") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
+        toolbar.addArrangedSubview(button("→") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
         toolbar.addArrangedSubview(button("Ocultar") { [weak self] in self?.dismissKeyboard() })
         stack.addArrangedSubview(toolbar)
         toolbar.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        if showingSettings {
+            let settings: [(String, () -> Void)] = [
+                (dark ? "Tema: oscuro" : "Tema: claro", { [weak self] in self?.dark.toggle() }),
+                ("Color de acento", { [weak self] in guard let self else { return }; self.accent = (self.accent + 1) % 4 }),
+                (rounded ? "Teclas redondeadas" : "Teclas rectas", { [weak self] in self?.rounded.toggle() }),
+                (animateKeys ? "Animación: sí" : "Animación: no", { [weak self] in self?.animateKeys.toggle() }),
+                (punctuationSpace ? "Espacio tras signos: sí" : "Espacio tras signos: no", { [weak self] in self?.punctuationSpace.toggle() })
+            ]
+            let controls = UIStackView()
+            controls.axis = .vertical
+            controls.distribution = .fillEqually
+            controls.spacing = 4
+            for (title, change) in settings {
+                controls.addArrangedSubview(button(title) { [weak self] in
+                    change(); self?.persist(); self?.render()
+                })
+            }
+            stack.addArrangedSubview(controls)
+            return
+        }
         var previous: UIStackView?
         for keys in rows() {
             let row = UIStackView()
@@ -106,6 +160,10 @@ final class KeyboardViewController: UIInputViewController {
                 if item.action?.type == "language_switch" && !needsInputModeSwitchKey { continue }
                 let title = item.action?.type == "space" ? "espacio" : (shifted && item.action == nil && !symbols ? item.label.uppercased() : item.label)
                 let b = button(title) { [weak self] in self?.press(item) }
+                if ["shift", "delete", "enter", "symbols"].contains(item.action?.type ?? "") {
+                    b.backgroundColor = accentColor
+                    b.setTitleColor(.white, for: .normal)
+                }
                 if item.action?.type == "language_switch" {
                     b.accessibilityLabel = "Cambiar teclado"
                     b.addTarget(self, action: #selector(handleInputModeList(from:with:)), for: .allTouchEvents)
@@ -122,7 +180,13 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
     private func insert(_ text: String) {
-        textDocumentProxy.insertText(shifted && !symbols ? text.uppercased() : text)
+        let value = shifted && !symbols ? text.uppercased() : text
+        let proxy = textDocumentProxy
+        let output = WMEditingPolicy.punctuation(value, before: proxy.documentContextBeforeInput,
+                                                  after: proxy.documentContextAfterInput,
+                                                  enabled: punctuationSpace && !symbols &&
+                                                  proxy.keyboardType != .URL && proxy.keyboardType != .emailAddress)
+        proxy.insertText(output)
         if shifted { shifted = false; render() }
     }
     private func press(_ item: WMKey) {
