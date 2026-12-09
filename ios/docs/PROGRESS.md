@@ -106,3 +106,9 @@ El job original 148614708656 terminó cancelado sin ejecutar ningún paso. Las [
 ### 2026-12-09 · Primer enlace Swift en CI
 
 El [primer run del motor](https://github.com/Aless-sz/WM/actions/runs/48395895207/job/148632066405) pasó 4/4 pruebas Rust y el cliente C en Ubuntu. Swift importó el module map y llegó al enlace, donde falló por símbolos matemáticos (`log`, `exp`, `tanh` y variantes float) sin resolver. Se agregan las mismas bibliotecas de sistema que en el cliente C (`m`, `dl`, `pthread`) a la invocación Swift de Linux. Pendiente verificar el run de corrección; no se cambia el contrato C ni la app iOS.
+
+### 2026-12-09 · Enlace C y Swift verificado en GitHub Actions
+
+Corrección `8fbcf90e228251f0382056b530a31c0d2cf36f50`, [run 48396248736 / job host-bridge](https://github.com/Aless-sz/WM/actions/runs/48396248736/job/148633324000): **VERIFICADO** en Ubuntu x86_64, Rust 1.100.1. Pasaron 4 pruebas Rust, el cliente C y el cliente Swift que importa el module map y llama al motor Rust. Todos los pasos terminaron con éxito. Esto no convierte el archivo estático de Linux en un binario para iOS ni prueba el teclado completo.
+
+Inventario preliminar de licencias, según avisos del propio repositorio: [AVRO/Mozilla Public License 1.1](../../../app/src/main/assets/avro/NOTICE.txt), [modelos Myanmar/Apache-2.0](../../../native/wm-engine/data/myanmar/LICENSE), [Khipro/MIT](../../../app/src/main/assets/licenses/mit-khipro.txt), [Jyutping/CC BY 4.0](../../../app/src/main/assets/licenses/cc-by-4.0-lshk.txt). Pendiente confirmar origen y avisos de las otras tablas CJK y qué termina dentro del binario Apple; no incorporar aún a la extensión ni distribuir. Las rutas aquí son relativas a la raíz del repositorio; véanse los archivos indicados. El job Intel de Xcode estaba en ejecución al momento de anotar este resultado.
