@@ -18,6 +18,8 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /ios/Engine/
+            /ios/Keyboard/WMSuggestionPolicy.swift
+            /ios/Keyboard/WMNativeSuggestions.swift
             /native/wm-engine/
             /app/src/main/assets/avro/
             /app/src/main/assets/dictionaries/s2t.txt
@@ -46,3 +48,10 @@ jobs:
         run: |
           bash prepare-es.sh "$RUNNER_TEMP/es_aosp.wmdict"
           WM_IOS_ES_DICT="$RUNNER_TEMP/es_aosp.wmdict" cargo test --locked
+          WM_IOS_ES_DICT="$RUNNER_TEMP/es_aosp.wmdict" cargo build --locked
+          swiftc -swift-version 5 -D WM_RUST_ENGINE -I include \
+            "$GITHUB_WORKSPACE/ios/Keyboard/WMSuggestionPolicy.swift" \
+            "$GITHUB_WORKSPACE/ios/Keyboard/WMNativeSuggestions.swift" \
+            tests/production.swift -L target/debug -lwm_ios_engine -lm -ldl -lpthread \
+            -o target/wm-ios-production
+          target/wm-ios-production
