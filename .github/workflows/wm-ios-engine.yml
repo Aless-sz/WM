@@ -29,8 +29,10 @@ jobs:
             /app/src/main/assets/dictionaries/han_levels.txt
             /app/src/main/assets/dictionaries/jyutping_syllables.txt
             /app/src/main/assets/dictionaries/pinyin_syllables.txt
+      - name: Stage Cargo sources outside the sparse checkout
+        run: bash ios/Engine/stage-source.sh "$RUNNER_TEMP/wm-ios-source"
       - name: Run Rust tests and link C and Swift callers
-        working-directory: ios/Engine
+        working-directory: ${{ runner.temp }}/wm-ios-source/ios/Engine
         run: |
           rustc --version
           cargo test --locked
@@ -40,7 +42,7 @@ jobs:
           swiftc -swift-version 5 -I include tests/abi.swift -L target/debug -lwm_ios_engine -lm -ldl -lpthread -o target/wm-ios-swift
           target/wm-ios-swift
       - name: Verify original Spanish dictionary and run corpus tests
-        working-directory: ios/Engine
+        working-directory: ${{ runner.temp }}/wm-ios-source/ios/Engine
         run: |
           bash prepare-es.sh "$RUNNER_TEMP/es_aosp.wmdict"
           WM_IOS_ES_DICT="$RUNNER_TEMP/es_aosp.wmdict" cargo test --locked

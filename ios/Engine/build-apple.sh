@@ -16,7 +16,8 @@ esac
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/wm-ios-rust.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-CARGO_TARGET_DIR="$work/target" bash "$engine/prepare-es.sh" "$work/es_aosp.wmdict"
+bash "$engine/stage-source.sh" "$work/source"
+CARGO_TARGET_DIR="$work/target" bash "$work/source/ios/Engine/prepare-es.sh" "$work/es_aosp.wmdict"
 export WM_IOS_ES_DICT="$work/es_aosp.wmdict"
 export SDKROOT
 SDKROOT=$(xcrun --sdk "$sdk" --show-sdk-path)
@@ -24,7 +25,7 @@ export IPHONEOS_DEPLOYMENT_TARGET=16.0
 export CARGO_TERM_COLOR=never
 rustup target add "$target"
 CARGO_TARGET_DIR="$work/target" cargo rustc --locked --release --lib \
-  --manifest-path "$engine/Cargo.toml" --target "$target" \
+  --manifest-path "$work/source/ios/Engine/Cargo.toml" --target "$target" \
   -- --print=native-static-libs 2>&1 | tee "$work/cargo.log"
 
 archive="$work/target/$target/release/libwm_ios_engine.a"

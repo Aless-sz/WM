@@ -9,6 +9,7 @@ on:
       - 'ios/Keyboard/**'
       - 'ios/Tests/**'
       - 'ios/Engine/build-apple.sh'
+      - 'ios/Engine/stage-source.sh'
       - 'ios/Engine/KeyboardBridge.xcconfig'
       - 'ios/Engine/prepare-es.sh'
       - 'ios/Engine/src/**'
