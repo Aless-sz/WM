@@ -71,3 +71,5 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 
 - Apariencia: tres modos (sistema, claro, oscuro), nombres de acento y restablecimiento sin cambiar preferencias de escritura. Conserva el tema explícito anterior; aún no se portan la galería de temas ni los materiales de Android.
 - Autocorrector opt-in independiente: una propuesta única del corpus, al final del campo normal y solo por inversión contigua en palabra minúscula de cinco letras o más. Las correcciones dudosas se mantienen manuales. Pendiente medir falsos positivos con un conjunto ciego.
+
+- Validación propia de la extensión: XCTest añade activación por Ajustes y retorno vía globo, escritura por teclas WM, sugerencia/corrección, tema, gesto de ocultar y campos especializados. Aún depende del resultado del runner; no confundir con el smoke del contenedor.

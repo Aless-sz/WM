@@ -71,6 +71,7 @@ PY
 )
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b
+xcrun simctl ui "$device" appearance light
 xcrun simctl install "$device" "$app"
 xcrun simctl launch "$device" com.aless.wm.ios
 echo 'PASS: containing app launched. Keyboard activation and typing are not exercised by this smoke test.'
@@ -92,8 +93,47 @@ if [[ "${WM_SAVE_EVIDENCE:-0}" == 1 ]]; then
 fi
 
 if [[ "${3:-}" == --ui-test ]]; then
+  test_dir=$(mktemp -d)
+  result="$test_dir/WMTests.xcresult"
+  status=0
   xcodebuild -project WMAless.xcodeproj -scheme WMAless \
     -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
+    -testLanguage en -testRegion US -resultBundlePath "$result" \
     -derivedDataPath "${RUNNER_TEMP:-$PWD}/wm-ios-build" \
-    CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" -only-testing:WMAlessUITests test
+    CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" -only-testing:WMAlessUITests test || status=$?
+  if [[ "${WM_SAVE_EVIDENCE:-0}" == 1 && -d "$result" ]]; then
+    attachments="$test_dir/attachments"
+    if xcrun xcresulttool export attachments --path "$result" --output-path "$attachments"; then
+      python3 - "$attachments" <<'PY' > "$test_dir/screens.tsv"
+import json, pathlib, re, sys
+directory = pathlib.Path(sys.argv[1])
+manifest = directory / "manifest.json"
+if not manifest.is_file(): sys.exit(0)
+allowed = {"LIGHT", "SUGGESTION", "DARK", "URL"}
+def items(obj):
+    if isinstance(obj, list):
+        for val in obj: yield from items(val)
+    elif isinstance(obj, dict):
+        yield obj
+        for val in obj.values(): yield from items(val)
+for entry in items(json.loads(manifest.read_text())):
+    name = entry.get("suggestedHumanReadableName", "")
+    match = re.search(r"WM_EVIDENCE_([A-Z]+)", name)
+    filename = entry.get("exportedFileName")
+    if not (match and match[1] in allowed and filename): continue
+    path = (directory / filename).resolve()
+    if path.parent == directory.resolve() and path.suffix.lower() in {".png",".jpg",".jpeg"} and path.is_file():
+        print(match[1], path, sep="\t")
+PY
+      while IFS=$'\t' read -r label source; do
+        sips -Z 1000 -s format jpeg -s formatOptions 75 "$source" --out "$test_dir/screen.jpg"
+        openssl smime -encrypt -binary -aes-256-cbc -outform DER -in "$test_dir/screen.jpg" \
+          -out "$test_dir/screen.der" Tests/WM-CI-evidence.pem
+        base64 < "$test_dir/screen.der" | fold -w 100 | sed "s/^/WM_KEYBOARD_CHUNK $label /"
+        echo "PASS: encrypted keyboard screenshot captured: $label"
+      done < "$test_dir/screens.tsv"
+    fi
+  fi
+  rm -rf "$test_dir"
+  exit "$status"
 fi

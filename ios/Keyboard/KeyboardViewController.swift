@@ -136,7 +136,8 @@ final class KeyboardViewController: UIInputViewController {
         bar.isHidden = false
         for candidate in candidates {
             // Only candidates reach the UI; do not retain the document token.
-            bar.addArrangedSubview(button(candidate, accessibilityLabel: "Sugerencia: " + candidate) { [weak self] in
+            bar.addArrangedSubview(button(candidate, accessibilityLabel: "Sugerencia: " + candidate,
+                                                 identifier: "wm.k.suggestion." + candidate) { [weak self] in
                 guard let self, let liveToken = self.currentSuggestionToken(),
                       WMNativeSuggestions.candidates(for: liveToken).contains(candidate) else { return }
                 self.applyingSuggestion = true
@@ -164,7 +165,7 @@ final class KeyboardViewController: UIInputViewController {
                 "¿?¡!/:;".map { WMKey(label: String($0)) } + [key("⌫", "delete", 1.5)],
                 bottomRow()]
     }
-    private func button(_ title: String, accessibilityLabel: String? = nil,
+    private func button(_ title: String, accessibilityLabel: String? = nil, identifier: String? = nil,
                         action: @escaping () -> Void) -> UIButton {
         let b = UIButton(type: .system)
         b.setTitle(title, for: .normal)
@@ -173,6 +174,7 @@ final class KeyboardViewController: UIInputViewController {
         b.titleLabel?.minimumScaleFactor = 0.65
         b.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         if let accessibilityLabel { b.accessibilityLabel = accessibilityLabel }
+        b.accessibilityIdentifier = identifier
         b.setTitleColor(dark ? .white : .black, for: .normal)
         b.backgroundColor = dark ? UIColor(white: 0.25, alpha: 1) : .white
         b.layer.cornerRadius = rounded ? 10 : 2
@@ -215,7 +217,8 @@ final class KeyboardViewController: UIInputViewController {
         let toolbar = UIStackView()
         toolbar.spacing = 5
         toolbar.distribution = .fillEqually
-        toolbar.addArrangedSubview(button(showingSettings ? "Teclado" : "Ajustes") { [weak self] in
+        toolbar.addArrangedSubview(button(showingSettings ? "Teclado" : "Ajustes",
+                                                 identifier: showingSettings ? "wm.k.done" : "wm.k.settings") { [weak self] in
             guard let self else { return }
             self.showingSettings.toggle(); self.render()
         })
@@ -226,7 +229,7 @@ final class KeyboardViewController: UIInputViewController {
             configureSwitchKey(switchKey)
             toolbar.addArrangedSubview(switchKey)
         }
-        toolbar.addArrangedSubview(button("Ocultar", accessibilityLabel: "Ocultar teclado") { [weak self] in self?.dismissKeyboard() })
+        toolbar.addArrangedSubview(button("Ocultar", accessibilityLabel: "Ocultar teclado", identifier: "wm.k.hide") { [weak self] in self?.dismissKeyboard() })
         stack.addArrangedSubview(toolbar)
         toolbar.heightAnchor.constraint(equalToConstant: 36).isActive = true
         if showingSettings {
@@ -310,7 +313,8 @@ final class KeyboardViewController: UIInputViewController {
                 let action = item.action?.type
                 if action == "language_switch" && !showSwitchKey { continue }
                 let title = item.action?.type == "space" ? "espacio" : (shifted && item.action == nil && !symbols ? item.label.uppercased() : item.label)
-                let b = button(title) { [weak self] in self?.press(item) }
+                let identifier = action.map { "wm.k.action." + $0 } ?? ("wm.k.letter." + item.label)
+                let b = button(title, identifier: identifier) { [weak self] in self?.press(item) }
                 if ["shift", "delete", "enter", "symbols"].contains(item.action?.type ?? "") {
                     b.backgroundColor = accentColor
                     b.setTitleColor(.white, for: .normal)
