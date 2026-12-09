@@ -51,6 +51,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var stackRight: NSLayoutConstraint?
     private var keyOutline = false
     private var largeKeyLabels = false
+    private var strongerKeyContrast = false
     private var animateKeys = true
     private var punctuationSpace = true
     private enum SettingsPanel { case root, toolbar, themes, themeEditor, dimensions, writing, language }
@@ -80,6 +81,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(themePreset.rawValue, forKey: "wm.themePreset")
         prefs.set(themeMode.rawValue, forKey: "wm.themeMode")
         prefs.set(accent, forKey: "wm.accent")
+        prefs.set(strongerKeyContrast, forKey: "wm.strongerKeyContrast")
         prefs.set(largeKeyLabels, forKey: "wm.largeKeyLabels")
         prefs.set(keyOutline, forKey: "wm.keyOutline")
         prefs.set(corners.rawValue, forKey: "wm.keyCorners")
@@ -114,6 +116,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         sizing.size = prefs.string(forKey: "wm.keyboardSize").flatMap(WMKeyboardSize.init(rawValue:)) ?? .standard
         sizing.expandedSpacing = prefs.bool(forKey: "wm.expandedSpacing")
         sizing.insetSides = prefs.bool(forKey: "wm.insetSides")
+        strongerKeyContrast = prefs.bool(forKey: "wm.strongerKeyContrast")
         largeKeyLabels = prefs.bool(forKey: "wm.largeKeyLabels")
         keyOutline = prefs.bool(forKey: "wm.keyOutline")
         animateKeys = prefs.bool(forKey: "wm.animation")
@@ -391,11 +394,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private func rows() -> [[WMKey]] {
         if !symbols {
             let letters: [[WMKey]]
-            if language == .french {
-                var rows = WMKeyboardLanguage.frenchRows.map { line in
+            if language != .esLatam {
+                let layout = language == .french ? WMKeyboardLanguage.frenchRows : WMKeyboardLanguage.englishRows
+                let holds = language == .french ? WMKeyboardLanguage.frenchHolds : WMKeyboardLanguage.englishHolds
+                var rows = layout.map { line in
                     line.map { letter -> WMKey in
                         let label = String(letter)
-                        return WMKey(label: label, longPress: WMKeyboardLanguage.frenchHolds[label])
+                        return WMKey(label: label, longPress: holds[label])
                     }
                 }
                 rows[2].insert(key("⇧", "shift", 1.5), at: 0)
@@ -608,6 +613,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 self.corners = .standard
                 self.keyOutline = false
                 self.largeKeyLabels = false
+                self.strongerKeyContrast = false
                 self.animateKeys = true
             }))
             var controls: [UIView] = settings.map { title, change in
@@ -736,6 +742,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 if largeKeyLabels && action == nil {
                     b.titleLabel?.font = .systemFont(ofSize: 23, weight: .semibold)
                 }
+                if strongerKeyContrast, action == nil || action == "space" {
+                    b.backgroundColor = dark ? .black : .white
+                    b.setTitleColor(dark ? .white : .black, for: .normal)
+                    b.layer.borderWidth = 1
+                    b.layer.borderColor = (dark ? UIColor(white: 0.65, alpha: 1) : UIColor(white: 0.40, alpha: 1)).cgColor
+                }
                 if keyOutline {
                     b.layer.borderWidth = 1
                     b.layer.borderColor = UIColor(white: dark ? 0.72 : 0.35, alpha: 1).cgColor
@@ -820,7 +832,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 ("Borde de teclas: " + (keyOutline ? "sí" : "no"), "outline", { $0.keyOutline.toggle() }),
                 ("Animación: " + (animateKeys ? "sí" : "no"), "motion", { $0.animateKeys.toggle() }),
                 ("Letras grandes: " + (largeKeyLabels ? "sí" : "no"), "keyfont", { $0.largeKeyLabels.toggle() }),
-                ("Restablecer estilo de teclas", "style.reset", { $0.corners = .standard; $0.keyOutline = false; $0.largeKeyLabels = false; $0.animateKeys = true })
+                ("Contraste reforzado: " + (strongerKeyContrast ? "sí" : "no"), "contrast", { $0.strongerKeyContrast.toggle() }),
+                ("Restablecer estilo de teclas", "style.reset", { $0.corners = .standard; $0.keyOutline = false; $0.largeKeyLabels = false; $0.strongerKeyContrast = false; $0.animateKeys = true })
             ]
         case .writing:
             settings = [

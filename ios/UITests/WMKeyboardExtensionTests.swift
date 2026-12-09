@@ -2,26 +2,50 @@ import CoreGraphics
 import XCTest
 
 final class WMKeyboardExtensionTests: XCTestCase {
-    func testActivatedExtensionWritingAndPrivacy() throws {
+    // Serial scheme: register once after verifying the system list. If setup
+    // fails, another case may retry; no case relies on prior input or assertions.
+    private static var verifiedRegistration = false
+
+    private func openHost() throws -> (XCUIApplication, XCUIElement) {
         continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launch()
-        try enableKeyboardInSettings()
-        app.activate()
+        if !Self.verifiedRegistration {
+            try enableKeyboardInSettings()
+            Self.verifiedRegistration = true
+            app.activate()
+        }
         let open = element("wm.open-keyboard-test", in: app)
         XCTAssertTrue(open.waitForExistence(timeout: 8))
         open.tap()
-
         let editor = element("wm.test.text", in: app)
         XCTAssertTrue(editor.waitForExistence(timeout: 8))
         editor.tap()
         try selectWMAless(in: app)
+        if !button("wm.k.letter.ñ", in: app).exists {
+            button("wm.k.settings", in: app).tap()
+            let languages = button("wm.k.settings.language", in: app)
+            try reveal(languages, in: app, withinKeyboard: true)
+            languages.tap()
+            button("wm.k.language.es-419", in: app).tap()
+            button("wm.k.settings.back", in: app).tap()
+            button("wm.k.done", in: app).tap()
+        }
+        return (app, editor)
+    }
 
+    func test01SystemGlobeAndTyping() throws {
+        let (app, editor) = try openHost()
         try keys("ñ", in: app)
         assertValue("ñ", editor)
         snapshot("ICONS", activity: "Custom ñ key inserted Spanish character with native toolbar icons")
-        action("delete", in: app).tap()
+        print("WM VERIFIED: system globe selected WM-Aless; its ñ key inserted ñ.")
+    }
 
+    func test02LocalPrediction() throws {
+        let (app, editor) = try openHost()
+        try option("Corregir al pulsar espacio: sí", changeTo: "Corregir al pulsar espacio: no", in: app)
         try option("Sugerencias locales: no", changeTo: "Sugerencias locales: sí", in: app)
         try keys("graci", in: app)
         assertValue("graci", editor)
@@ -32,8 +56,12 @@ final class WMKeyboardExtensionTests: XCTestCase {
         let accepted = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value IN %@", ["gracias", "gracias "]), object: editor)
         XCTAssertEqual(XCTWaiter.wait(for: [accepted], timeout: 5), .completed)
-        erase((editor.value as? String)?.count ?? 7, in: app)
+        print("WM VERIFIED: real opt-in prediction inserted gracias.")
+    }
 
+    func test03AutocorrectionIndependentlyOfSuggestions() throws {
+        let (app, editor) = try openHost()
+        try option("Corregir al pulsar espacio: sí", changeTo: "Corregir al pulsar espacio: no", in: app)
         try keys("gracais", in: app)
         action("space", in: app).tap()
         assertValue("gracais ", editor)
@@ -47,7 +75,6 @@ final class WMKeyboardExtensionTests: XCTestCase {
         assertValue("gracias ", editor)
         snapshot("AUTOCORRECTION", activity: "Real opt-in autocorrection with suggestion strip off")
         erase(8, in: app)
-        // The preceding assertion already checked the document result before erase.
         try keys("graicas", in: app)
         action("space", in: app).tap()
         assertValue("graicas ", editor)
@@ -55,7 +82,61 @@ final class WMKeyboardExtensionTests: XCTestCase {
         try keys("mundo", in: app)
         action("space", in: app).tap()
         assertValue("mundo ", editor)
+        print("WM VERIFIED: correction independent of suggestions; known and ambiguous words preserved.")
+    }
 
+    func test04GlideRequiresExplicitCandidateTap() throws {
+        let (app, editor) = try openHost()
+        button("wm.k.settings", in: app).tap()
+        let writing = button("wm.k.settings.writing", in: app)
+        try reveal(writing, in: app, withinKeyboard: true)
+        writing.tap()
+        let pilot = button("wm.k.editor.glide", in: app)
+        try reveal(pilot, in: app, withinKeyboard: true)
+        if pilot.label.contains("no") { pilot.tap() }
+        XCTAssertTrue(pilot.label.contains("sí"))
+        button("wm.k.settings.back", in: app).tap()
+        button("wm.k.done", in: app).tap()
+
+        let beforeGlide = editor.value as? String
+        let dragR = button("wm.k.letter.r", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let dragO = button("wm.k.letter.o", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        dragR.press(forDuration: 0.03, thenDragTo: dragO, withVelocity: .default, thenHoldForDuration: 0)
+        let tile = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wm.k.glide.")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 6), "Rust glide did not present any candidate")
+        XCTAssertEqual(editor.value as? String, beforeGlide, "Glide must not insert before the user taps")
+        let written = String(tile.identifier.dropFirst("wm.k.glide.".count))
+        tile.tap()
+        assertValue(written, editor)
+        snapshot("GLIDE", activity: "Explicit tap inserted the candidate from a real straight glide")
+        print("WM VERIFIED: glide accepted only after the candidate tap.")
+    }
+
+    func test05EmojiPanel() throws {
+        let (app, editor) = try openHost()
+        try keys("ñ", in: app)
+        let openEmoji = button("wm.k.emoji.open", in: app)
+        openEmoji.tap()
+        let grin = button("wm.k.emoji.smileys.0", in: app)
+        XCTAssertTrue(grin.waitForExistence(timeout: 5))
+        grin.tap()
+        assertValue("ñ😀", editor)
+        let emojiDelete = button("wm.k.emoji.delete", in: app)
+        emojiDelete.tap()
+        assertValue("ñ", editor)
+        button("wm.k.emoji.category.people", in: app).tap()
+        let wave = button("wm.k.emoji.people.0", in: app)
+        XCTAssertTrue(wave.waitForExistence(timeout: 5))
+        wave.tap()
+        assertValue("ñ👋", editor)
+        snapshot("EMOJI", activity: "Original-style text emoji tabs and glyph typed into real host")
+        emojiDelete.tap()
+        assertValue("ñ", editor)
+        button("wm.k.emoji.close", in: app).tap()
+    }
+
+    func test06DarkThemeAndRotation() throws {
+        let (app, editor) = try openHost()
         let settings = button("wm.k.settings", in: app)
         settings.tap()
         for _ in 0..<3 {
@@ -75,59 +156,14 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertTrue(button("wm.k.hide", in: app).waitForExistence(timeout: 5))
         XCTAssertGreaterThan(app.frame.width, app.frame.height, "Host did not rotate")
         try keys("ñ", in: app)
-        assertValue("mundo ñ", editor)
+        assertValue("ñ", editor)
         device.orientation = .portrait
         XCTAssertTrue(button("wm.k.hide", in: app).waitForExistence(timeout: 5))
         XCTAssertGreaterThan(app.frame.height, app.frame.width, "Host did not return to portrait")
+    }
 
-        let openEmoji = button("wm.k.emoji.open", in: app)
-        openEmoji.tap()
-        let grin = button("wm.k.emoji.smileys.0", in: app)
-        XCTAssertTrue(grin.waitForExistence(timeout: 5))
-        grin.tap()
-        assertValue("mundo ñ😀", editor)
-        let emojiDelete = button("wm.k.emoji.delete", in: app)
-        emojiDelete.tap()
-        assertValue("mundo ñ", editor)
-        button("wm.k.emoji.category.people", in: app).tap()
-        let wave = button("wm.k.emoji.people.0", in: app)
-        XCTAssertTrue(wave.waitForExistence(timeout: 5))
-        wave.tap()
-        assertValue("mundo ñ👋", editor)
-        snapshot("EMOJI", activity: "Original-style text emoji tabs and glyph typed into real host")
-        emojiDelete.tap()
-        assertValue("mundo ñ", editor)
-        button("wm.k.emoji.close", in: app).tap()
-
-        // A horizontal swipe moves the caret, not the document, before the next key.
-        let space = action("space", in: app)
-        let dragFrom = space.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
-        let dragTo = dragFrom.withOffset(CGVector(dx: -48, dy: 0))
-        dragFrom.press(forDuration: 0.05, thenDragTo: dragTo, withVelocity: .slow, thenHoldForDuration: 0)
-        assertValue("mundo ñ", editor)
-        try keys("a", in: app)
-        let moved = editor.value as? String ?? ""
-        XCTAssertNotEqual(moved, "mundo ña", "Caret stayed at the end")
-        XCTAssertEqual(moved.replacingOccurrences(of: "a", with: ""), "mundo ñ")
-        XCTAssertEqual(moved.filter { $0 == "a" }.count, 1)
-
-        try option("Fila numérica: no", changeTo: "Fila numérica: sí", in: app)
-        let digit = button("wm.k.letter.7", in: app)
-        XCTAssertTrue(digit.waitForExistence(timeout: 5))
-        digit.tap()
-        XCTAssertEqual((editor.value as? String)?.filter { $0 == "7" }.count, 1)
-        action("symbols", in: app).tap()
-        XCTAssertEqual(app.buttons.matching(identifier: "wm.k.letter.7").count, 1)
-        action("symbols", in: app).tap()
-        try option("Fila numérica: sí", changeTo: "Fila numérica: no", in: app)
-        XCTAssertFalse(digit.exists)
-        try option("Flechas del cursor: sí", changeTo: "Flechas del cursor: no", in: app)
-        XCTAssertFalse(button("wm.k.cursor.left", in: app).exists)
-        XCTAssertTrue(button("wm.k.settings", in: app).exists)
-        XCTAssertTrue(button("wm.k.hide", in: app).exists)
-        try option("Flechas del cursor: no", changeTo: "Flechas del cursor: sí", in: app)
-        XCTAssertTrue(button("wm.k.cursor.left", in: app).exists)
-
+    func test07ThemeGalleryAndToolbar() throws {
+        let (app, _) = try openHost()
         // Preferences are changed through the actual keyboard extension.
         button("wm.k.settings", in: app).tap()
         let gallery = button("wm.k.settings.themes", in: app)
@@ -146,21 +182,24 @@ final class WMKeyboardExtensionTests: XCTestCase {
         let moveSymbols = button("wm.k.toolbar.up.symbols", in: app)
         let editSymbols = button("wm.k.toolbar.edit.symbols", in: app)
         XCTAssertTrue(editSymbols.waitForExistence(timeout: 5))
-        editSymbols.tap()
-        moveSymbols.tap()
-        moveSymbols.tap()
+        if editSymbols.label.contains(": no") { editSymbols.tap() }
+        for _ in 0..<2 where moveSymbols.isEnabled { moveSymbols.tap() }
         button("wm.k.settings.back", in: app).tap()
         button("wm.k.done", in: app).tap()
         let symbolsTool = button("wm.k.toolbar.symbols", in: app)
         XCTAssertTrue(symbolsTool.waitForExistence(timeout: 5))
-        XCTAssertLessThan(symbolsTool.frame.minX, openEmoji.frame.minX)
+        XCTAssertLessThan(symbolsTool.frame.minX, button("wm.k.emoji.open", in: app).frame.minX)
+    }
 
+    func test08DimensionsAndFrenchSymbols() throws {
+        let (app, editor) = try openHost()
         button("wm.k.settings", in: app).tap()
         let dimensions = button("wm.k.settings.dimensions", in: app)
         try reveal(dimensions, in: app, withinKeyboard: true)
         dimensions.tap()
         let altitude = button("wm.k.editor.size", in: app)
         XCTAssertTrue(altitude.waitForExistence(timeout: 5))
+        button("wm.k.editor.size.reset", in: app).tap()
         altitude.tap()
         XCTAssertTrue(altitude.label.contains("alta"))
         button("wm.k.editor.size.reset", in: app).tap()
@@ -190,7 +229,45 @@ final class WMKeyboardExtensionTests: XCTestCase {
         button("wm.k.settings.back", in: app).tap()
         button("wm.k.done", in: app).tap()
         XCTAssertTrue(button("wm.k.letter.ñ", in: app).waitForExistence(timeout: 5))
+    }
 
+    func test09SpaceGestureAndNumericRow() throws {
+        let (app, editor) = try openHost()
+        try keys("mundo", in: app)
+        action("space", in: app).tap()
+        try keys("ñ", in: app)
+        // A horizontal swipe moves the caret, not the document, before the next key.
+        let space = action("space", in: app)
+        let dragFrom = space.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5))
+        let dragTo = dragFrom.withOffset(CGVector(dx: -48, dy: 0))
+        dragFrom.press(forDuration: 0.05, thenDragTo: dragTo, withVelocity: .slow, thenHoldForDuration: 0)
+        assertValue("mundo ñ", editor)
+        try keys("a", in: app)
+        let moved = editor.value as? String ?? ""
+        XCTAssertNotEqual(moved, "mundo ña", "Caret stayed at the end")
+        XCTAssertEqual(moved.replacingOccurrences(of: "a", with: ""), "mundo ñ")
+        XCTAssertEqual(moved.filter { $0 == "a" }.count, 1)
+
+        try option("Fila numérica: no", changeTo: "Fila numérica: sí", in: app)
+        let digit = button("wm.k.letter.7", in: app)
+        XCTAssertTrue(digit.waitForExistence(timeout: 5))
+        digit.tap()
+        XCTAssertEqual((editor.value as? String)?.filter { $0 == "7" }.count, 1)
+        action("symbols", in: app).tap()
+        XCTAssertEqual(app.buttons.matching(identifier: "wm.k.letter.7").count, 1)
+        action("symbols", in: app).tap()
+        try option("Fila numérica: sí", changeTo: "Fila numérica: no", in: app)
+        XCTAssertFalse(digit.exists)
+        try option("Flechas del cursor: sí", changeTo: "Flechas del cursor: no", in: app)
+        XCTAssertFalse(button("wm.k.cursor.left", in: app).exists)
+        XCTAssertTrue(button("wm.k.settings", in: app).exists)
+        XCTAssertTrue(button("wm.k.hide", in: app).exists)
+        try option("Flechas del cursor: no", changeTo: "Flechas del cursor: sí", in: app)
+        XCTAssertTrue(button("wm.k.cursor.left", in: app).exists)
+    }
+
+    func test10DismissalAndPrivateFields() throws {
+        let (app, _) = try openHost()
         // Drag downward through the keyboard. A tap on the close control is not a gesture test.
         let start = button("wm.k.settings", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let finish = action("space", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -225,39 +302,21 @@ final class WMKeyboardExtensionTests: XCTestCase {
         assertMissing(button("wm.k.hide", in: app), "Custom keyboard is not allowed in secure fields")
         secure.typeText("falso423")
         XCTAssertFalse((secure.value as? String)?.contains("falso423") == true)
-        // Public XCTest drags are single segments. Curved paths are exercised
-        // by native fixtures, not claimed from this UI case.
-        let backToHome = app.navigationBars["Probar escritura"].buttons.firstMatch
-        backToHome.tap()
-        open.tap()
-        let glideEditor = element("wm.test.text", in: app)
-        XCTAssertTrue(glideEditor.waitForExistence(timeout: 5))
-        glideEditor.tap()
-        try selectWMAless(in: app)
+    }
+
+    func test11EnglishLayout() throws {
+        let (app, editor) = try openHost()
         button("wm.k.settings", in: app).tap()
-        let writing = button("wm.k.settings.writing", in: app)
-        try reveal(writing, in: app, withinKeyboard: true)
-        writing.tap()
-        let pilot = button("wm.k.editor.glide", in: app)
-        try reveal(pilot, in: app, withinKeyboard: true)
-        XCTAssertTrue(pilot.label.contains("no"))
-        pilot.tap()
-        XCTAssertTrue(pilot.label.contains("sí"))
+        let languages = button("wm.k.settings.language", in: app)
+        try reveal(languages, in: app, withinKeyboard: true)
+        languages.tap()
+        button("wm.k.language.en-US", in: app).tap()
         button("wm.k.settings.back", in: app).tap()
         button("wm.k.done", in: app).tap()
-
-        let beforeGlide = glideEditor.value as? String
-        let dragR = button("wm.k.letter.r", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        let dragO = button("wm.k.letter.o", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        dragR.press(forDuration: 0.03, thenDragTo: dragO, withVelocity: .default, thenHoldForDuration: 0)
-        let tile = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wm.k.glide.")).firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: 6), "Rust glide did not present any candidate")
-        XCTAssertEqual(glideEditor.value as? String, beforeGlide, "Glide must not insert before the user taps")
-        let written = String(tile.identifier.dropFirst("wm.k.glide.".count))
-        tile.tap()
-        assertValue(written, glideEditor)
-        snapshot("GLIDE", activity: "Explicit tap inserted the candidate from a real straight glide")
-        print("WM VERIFIED: enabled custom keyboard, actual ñ tap, Rust completion, unique and ambiguous autocorrect, known word, theme switch, real rotation, emoji tabs and insertion, space drag, swipe, URL, email and secure field.")
+        XCTAssertFalse(button("wm.k.letter.ñ", in: app).exists)
+        try keys("hello", in: app)
+        assertValue("hello", editor)
+        snapshot("ENGLISH", activity: "English QWERTY inserted hello into the host")
     }
 
     private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {
@@ -289,8 +348,11 @@ final class WMKeyboardExtensionTests: XCTestCase {
     private func option(_ before: String, changeTo after: String, in app: XCUIApplication) throws {
         button("wm.k.settings", in: app).tap()
         let choice = app.buttons[before].firstMatch
-        try reveal(choice, in: app, withinKeyboard: true)
-        choice.tap()
+        let target = app.buttons[after].firstMatch
+        if !target.exists {
+            try reveal(choice, in: app, withinKeyboard: true)
+            choice.tap()
+        }
         XCTAssertTrue(app.buttons[after].firstMatch.waitForExistence(timeout: 4))
         button("wm.k.done", in: app).tap()
     }
@@ -373,9 +435,15 @@ final class WMKeyboardExtensionTests: XCTestCase {
         let list = NSPredicate(format: "label BEGINSWITH[c] %@ OR label BEGINSWITH[c] %@", "Keyboards", "Teclados")
         let add = NSPredicate(format: "label BEGINSWITH[c] %@ OR label BEGINSWITH[c] %@", "Add New Keyboard", "Añadir nuevo teclado")
         let wm = NSPredicate(format: "label MATCHES[c] %@", ".*WM[- –—]Aless.*")
-        try tap(general, "General")
-        try tap(keyboard, "Keyboard")
-        try tap(list, "Keyboards")
+        // Settings can be left at a deeper page after a failed test. Route
+        // from the visible navigation level instead of assuming the home view.
+        if !settings.navigationBars["Keyboards"].exists && !settings.navigationBars["Teclados"].exists {
+            if !settings.navigationBars["Keyboard"].exists && !settings.navigationBars["Teclado"].exists {
+                if !settings.navigationBars["General"].exists { try tap(general, "General") }
+                try tap(keyboard, "Keyboard")
+            }
+            try tap(list, "Keyboards")
+        }
         if visibleRow(wm) == nil {
             try tap(add, "Add New Keyboard")
             try tap(wm, "WM-Aless entry")

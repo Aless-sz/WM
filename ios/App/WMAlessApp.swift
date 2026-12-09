@@ -29,6 +29,12 @@ struct WMAlessApp: App {
                             Label("Calculadora", systemImage: "plus.forwardslash.minus")
                         }
                         .accessibilityIdentifier("wm.open-calculator")
+                        NavigationLink {
+                            WMUnicodeInspectorView()
+                        } label: {
+                            Label("Inspector Unicode", systemImage: "character")
+                        }
+                        .accessibilityIdentifier("wm.open-unicode")
                     }
                     Section("Datos y ayuda") {
                         NavigationLink {

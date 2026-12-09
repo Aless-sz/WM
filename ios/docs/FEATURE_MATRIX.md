@@ -127,3 +127,11 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 - Glide: conectado como opción experimental apagada de fábrica, con gesto de un dedo en español normal y aceptación explícita. Motor sintético comprobado, toque real y memoria de iPhone pendientes.
 - Iconos: Ajustes, emojis, flechas, ocultar, mayúsculas, borrar e Intro adaptados con equivalentes SF Symbols y nombre accesible. No reutilizan fuentes externas. Falta comparación visual de este cambio con Android.
 - Evidencias: la escritura real de ñ del run 48410082243 ya fue entregada. Un run posterior no seleccionó la extensión; el resultado del sufijo seguro de predicción y la prueba de autocorrección siguen pendientes.
+
+### Verificación aislada y port incremental
+
+- Validación: casos de XCTest separados para selección, predicción, autocorrección, glide y las interacciones visuales restantes. Primera escritura ya comprobada en un run previo. No están todavía confirmadas las tres funciones de escritura nuevas por esta suite.
+- Editor: opción de contraste reforzado para teclas imprimibles y espacio, no una certificación WCAG ni un importador de temas.
+- Idiomas: se añade inglés QWERTY con alternates del Android original. Español sigue siendo el único con diccionario y funciones léxicas; francés e inglés son layouts.
+- Herramientas de la app: inspector Unicode de texto explícito, prueba de caracteres compuestos y topes, sin exportación automática ni sugerencias de Unicode dentro del teclado.
+- Motor de IA: dependencias y restricciones [documentadas](AI_ROADMAP.md), sin binarios/modelos incorporados ni red.

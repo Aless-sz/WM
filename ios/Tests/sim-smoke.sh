@@ -100,8 +100,15 @@ if [[ "${3:-}" == --ui-test ]]; then
   xcodebuild -project WMAless.xcodeproj -scheme WMAless \
     -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
     -testLanguage en -testRegion US -resultBundlePath "$result" \
+    -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
     -derivedDataPath "${RUNNER_TEMP:-$PWD}/wm-ios-build" \
     CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" -only-testing:WMAlessUITests test || status=$?
+  if [[ "$status" != 0 ]]; then
+    # Diagnose extension launch/exit only. The fixtures type synthetic data.
+    predicate='((process == "runningboardd" OR process == "SpringBoard" OR process == "keyboardservicesd") AND eventMessage CONTAINS[c] "com.aless.wm.ios.keyboard") OR (process == "ReportCrash" AND eventMessage CONTAINS[c] "WMKeyboardExtension")'
+    xcrun simctl spawn "$device" log show --last 30m --style compact --predicate "$predicate" \
+      | tail -n 60 || true
+  fi
   if [[ "${WM_SAVE_EVIDENCE:-0}" == 1 && -d "$result" ]]; then
     attachments="$test_dir/attachments"
     if xcrun xcresulttool export attachments --path "$result" --output-path "$attachments"; then
@@ -110,7 +117,7 @@ import json, pathlib, re, sys
 directory = pathlib.Path(sys.argv[1])
 manifest = directory / "manifest.json"
 if not manifest.is_file(): sys.exit(0)
-allowed = {"LIGHT", "SUGGESTION", "DARK", "URL", "EMOJI", "ICONS", "AUTOCORRECTION", "THEME", "LOCALE", "GLIDE"}
+allowed = {"LIGHT", "SUGGESTION", "DARK", "URL", "EMOJI", "ICONS", "AUTOCORRECTION", "THEME", "LOCALE", "GLIDE", "ENGLISH"}
 def items(obj):
     if isinstance(obj, list):
         for val in obj: yield from items(val)

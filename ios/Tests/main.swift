@@ -240,6 +240,19 @@ check("glide decodes canonical Spanish words only",
       && WMGlideSession.decodeCandidates(Array("izq→".utf8)[...]).isEmpty
       && WMGlideSession.decodeCandidates([UInt8(0xff)][...]).isEmpty)
 
+let unicodeExample = WMUnicodeInspector.describe("n\u{0303}🇨🇱")
+check("Unicode inspector preserves grapheme clusters",
+      unicodeExample?.count == 2 && unicodeExample?[0].names == ["U+006E", "U+0303"])
+check("Unicode inspector preserves every regional indicator",
+      unicodeExample?[1].names == ["U+1F1E8", "U+1F1F1"])
+check("Unicode inspector limits visible groups and larger input",
+      WMUnicodeInspector.describe(String(repeating: "a", count: 30))?.count == 24
+      && WMUnicodeInspector.describe(String(repeating: "a", count: 513)) == nil)
+
+check("English is layout-only and preserves alternate ñ",
+      !WMKeyboardLanguage.english.hasLocalDictionary && WMKeyboardLanguage.englishRows[1] == "asdfghjkl"
+      && WMKeyboardLanguage.englishHolds["n"]?.contains("ñ") == true)
+
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)
