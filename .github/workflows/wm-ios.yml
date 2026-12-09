@@ -32,7 +32,7 @@ jobs:
         run: |
           swiftc --version
           swiftc -frontend -parse Keyboard/KeyboardViewController.swift App/WMAlessApp.swift
-          swiftc -swift-version 5 Keyboard/WMEditingPolicy.swift Keyboard/WMSuggestionPolicy.swift Keyboard/WMThemeMode.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
+          swiftc -swift-version 5 Keyboard/WMEditingPolicy.swift Keyboard/WMSuggestionPolicy.swift Keyboard/WMThemeMode.swift App/WMAIPrototype.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
           "$RUNNER_TEMP/wm-policy-tests"
 
   simulator:

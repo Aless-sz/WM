@@ -31,7 +31,7 @@ final class KeyboardViewController: UIInputViewController {
     private var suggestionsEnabled = false
     private var correctionEnabled = false
     private var suggestionBar: UIStackView?
-    private var applyingSuggestion = false
+    private var editingLocally = false
     private var renderedSwitchKey: Bool?
     private let prefs = UserDefaults.standard
     private var accentColor: UIColor {
@@ -100,7 +100,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
-        guard isViewLoaded, !applyingSuggestion else { return }
+        guard isViewLoaded, !editingLocally else { return }
         if renderedSwitchKey != needsInputModeSwitchKey { render() }
         else { refreshSuggestions() }
     }
@@ -112,14 +112,16 @@ final class KeyboardViewController: UIInputViewController {
 
     @objc private func hideKeyboard() { dismissKeyboard() }
 
-    private func currentSuggestionToken() -> String? {
-        guard suggestionsEnabled, WMNativeSuggestions.available, !symbols, !showingSettings else { return nil }
+    private func currentToken(for purpose: WMContextPurpose) -> WMSuggestionPolicy.Snapshot? {
+        let options = WMLocalWritingOptions(suggestions: suggestionsEnabled, correction: correctionEnabled)
+        guard options.enables(purpose), WMNativeSuggestions.available, !symbols, !showingSettings else { return nil }
         let proxy = textDocumentProxy
         guard proxy.keyboardType == .default, proxy.isSecureTextEntry != true,
               proxy.autocorrectionType != .no else { return nil }
-        return WMSuggestionPolicy.token(before: proxy.documentContextBeforeInput,
-                                        after: proxy.documentContextAfterInput,
-                                        selection: proxy.selectedText)
+        return WMSuggestionPolicy.snapshot(after: proxy.documentContextAfterInput,
+                                           selection: proxy.selectedText,
+                                           before: proxy.documentContextBeforeInput,
+                                           purpose: purpose)
     }
 
     private func clearSuggestions() {
@@ -130,24 +132,22 @@ final class KeyboardViewController: UIInputViewController {
 
     private func refreshSuggestions() {
         clearSuggestions()
-        guard let bar = suggestionBar, let token = currentSuggestionToken() else { return }
-        let candidates = WMNativeSuggestions.candidates(for: token)
+        guard let bar = suggestionBar, let context = currentToken(for: .suggestions) else { return }
+        let candidates = WMNativeSuggestions.candidates(for: context.token)
         guard !candidates.isEmpty else { return }
         bar.isHidden = false
         for candidate in candidates {
             // Only candidates reach the UI; do not retain the document token.
             bar.addArrangedSubview(button(candidate, accessibilityLabel: "Sugerencia: " + candidate,
                                                  identifier: "wm.k.suggestion." + candidate) { [weak self] in
-                guard let self, let liveToken = self.currentSuggestionToken(),
-                      WMNativeSuggestions.candidates(for: liveToken).contains(candidate) else { return }
-                self.applyingSuggestion = true
-                defer {
-                    self.applyingSuggestion = false
-                    self.refreshSuggestions()
+                guard let self, let live = self.currentToken(for: .suggestions),
+                      WMNativeSuggestions.candidates(for: live.token).contains(candidate) else { return }
+                self.editDocument {
+                    let proxy = self.textDocumentProxy
+                    for _ in live.token { proxy.deleteBackward() }
+                    proxy.insertText(candidate + (live.atEnd ? " " : ""))
                 }
-                let proxy = self.textDocumentProxy
-                for _ in liveToken { proxy.deleteBackward() }
-                proxy.insertText(candidate + (proxy.documentContextAfterInput?.isEmpty == true ? " " : ""))
+                self.refreshSuggestions()
             })
         }
     }
@@ -247,10 +247,8 @@ final class KeyboardViewController: UIInputViewController {
             if WMNativeSuggestions.available {
                 settings.append(("Sugerencias locales: " + (suggestionsEnabled ? "sí" : "no"),
                                  { [weak self] in self?.suggestionsEnabled.toggle() }))
-                if suggestionsEnabled {
-                    settings.append(("Corregir al pulsar espacio: " + (correctionEnabled ? "sí" : "no"),
-                                     { [weak self] in self?.correctionEnabled.toggle() }))
-                }
+                settings.append(("Corregir al pulsar espacio: " + (correctionEnabled ? "sí" : "no"),
+                                 { [weak self] in self?.correctionEnabled.toggle() }))
             }
             settings.append(("Restablecer apariencia", { [weak self] in
                 guard let self else { return }
@@ -341,15 +339,24 @@ final class KeyboardViewController: UIInputViewController {
         }
         refreshSuggestions()
     }
+    private func editDocument(_ action: () -> Void) {
+        let wasEditing = editingLocally
+        editingLocally = true
+        defer { editingLocally = wasEditing }
+        action()
+    }
+
     private func insert(_ text: String) {
         let value = shifted && !symbols ? text.uppercased() : text
         let proxy = textDocumentProxy
-        let output = WMEditingPolicy.punctuation(value, before: proxy.documentContextBeforeInput,
-                                                  after: proxy.documentContextAfterInput,
-                                                  enabled: punctuationSpace && !symbols &&
-                                                  allowsProseSpacing(in: proxy.keyboardType),
-                                                  selection: proxy.selectedText)
-        proxy.insertText(output)
+        var output = value
+        if punctuationSpace && !symbols && (value == "." || value == ",") &&
+            allowsProseSpacing(in: proxy.keyboardType) && proxy.isSecureTextEntry != true {
+            output = WMEditingPolicy.punctuation(value, before: proxy.documentContextBeforeInput,
+                                                 after: proxy.documentContextAfterInput, enabled: true,
+                                                 selection: proxy.selectedText)
+        }
+        editDocument { proxy.insertText(output) }
         if shifted { shifted = false; render() }
         else { refreshSuggestions() }
     }
@@ -365,28 +372,27 @@ final class KeyboardViewController: UIInputViewController {
 
     private func insertSpace() {
         let proxy = textDocumentProxy
-        if correctionEnabled, let token = currentSuggestionToken(),
-           proxy.documentContextAfterInput?.isEmpty == true,
+        if let context = currentToken(for: .correction),
            let replacement = WMSuggestionPolicy.conservativeCorrection(
-                token, candidates: WMNativeSuggestions.candidates(for: token, correctionsOnly: true)
+                context.token, candidates: WMNativeSuggestions.candidates(for: context.token, correctionsOnly: true)
            ) {
-            applyingSuggestion = true
-            for _ in token { proxy.deleteBackward() }
-            proxy.insertText(replacement + " ")
-            applyingSuggestion = false
+            editDocument {
+                for _ in context.token { proxy.deleteBackward() }
+                proxy.insertText(replacement + " ")
+            }
         } else {
-            proxy.insertText(" ")
+            editDocument { proxy.insertText(" ") }
         }
-        refreshSuggestions()
+        clearSuggestions() // No composing word immediately after our own space.
     }
 
     private func press(_ item: WMKey) {
         switch item.action?.type {
         case "shift": shifted.toggle()
-        case "delete": textDocumentProxy.deleteBackward(); refreshSuggestions(); return
+        case "delete": editDocument { textDocumentProxy.deleteBackward() }; refreshSuggestions(); return
         case "symbols": symbols.toggle()
         case "space": insertSpace(); return
-        case "enter": textDocumentProxy.insertText("\n"); refreshSuggestions(); return
+        case "enter": editDocument { textDocumentProxy.insertText("\n") }; clearSuggestions(); return
         case "language_switch": return
         case nil: insert(item.label); return
         default: return

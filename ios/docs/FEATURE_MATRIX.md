@@ -73,3 +73,8 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 - Autocorrector opt-in independiente: una propuesta única del corpus, al final del campo normal y solo por inversión contigua en palabra minúscula de cinco letras o más. Las correcciones dudosas se mantienen manuales. Pendiente medir falsos positivos con un conjunto ciego.
 
 - Validación propia de la extensión: XCTest añade activación por Ajustes y retorno vía globo, escritura por teclas WM, sugerencia/corrección, tema, gesto de ocultar y campos especializados. Aún depende del resultado del runner; no confundir con el smoke del contenedor.
+
+### Checkpoint de privacidad y compatibilidad
+
+- **Verificado:** 52/52 de política anterior, Rust local con diccionario AOSP de 50.000, app iniciada en Intel / iOS 26.2 y panel host normal/seguro/limpiar aprobado; extensión incluida sin acceso completo. En la primera activación el runner no llegó a activar por el hit-test de una fila de Ajustes. No hay captura aprobada del teclado ni gestos verificados al registrar este checkpoint.
+- **Escrito, CI pendiente:** acceso al contexto acotado, corrección y sugerencias independientes, XCTest de rotación y corrección sin barra. **IA:** contrato simulado, red y motores desactivados. **ARM64:** prueba de compilación para simulador y dispositivo por separado, sin medición A16.

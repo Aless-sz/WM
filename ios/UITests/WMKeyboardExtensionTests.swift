@@ -36,9 +36,11 @@ final class WMKeyboardExtensionTests: XCTestCase {
         action("space", in: app).tap()
         assertValue("gracais ", editor)
         erase(8, in: app)
+        try option("Sugerencias locales: sí", changeTo: "Sugerencias locales: no", in: app)
         try option("Corregir al pulsar espacio: no", changeTo: "Corregir al pulsar espacio: sí", in: app)
         try keys("gracais", in: app)
         assertValue("gracais", editor)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wm.k.suggestion.")).firstMatch.exists)
         action("space", in: app).tap()
         assertValue("gracias ", editor)
         erase(8, in: app)
@@ -62,6 +64,17 @@ final class WMKeyboardExtensionTests: XCTestCase {
         button("wm.k.done", in: app).tap()
         XCTAssertTrue(button("wm.k.hide", in: app).exists)
         snapshot("DARK", activity: "Custom keyboard with dark theme selected")
+
+        let device = XCUIDevice.shared
+        device.orientation = .landscapeLeft
+        defer { device.orientation = .portrait }
+        XCTAssertTrue(button("wm.k.hide", in: app).waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(app.frame.width, app.frame.height, "Host did not rotate")
+        try keys("ñ", in: app)
+        assertValue("mundo ñ", editor)
+        device.orientation = .portrait
+        XCTAssertTrue(button("wm.k.hide", in: app).waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(app.frame.height, app.frame.width, "Host did not return to portrait")
 
         // Drag downward through the keyboard. A tap on the close control is not a gesture test.
         let start = button("wm.k.settings", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))

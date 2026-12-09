@@ -83,6 +83,54 @@ check("system theme follows current appearance", WMThemeMode.system.resolvesDark
 check("explicit modes ignore system appearance", WMThemeMode.dark.resolvesDark(systemDark: false) && !WMThemeMode.light.resolvesDark(systemDark: true))
 check("theme cycle loops", WMThemeMode.system.next == .light && WMThemeMode.light.next == .dark && WMThemeMode.dark.next == .system)
 
+let off = WMLocalWritingOptions()
+let suggestionOnly = WMLocalWritingOptions(suggestions: true, correction: false)
+let correctionOnly = WMLocalWritingOptions(suggestions: false, correction: true)
+let both = WMLocalWritingOptions(suggestions: true, correction: true)
+check("both writing features are off by default", !off.enables(.suggestions) && !off.enables(.correction))
+check("suggestion bar does not opt into correction", suggestionOnly.enables(.suggestions) && !suggestionOnly.enables(.correction))
+check("correction works independently of suggestion bar", !correctionOnly.enables(.suggestions) && correctionOnly.enables(.correction))
+check("both writing features can coexist", both.enables(.suggestions) && both.enables(.correction))
+var leftReads = 0
+func readLeft() -> String? { leftReads += 1; return "graci" }
+_ = WMSuggestionPolicy.snapshot(after: "", selection: "selected", before: readLeft(), purpose: .suggestions)
+_ = WMSuggestionPolicy.snapshot(after: "as", selection: nil, before: readLeft(), purpose: .suggestions)
+_ = WMSuggestionPolicy.snapshot(after: nil, selection: nil, before: readLeft(), purpose: .correction)
+_ = WMSuggestionPolicy.snapshot(after: " ", selection: nil, before: readLeft(), purpose: .correction)
+check("rejected contexts never read text to the left", leftReads == 0)
+let snapshot = WMSuggestionPolicy.snapshot(after: "", selection: nil, before: readLeft(), purpose: .correction)
+check("eligible correction reads left once and records end", snapshot?.token == "graci" && snapshot?.atEnd == true && leftReads == 1)
+
+var simulation = WMAIPrototype()
+func prototypeThrows(_ expected: WMAIPrototypeError, _ action: () throws -> Void) -> Bool {
+    do { try action(); return false }
+    catch let error as WMAIPrototypeError { return error == expected }
+    catch { return false }
+}
+check("AI local model is not enabled", prototypeThrows(.unavailable) {
+    _ = try simulation.preview(action: .rewrite, route: .local, explicitlyEntered: "ficticio")
+})
+check("AI online is not enabled", prototypeThrows(.unavailable) {
+    _ = try simulation.preview(action: .rewrite, route: .online, explicitlyEntered: "ficticio")
+})
+check("AI simulation rejects empty input", prototypeThrows(.empty) {
+    _ = try simulation.preview(action: .rewrite, route: .simulation, explicitlyEntered: " ")
+})
+check("AI simulation caps UTF-8 bytes", prototypeThrows(.tooLong) {
+    _ = try simulation.preview(action: .rewrite, route: .simulation, explicitlyEntered: String(repeating: "ñ", count: 513))
+})
+let aiPreview = try! simulation.preview(action: .rewrite, route: .simulation, explicitlyEntered: " muestra ")
+check("fake AI preview is marked and uses only explicit text", aiPreview.previewText == "Simulación (sin IA): muestra")
+check("explicit apply is single-use", (try? simulation.confirm(aiPreview)) == aiPreview.previewText
+      && prototypeThrows(.stale) { _ = try simulation.confirm(aiPreview) })
+let cancelledAI = try! simulation.preview(action: .rewrite, route: .simulation, explicitlyEntered: "texto ficticio")
+simulation.invalidate()
+check("a cancelled AI preview cannot apply", prototypeThrows(.stale) { _ = try simulation.confirm(cancelledAI) })
+
+var isolatedSession = WMAIPrototype()
+_ = try! isolatedSession.preview(action: .rewrite, route: .simulation, explicitlyEntered: "otra prueba")
+check("AI preview stays within its session", prototypeThrows(.stale) { _ = try isolatedSession.confirm(aiPreview) })
+
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)

@@ -1,18 +1,52 @@
 import Foundation
 
+enum WMContextPurpose {
+    case suggestions, correction
+}
+
+struct WMLocalWritingOptions {
+    var suggestions = false
+    var correction = false
+
+    func enables(_ purpose: WMContextPurpose) -> Bool {
+        switch purpose {
+        case .suggestions: return suggestions
+        case .correction: return correction
+        }
+    }
+}
+
 enum WMSuggestionPolicy {
+    struct Snapshot {
+        let token: String
+        let atEnd: Bool
+    }
+
     private static let spanishLetters = Set("abcdefghijklmnñopqrstuvwxyzáéíóúü")
     private static let rightBoundaries = Set(".,;:!?¡¿")
 
     static func token(before: String?, after: String?, selection: String?) -> String? {
-        guard selection?.isEmpty != false, let before, let after,
-              after.first.map({ $0.isWhitespace || rightBoundaries.contains($0) }) ?? true else { return nil }
+        snapshot(after: after, selection: selection, before: before, purpose: .suggestions)?.token
+    }
+
+    // Check selection and the right boundary before retrieving any left context.
+    // A missing proxy value is not interpreted as an empty document.
+    static func snapshot(after: @autoclosure () -> String?, selection: @autoclosure () -> String?,
+                         before: @autoclosure () -> String?, purpose: WMContextPurpose) -> Snapshot? {
+        guard selection()?.isEmpty != false, let right = after() else { return nil }
+        switch purpose {
+        case .suggestions:
+            guard right.first.map({ $0.isWhitespace || rightBoundaries.contains($0) }) ?? true else { return nil }
+        case .correction:
+            guard right.isEmpty else { return nil }
+        }
+        guard let before = before() else { return nil }
         let tail = Array(before.reversed().prefix(33).prefix(while: { !$0.isWhitespace }))
         guard tail.count >= 2, tail.count <= 32 else { return nil }
         let token = String(tail.reversed())
         let key = token.precomposedStringWithCanonicalMapping.lowercased()
         guard key.allSatisfy({ spanishLetters.contains($0) }) else { return nil }
-        return token
+        return Snapshot(token: token, atEnd: right.isEmpty)
     }
 
     // Only undo a single adjacent transposition, when the lexical engine found
