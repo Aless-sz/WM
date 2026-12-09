@@ -24,9 +24,16 @@ targets:
   WMKeyboardExtension:
     type: app-extension
     platform: iOS
+    configFiles:
+      Debug: Engine/KeyboardBridge.xcconfig
+      Release: Engine/KeyboardBridge.xcconfig
     sources:
       - path: Keyboard
         excludes: [Info.plist]
+      - path: Engine/AOSP-NOTICE.txt
+        buildPhase: resources
+      - path: ../app/src/main/assets/licenses/apache-2.0.txt
+        buildPhase: resources
       - path: ../app/src/main/assets/layouts/es_latam.wmlayout.json
         buildPhase: resources
     settings:

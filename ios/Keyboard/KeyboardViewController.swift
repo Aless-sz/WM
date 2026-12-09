@@ -25,6 +25,9 @@ final class KeyboardViewController: UIInputViewController {
     private var animateKeys = true
     private var punctuationSpace = true
     private var showingSettings = false
+    private var suggestionsEnabled = false
+    private var suggestionBar: UIStackView?
+    private var applyingSuggestion = false
     private var renderedSwitchKey: Bool?
     private let prefs = UserDefaults.standard
     private var accentColor: UIColor {
@@ -36,6 +39,7 @@ final class KeyboardViewController: UIInputViewController {
         prefs.set(rounded, forKey: "wm.rounded")
         prefs.set(animateKeys, forKey: "wm.animation")
         prefs.set(punctuationSpace, forKey: "wm.punctuationSpace")
+        prefs.set(suggestionsEnabled, forKey: "wm.localSuggestions")
     }
     private var stack = UIStackView()
 
@@ -49,6 +53,7 @@ final class KeyboardViewController: UIInputViewController {
         rounded = prefs.bool(forKey: "wm.rounded")
         animateKeys = prefs.bool(forKey: "wm.animation")
         punctuationSpace = prefs.bool(forKey: "wm.punctuationSpace")
+        suggestionsEnabled = prefs.bool(forKey: "wm.localSuggestions")
         if let url = Bundle.main.url(forResource: "es_latam.wmlayout", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let model = try? JSONDecoder().decode(WMLayout.self, from: data) {
@@ -73,14 +78,61 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         if renderedSwitchKey != needsInputModeSwitchKey { render() }
+        else { refreshSuggestions() }
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
-        if isViewLoaded && renderedSwitchKey != needsInputModeSwitchKey { render() }
+        guard isViewLoaded, !applyingSuggestion else { return }
+        if renderedSwitchKey != needsInputModeSwitchKey { render() }
+        else { refreshSuggestions() }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        clearSuggestions()
     }
 
     @objc private func hideKeyboard() { dismissKeyboard() }
+
+    private func currentSuggestionToken() -> String? {
+        guard suggestionsEnabled, WMNativeSuggestions.available, !symbols, !showingSettings else { return nil }
+        let proxy = textDocumentProxy
+        guard proxy.keyboardType == .default, proxy.isSecureTextEntry != true,
+              proxy.autocorrectionType != .no else { return nil }
+        return WMSuggestionPolicy.token(before: proxy.documentContextBeforeInput,
+                                        after: proxy.documentContextAfterInput,
+                                        selection: proxy.selectedText)
+    }
+
+    private func clearSuggestions() {
+        guard let bar = suggestionBar else { return }
+        for child in bar.arrangedSubviews { child.removeFromSuperview() }
+        bar.isHidden = true
+    }
+
+    private func refreshSuggestions() {
+        clearSuggestions()
+        guard let bar = suggestionBar, let token = currentSuggestionToken() else { return }
+        let candidates = WMNativeSuggestions.candidates(for: token)
+        guard !candidates.isEmpty else { return }
+        bar.isHidden = false
+        for candidate in candidates {
+            // Only candidates reach the UI; do not retain the document token.
+            bar.addArrangedSubview(button(candidate, accessibilityLabel: "Sugerencia: " + candidate) { [weak self] in
+                guard let self, let liveToken = self.currentSuggestionToken(),
+                      WMNativeSuggestions.candidates(for: liveToken).contains(candidate) else { return }
+                self.applyingSuggestion = true
+                defer {
+                    self.applyingSuggestion = false
+                    self.refreshSuggestions()
+                }
+                let proxy = self.textDocumentProxy
+                for _ in liveToken { proxy.deleteBackward() }
+                proxy.insertText(candidate + (proxy.documentContextAfterInput?.isEmpty == true ? " " : ""))
+            })
+        }
+    }
 
     private func key(_ title: String, _ action: String, _ width: Double = 1) -> WMKey {
         WMKey(label: title, action: .init(type: action), width: width)
@@ -127,6 +179,7 @@ final class KeyboardViewController: UIInputViewController {
     private func render() {
         let showSwitchKey = needsInputModeSwitchKey
         renderedSwitchKey = showSwitchKey
+        suggestionBar = nil
         stack.removeFromSuperview()
         stack = UIStackView()
         stack.axis = .vertical
@@ -157,13 +210,17 @@ final class KeyboardViewController: UIInputViewController {
         stack.addArrangedSubview(toolbar)
         toolbar.heightAnchor.constraint(equalToConstant: 36).isActive = true
         if showingSettings {
-            let settings: [(String, () -> Void)] = [
+            var settings: [(String, () -> Void)] = [
                 (dark ? "Tema: oscuro" : "Tema: claro", { [weak self] in self?.dark.toggle() }),
                 ("Color de acento", { [weak self] in guard let self else { return }; self.accent = (self.accent + 1) % 4 }),
                 (rounded ? "Teclas redondeadas" : "Teclas rectas", { [weak self] in self?.rounded.toggle() }),
                 (animateKeys ? "Animación: sí" : "Animación: no", { [weak self] in self?.animateKeys.toggle() }),
                 (punctuationSpace ? "Espacio tras signos: sí" : "Espacio tras signos: no", { [weak self] in self?.punctuationSpace.toggle() })
             ]
+            if WMNativeSuggestions.available {
+                settings.append(("Sugerencias locales: " + (suggestionsEnabled ? "sí" : "no"),
+                                 { [weak self] in self?.suggestionsEnabled.toggle() }))
+            }
             let controls = UIStackView()
             controls.axis = .vertical
             controls.distribution = .fillEqually
@@ -175,6 +232,17 @@ final class KeyboardViewController: UIInputViewController {
             }
             stack.addArrangedSubview(controls)
             return
+        }
+        if suggestionsEnabled && WMNativeSuggestions.available {
+            let suggestions = UIStackView()
+            suggestions.spacing = 4
+            suggestions.distribution = .fillEqually
+            suggestions.isHidden = true
+            stack.addArrangedSubview(suggestions)
+            let height = suggestions.heightAnchor.constraint(equalToConstant: 32)
+            height.priority = .defaultHigh
+            height.isActive = true
+            suggestionBar = suggestions
         }
         var previous: UIStackView?
         for keys in rows() {
@@ -213,6 +281,7 @@ final class KeyboardViewController: UIInputViewController {
                 else { first = (b, w) }
             }
         }
+        refreshSuggestions()
     }
     private func insert(_ text: String) {
         let value = shifted && !symbols ? text.uppercased() : text
@@ -224,6 +293,7 @@ final class KeyboardViewController: UIInputViewController {
                                                   selection: proxy.selectedText)
         proxy.insertText(output)
         if shifted { shifted = false; render() }
+        else { refreshSuggestions() }
     }
     private func allowsProseSpacing(in type: UIKeyboardType?) -> Bool {
         // Treat specialized input fields conservatively; preserve literal text.
@@ -238,10 +308,10 @@ final class KeyboardViewController: UIInputViewController {
     private func press(_ item: WMKey) {
         switch item.action?.type {
         case "shift": shifted.toggle()
-        case "delete": textDocumentProxy.deleteBackward(); return
+        case "delete": textDocumentProxy.deleteBackward(); refreshSuggestions(); return
         case "symbols": symbols.toggle()
-        case "space": textDocumentProxy.insertText(" "); return
-        case "enter": textDocumentProxy.insertText("\n"); return
+        case "space": textDocumentProxy.insertText(" "); refreshSuggestions(); return
+        case "enter": textDocumentProxy.insertText("\n"); refreshSuggestions(); return
         case "language_switch": return
         case nil: insert(item.label); return
         default: return

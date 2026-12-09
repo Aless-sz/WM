@@ -34,6 +34,13 @@ sys.exit(0 if all(checks.values()) else 1)
 PY
 
 # Use the latest available iOS runtime with an iPhone provisioned by this runner.
+if [[ "${2:-}" == --rust ]]; then
+  test -s "$extension/AOSP-NOTICE.txt"
+  test -s "$extension/apache-2.0.txt"
+  xcrun nm -gU "$extension/WMKeyboardExtension" | grep -E '[[:space:]]_wm_ios_es_query$'
+  echo "PASS: original corpus bridge symbol and attribution packaged"
+fi
+
 inventory=$(mktemp)
 device=""
 trap 'rm -f "$inventory"; if [[ -n "$device" ]]; then xcrun simctl shutdown "$device" || true; fi' EXIT

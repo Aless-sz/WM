@@ -63,3 +63,8 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 | Activación en iOS | Pendiente validar destinos Apple, licencias y memoria, incorporar diccionario y habilitar aceptación explícita en UIKit. |
 
 - Interfaz y accesibilidad: etiquetas en español, estado de mayúsculas y globo en Ajustes cuando el sistema lo exige. Código escrito; VoiceOver, rotación e interacción real aún pendientes.
+### Integración de sugerencias españolas
+
+- AOSP español original (Apache-2.0): 50.000 entradas seleccionadas al compilar; no se consulta red en la extensión. Corpus general, no es-419 específico. Sin siguiente palabra, reemplazo automático o aprendizaje.
+- Barra de sugerencias local opt-in: completados y propuestas de corrección aplicadas explícitamente. Campos especializados, selección y edición en mitad de palabra no admiten propuestas.
+- Pantalla nativa de prueba: texto, email, URL y campo seguro, sin persistencia. Arranque del contenedor anterior verificado en iOS 26.2; comportamiento de esta nueva versión y activación del teclado aún pendientes.

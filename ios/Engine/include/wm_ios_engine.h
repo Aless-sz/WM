@@ -14,7 +14,8 @@ enum {
     WM_IOS_CORRECTIONS = 2,
     WM_IOS_INVALID = -1,
     WM_IOS_NO_SPACE = -2,
-    WM_IOS_INTERNAL = -3
+    WM_IOS_INTERNAL = -3,
+    WM_IOS_NO_CORPUS = -4
 };
 
 /*
@@ -32,6 +33,11 @@ enum {
  */
 int32_t wm_ios_demo_query(uint32_t mode, const uint8_t *input, size_t input_len,
                           size_t limit, uint8_t *output, size_t capacity);
+
+/* Original Spanish AOSP corpus, no fallback to the demo fixture. */
+int32_t wm_ios_es_has_dictionary(void);
+int32_t wm_ios_es_query(uint32_t mode, const uint8_t *input, size_t input_len,
+                        size_t limit, uint8_t *output, size_t capacity);
 
 #ifdef __cplusplus
 }

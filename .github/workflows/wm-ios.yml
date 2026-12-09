@@ -8,6 +8,11 @@ on:
       - 'ios/App/**'
       - 'ios/Keyboard/**'
       - 'ios/Tests/**'
+      - 'ios/Engine/build-apple.sh'
+      - 'ios/Engine/KeyboardBridge.xcconfig'
+      - 'ios/Engine/prepare-es.sh'
+      - 'ios/Engine/src/**'
+      - 'ios/Engine/include/**'
       - 'app/src/main/assets/layouts/es_latam.wmlayout.json'
 permissions:
   contents: read
@@ -24,8 +29,8 @@ jobs:
         working-directory: ios
         run: |
           swiftc --version
-          swiftc -frontend -parse Keyboard/KeyboardViewController.swift
-          swiftc -swift-version 5 Keyboard/WMEditingPolicy.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
+          swiftc -frontend -parse Keyboard/KeyboardViewController.swift App/WMAlessApp.swift
+          swiftc -swift-version 5 Keyboard/WMEditingPolicy.swift Keyboard/WMSuggestionPolicy.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
           "$RUNNER_TEMP/wm-policy-tests"
 
   simulator:
@@ -35,21 +40,36 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            ios
-            app/src/main/assets/layouts
+            /ios/
+            /native/wm-engine/
+            /app/src/main/assets/layouts/es_latam.wmlayout.json
+            /app/src/main/assets/avro/
+            /app/src/main/assets/licenses/apache-2.0.txt
+            /app/src/main/assets/dictionaries/s2t.txt
+            /app/src/main/assets/dictionaries/tw_phrases.txt
+            /app/src/main/assets/dictionaries/tw_variants_phrases.txt
+            /app/src/main/assets/dictionaries/tw_variants.txt
+            /app/src/main/assets/dictionaries/hk_variants_phrases.txt
+            /app/src/main/assets/dictionaries/hk_variants.txt
+            /app/src/main/assets/dictionaries/han_levels.txt
+            /app/src/main/assets/dictionaries/jyutping_syllables.txt
+            /app/src/main/assets/dictionaries/pinyin_syllables.txt
       - name: Check tools
         run: |
           xcodebuild -version
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen --version
+      - name: Build simulator Rust engine
+        run: bash ios/Engine/build-apple.sh simulator
       - name: Build container and extension
         working-directory: ios
         run: |
           xcodegen generate
           xcodebuild -project WMAless.xcodeproj -scheme WMAless -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/wm-ios-build" CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath "$RUNNER_TEMP/wm-ios-build" CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" build
       - name: Verify bundle and launch container on an iPhone simulator
         working-directory: ios
-        run: bash Tests/sim-smoke.sh "$RUNNER_TEMP/wm-ios-build/Build/Products/Debug-iphonesimulator/WMAless.app"
+        run: bash Tests/sim-smoke.sh "$RUNNER_TEMP/wm-ios-build/Build/Products/Debug-iphonesimulator/WMAless.app" --rust

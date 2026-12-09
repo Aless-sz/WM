@@ -39,3 +39,8 @@ jobs:
           target/wm-ios-abi
           swiftc -swift-version 5 -I include tests/abi.swift -L target/debug -lwm_ios_engine -lm -ldl -lpthread -o target/wm-ios-swift
           target/wm-ios-swift
+      - name: Verify original Spanish dictionary and run corpus tests
+        working-directory: ios/Engine
+        run: |
+          bash prepare-es.sh "$RUNNER_TEMP/es_aosp.wmdict"
+          WM_IOS_ES_DICT="$RUNNER_TEMP/es_aosp.wmdict" cargo test --locked

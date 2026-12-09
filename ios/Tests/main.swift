@@ -57,6 +57,18 @@ let spaced = WMEditingPolicy.punctuation(".", before: context("hola"), after: co
                                         selection: context(""))
 check("eligible punctuation reads each value once", spaced == ". " && contextReads == 3)
 
+check("word after whitespace", WMSuggestionPolicy.token(before: "buen día ma", after: "", selection: nil) == "ma")
+check("selected text suppresses suggestions", WMSuggestionPolicy.token(before: "ca", after: "", selection: "x") == nil)
+check("missing after context is refused", WMSuggestionPolicy.token(before: "ca", after: nil, selection: nil) == nil)
+check("inside a word is refused", WMSuggestionPolicy.token(before: "ca", after: "fé", selection: nil) == nil)
+check("address is not a token", WMSuggestionPolicy.token(before: "x@dominio", after: "", selection: nil) == nil)
+check("digits are not a token", WMSuggestionPolicy.token(before: "abc123", after: "", selection: nil) == nil)
+check("single letter is not enough", WMSuggestionPolicy.token(before: "a", after: "", selection: nil) == nil)
+check("ñ and accent are accepted", WMSuggestionPolicy.token(before: "ñá", after: "", selection: nil) == "ñá")
+check("token length is bounded", WMSuggestionPolicy.token(before: String(repeating: "a", count: 33), after: "", selection: nil) == nil)
+check("preserves initial capitalization", WMSuggestionPolicy.matchCase("mañana", to: "Ma") == "Mañana")
+check("preserves uppercase", WMSuggestionPolicy.matchCase("café", to: "CA") == "CAFÉ")
+
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)

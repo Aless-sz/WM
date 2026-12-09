@@ -29,3 +29,31 @@ un simulador antes de enlazar a la extensión. En el teclado, requerir opt-in
 local y aceptar la sugerencia explícitamente; no leer contexto en campos
 especializados ni retener texto al cambiar de campo. No habilitar reemplazo
 automático o aprender palabras hasta validar privacidad, exactitud y memoria.
+
+## Puente iOS y diccionario español original
+
+`bash ios/Engine/prepare-es.sh /tmp/es_aosp.wmdict` obtiene el `es_aosp.txt.gz` original de WM Keyboard en la revisión
+`801f31a4e314999b586ca6f5162396f65de17bc0`. Verifica SHA-256 antes y después de descomprimir. Conserva
+50.000 entradas por rango original y normaliza minúsculas a NFC; descarta
+caracteres fuera de la ortografía española y duplicados. Son datos de AOSP
+LatinIME en español general, bajo Apache-2.0 ([aviso](AOSP-NOTICE.txt)).
+Las frecuencias se conservan como rangos AOSP: predecir por prefijo no equivale
+a predecir la siguiente palabra, ni el cálculo de errores es idéntico a Android.
+
+En un Mac con Xcode, XcodeGen, cargo y rustup, desde la raíz:
+
+```sh
+bash ios/Engine/build-apple.sh simulator
+cd ios
+xcodegen generate
+xcodebuild -project WMAless.xcodeproj -scheme WMAless -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" build
+```
+
+La ruta de build para dispositivo usa `build-apple.sh device` y `ARCHS=arm64`;
+no hay verificación de dispositivo ni firma. Limpiar `ios/Engine/Build` antes
+de cambiar de destino si no se va a regenerar el archivo. La carpeta es
+generada y no se versiona. Sin archivo local, Xcode compila sin las sugerencias.
+La extensión no descarga ni acepta paquetes externos. No se incluyen el
+corpus OpenSubtitles, Wiktionary ni n-gramas. Al enlazar para iOS, revisar
+atribuciones transitivas y huella de memoria antes de distribuir.
