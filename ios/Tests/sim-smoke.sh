@@ -37,7 +37,14 @@ PY
 if [[ "${2:-}" == --rust ]]; then
   test -s "$extension/AOSP-NOTICE.txt"
   test -s "$extension/apache-2.0.txt"
-  xcrun nm -gU "$extension/WMKeyboardExtension" | grep -E '[[:space:]]_wm_ios_es_query$'
+  binary="$extension/WMKeyboardExtension"
+  if [[ -f "$extension/WMKeyboardExtension.debug.dylib" ]]; then
+    binary="$extension/WMKeyboardExtension.debug.dylib"
+  fi
+  if ! xcrun nm -gU "$binary" | grep -E '[[:space:]]_wm_ios_es_query$'; then
+    echo "Missing Swift-to-Rust symbol in $binary" >&2
+    exit 1
+  fi
   echo "PASS: original corpus bridge symbol and attribution packaged"
 fi
 
@@ -67,6 +74,22 @@ xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 xcrun simctl launch "$device" com.aless.wm.ios
 echo 'PASS: containing app launched. Keyboard activation and typing are not exercised by this smoke test.'
+
+if [[ "${WM_SAVE_EVIDENCE:-0}" == 1 ]]; then
+  # Fresh simulator, app home screen only, with no test or personal data typed.
+  # Public Actions stores ciphertext in its log; no artifact storage.
+  capture=$(mktemp -d)
+  (
+    trap 'rm -rf "$capture"' EXIT
+    sleep 3
+    xcrun simctl io "$device" screenshot "$capture/launch.png"
+    sips -Z 950 -s format jpeg -s formatOptions 70 "$capture/launch.png" --out "$capture/launch.jpg"
+    openssl smime -encrypt -binary -aes-256-cbc -outform DER -in "$capture/launch.jpg" \
+      -out "$capture/screen.der" Tests/WM-CI-evidence.pem
+    base64 < "$capture/screen.der" | fold -w 120 | sed 's/^/WM_SCREEN_CHUNK /'
+    echo 'PASS: encrypted simulator screenshot captured'
+  )
+fi
 
 if [[ "${3:-}" == --ui-test ]]; then
   xcodebuild -project WMAless.xcodeproj -scheme WMAless \
