@@ -139,3 +139,4 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 ### 2026-12-09 · Resultados de CI: 111 pruebas Swift y regresión de predicción
 
 - [Swift 48416050654](https://github.com/Aless-sz/WM/actions/runs/48416050654/job/148704301578): 111/111. [Simulador 48412844042](https://github.com/Aless-sz/WM/actions/runs/48412844042/job/148692813818): 2/2 pruebas de app, escritura básica de la extensión, pero la sugerencia «gracias» no apareció al teclear «graci». No se da por validado el ajuste posterior, ni la autocorrección ni glide. Los casos aislados de `d6a4ff8` siguen en verificación.
+- [Simulador 48413883984](https://github.com/Aless-sz/WM/actions/runs/48413883984/job/148696552472): el selector no activó la extensión. El ajuste de predicción de sufijo no llegó a ejercitarse en ese run.
