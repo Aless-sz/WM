@@ -135,3 +135,7 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 - Idiomas: se añade inglés QWERTY con alternates del Android original. Español sigue siendo el único con diccionario y funciones léxicas; francés e inglés son layouts.
 - Herramientas de la app: inspector Unicode de texto explícito, prueba de caracteres compuestos y topes, sin exportación automática ni sugerencias de Unicode dentro del teclado.
 - Motor de IA: dependencias y restricciones [documentadas](AI_ROADMAP.md), sin binarios/modelos incorporados ni red.
+
+### 2026-12-09 · Resultados de CI: 111 pruebas Swift y regresión de predicción
+
+- [Swift 48416050654](https://github.com/Aless-sz/WM/actions/runs/48416050654/job/148704301578): 111/111. [Simulador 48412844042](https://github.com/Aless-sz/WM/actions/runs/48412844042/job/148692813818): 2/2 pruebas de app, escritura básica de la extensión, pero la sugerencia «gracias» no apareció al teclear «graci». No se da por validado el ajuste posterior, ni la autocorrección ni glide. Los casos aislados de `d6a4ff8` siguen en verificación.
