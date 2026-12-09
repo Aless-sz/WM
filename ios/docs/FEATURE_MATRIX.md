@@ -140,3 +140,9 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 
 - [Swift 48416050654](https://github.com/Aless-sz/WM/actions/runs/48416050654/job/148704301578): 111/111. [Simulador 48412844042](https://github.com/Aless-sz/WM/actions/runs/48412844042/job/148692813818): 2/2 pruebas de app, escritura básica de la extensión, pero la sugerencia «gracias» no apareció al teclear «graci». No se da por validado el ajuste posterior, ni la autocorrección ni glide. Los casos aislados de `d6a4ff8` siguen en verificación.
 - [Simulador 48413883984](https://github.com/Aless-sz/WM/actions/runs/48413883984/job/148696552472): el selector no activó la extensión. El ajuste de predicción de sufijo no llegó a ejercitarse en ese run.
+
+### Editor por roles y nuevo diagnóstico de selección
+
+- Editor avanzado incremental: cinco colores por rol, restauración, contraste automático de glifos y vista previa. Quedan editor RGB libre, texturas/importación y prueba visual UIKit.
+- Selector: [run 48415072338](https://github.com/Aless-sz/WM/actions/runs/48415072338/job/148700811021) pasó 2/2 pruebas de la app, pero no activó la extensión. Se comparan tres rutas públicas y se exige marcador real. Causa de intermitencia y validación de predicción, autocorrección y glide aún pendientes.
+- IA: nuevo piloto de compilación/enlace, rama WM-iOS y app contenedora solamente. Sin inferencia, modelos ni red en la app; CI pendiente.

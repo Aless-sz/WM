@@ -253,6 +253,18 @@ check("English is layout-only and preserves alternate ñ",
       !WMKeyboardLanguage.english.hasLocalDictionary && WMKeyboardLanguage.englishRows[1] == "asdfghjkl"
       && WMKeyboardLanguage.englishHolds["n"]?.contains("ñ") == true)
 
+var editedTheme = WMThemeOverrides(stored: ["letters": "amber", "space": "invalid", "unknown": "blue"])
+check("Theme overrides validate stored role and swatch names",
+      editedTheme.stored == ["letters": "amber"] && editedTheme[.space] == .preset)
+editedTheme.cycle(.space)
+check("Theme roles change independently and survive a round trip",
+      WMThemeOverrides(stored: editedTheme.stored)[.space] == .blue && editedTheme[.letters] == .amber)
+for _ in 0..<(WMThemeSwatch.allCases.count - 1) { editedTheme.cycle(.space) }
+check("Theme swatches wrap to preset and remove persisted override",
+      editedTheme[.space] == .preset && editedTheme.stored == ["letters": "amber"])
+check("Opaque theme swatches choose legible ink",
+      WMThemeSwatch.amber.usesDarkInk && !WMThemeSwatch.graphite.usesDarkInk)
+
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)

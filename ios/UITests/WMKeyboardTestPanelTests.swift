@@ -26,7 +26,11 @@ final class WMAlessHostPanelTests: XCTestCase {
             key.tap()
         }
         let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value ==[c] %@", "azul"), object: normal)
-        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 5), .completed, "Host AX value: \(String(describing: normal.value))")
+        _ = XCTWaiter.wait(for: [typed], timeout: 10)
+        // AX snapshots may arrive after the waiter's last poll on a loaded runner.
+        // Assert the final value, not the waiter's scheduling.
+        let actual = normal.value as? String
+        XCTAssertEqual(actual?.lowercased(), "azul", "Host AX value: \(String(describing: actual))")
 
         let secure = app.secureTextFields["wm.test.secure"]
         reveal(secure, in: app)

@@ -1,0 +1,67 @@
+name: WM iOS app-only llama.cpp compile pilot
+on:
+  push:
+    branches: [WM-iOS]
+    paths:
+      - '.github/workflows/wm-ios-llama-pilot.yml'
+      - 'ios/Tests/llama-compile-pilot.sh'
+      - 'ios/Tests/llama-pilot-probe.c'
+permissions:
+  contents: read
+jobs:
+  compile-only:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: device
+            arch: arm64
+          - variant: simulator
+            arch: x86_64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ios/
+            /native/wm-engine/
+            /app/src/main/assets/layouts/es_latam.wmlayout.json
+            /app/src/main/assets/avro/
+            /app/src/main/assets/licenses/apache-2.0.txt
+            /app/src/main/assets/dictionaries/s2t.txt
+            /app/src/main/assets/dictionaries/tw_phrases.txt
+            /app/src/main/assets/dictionaries/tw_variants_phrases.txt
+            /app/src/main/assets/dictionaries/tw_variants.txt
+            /app/src/main/assets/dictionaries/hk_variants_phrases.txt
+            /app/src/main/assets/dictionaries/hk_variants.txt
+            /app/src/main/assets/dictionaries/han_levels.txt
+            /app/src/main/assets/dictionaries/jyutping_syllables.txt
+            /app/src/main/assets/dictionaries/pinyin_syllables.txt
+      # Build-time checkout of pinned source only. No GGUF, LFS, models, or app networking.
+      - uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: 3a4d30417d94d6856b60ea3fcf9d4817dd512c58
+          path: wm-pilot-dependency
+          persist-credentials: false
+          lfs: false
+          submodules: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /CMakeLists.txt
+            /LICENSE
+            /cmake/
+            /ggml/
+            /include/
+            /src/
+            /vendor/
+      - name: Compile and inspect unsigned container and keyboard
+        env:
+          VARIANT: ${{ matrix.variant }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          bash ios/Tests/llama-compile-pilot.sh "$GITHUB_WORKSPACE/wm-pilot-dependency" "$VARIANT" "$ARCH"

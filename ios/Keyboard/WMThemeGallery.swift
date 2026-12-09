@@ -33,11 +33,11 @@ enum WMThemePreset: String, CaseIterable {
         }
     }
 
-    func palette(dark: Bool) -> WMThemePalette {
+    func palette(dark: Bool, originalAccent: UIColor = .systemBlue) -> WMThemePalette {
         if self == .automatic {
             let text = wmRGB(dark ? 0xFFFFFF : 0x000000)
             let key = wmRGB(dark ? 0x404040 : 0xFFFFFF)
-            let blue = UIColor.systemBlue
+            let blue = originalAccent
             return .init(board: wmRGB(dark ? 0x1F1F1F : 0xDBDBDB), key: key, text: text,
                          modifier: blue, modifierText: .white, enter: blue, enterText: .white,
                          space: key, spaceText: text, accent: blue)
@@ -174,4 +174,42 @@ final class WMThemeGallery: UIScrollView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) no disponible") }
+}
+
+extension WMThemeSwatch {
+    var colors: (fill: UIColor, ink: UIColor)? {
+        guard let rgb else { return nil }
+        return (wmRGB(rgb), usesDarkInk ? .black : .white)
+    }
+}
+
+extension WMThemePalette {
+    func editorPreview(overrides: WMThemeOverrides, dark: Bool, strongerContrast: Bool) -> UIView {
+        let sample = UIStackView()
+        sample.spacing = 4
+        sample.distribution = .fillEqually
+        sample.isLayoutMarginsRelativeArrangement = true
+        sample.layoutMargins = UIEdgeInsets(top: 6, left: 6, bottom: 6, right: 6)
+        sample.backgroundColor = overrides[.board].colors?.fill ?? board
+        sample.layer.cornerRadius = 8
+        sample.isAccessibilityElement = true
+        sample.accessibilityLabel = "Vista previa de colores"
+        let contrast: (fill: UIColor, ink: UIColor) = dark ? (.black, .white) : (.white, .black)
+        let regular: (fill: UIColor, ink: UIColor) = strongerContrast ? contrast : (overrides[.letters].colors ?? (key, text))
+        let modifierStyle: (fill: UIColor, ink: UIColor) = overrides[.modifiers].colors ?? (modifier, modifierText)
+        let spaceStyle: (fill: UIColor, ink: UIColor) = strongerContrast ? contrast : (overrides[.space].colors ?? (space, spaceText))
+        let enterStyle: (fill: UIColor, ink: UIColor) = overrides[.enter].colors ?? (enter, enterText)
+        for (title, colors) in [("⇧", modifierStyle), ("A", regular), ("⎵", spaceStyle), ("↵", enterStyle)] {
+            let label = UILabel()
+            label.text = title
+            label.textAlignment = .center
+            label.backgroundColor = colors.fill
+            label.textColor = colors.ink
+            label.layer.cornerRadius = 5
+            label.layer.masksToBounds = true
+            label.heightAnchor.constraint(equalToConstant: 28).isActive = true
+            sample.addArrangedSubview(label)
+        }
+        return sample
+    }
 }

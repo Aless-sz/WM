@@ -34,6 +34,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var dark = false
     private var themeMode: WMThemeMode = .system
     private var themePreset: WMThemePreset = .automatic
+    private var themeOverrides = WMThemeOverrides()
     private var palette: WMThemePalette?
     private var spaceCursor = WMSpaceCursor()
     private var draggingSpace = false
@@ -79,6 +80,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(numberRow, forKey: "wm.numberRow")
         prefs.set(cursorDrag, forKey: "wm.cursorDrag")
         prefs.set(themePreset.rawValue, forKey: "wm.themePreset")
+        prefs.set(themeOverrides.stored, forKey: "wm.themeOverrides")
         prefs.set(themeMode.rawValue, forKey: "wm.themeMode")
         prefs.set(accent, forKey: "wm.accent")
         prefs.set(strongerKeyContrast, forKey: "wm.strongerKeyContrast")
@@ -99,6 +101,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         super.viewDidLoad()
         let priorDark = Bundle.main.bundleIdentifier.flatMap { prefs.persistentDomain(forName: $0)?["wm.dark"] as? Bool }
         themePreset = prefs.string(forKey: "wm.themePreset").flatMap(WMThemePreset.init(rawValue:)) ?? .automatic
+        themeOverrides = WMThemeOverrides(stored: prefs.dictionary(forKey: "wm.themeOverrides") as? [String: String] ?? [:])
         themeMode = WMThemeMode.restore(prefs.string(forKey: "wm.themeMode"), legacyDark: priorDark)
         prefs.register(defaults: ["wm.accent": 0, "wm.rounded": true,
                                   "wm.animation": true, "wm.punctuationSpace": true, "wm.cursorDrag": true, "wm.toolbarCursorArrows": true, "wm.numberRow": false, "wm.swipeToHide": true])
@@ -500,7 +503,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         stack.axis = .vertical
         stack.spacing = CGFloat(sizing.rowGap)
         stack.translatesAutoresizingMaskIntoConstraints = false
-        view.backgroundColor = palette?.board ?? (dark ? UIColor(white: 0.12, alpha: 1) : UIColor(white: 0.86, alpha: 1))
+        view.backgroundColor = themeOverrides[.board].colors?.fill ?? palette?.board ?? (dark ? UIColor(white: 0.12, alpha: 1) : UIColor(white: 0.86, alpha: 1))
         view.addSubview(stack)
         let inset = CGFloat(sizing.edgeInset(availableWidth: Double(view.bounds.width)))
         let left = stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: inset)
@@ -607,6 +610,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             settings.append(("Restablecer apariencia", { [weak self] in
                 guard let self else { return }
                 self.themePreset = .automatic
+                self.themeOverrides = WMThemeOverrides()
                 self.themeMode = .system
                 self.dark = self.themeMode.resolvesDark(systemDark: self.traitCollection.userInterfaceStyle == .dark)
                 self.accent = 0
@@ -718,6 +722,19 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 if action == "space", let palette {
                     b.backgroundColor = palette.space
                     b.setTitleColor(palette.spaceText, for: .normal)
+                }
+                let colorRole: WMThemeColorRole?
+                switch action {
+                case "enter": colorRole = .enter
+                case "space": colorRole = .space
+                case "shift", "delete", "symbols": colorRole = .modifiers
+                case nil: colorRole = .letters
+                default: colorRole = nil
+                }
+                if let colorRole, let colors = themeOverrides[colorRole].colors {
+                    b.backgroundColor = colors.fill
+                    b.setTitleColor(colors.ink, for: .normal)
+                    b.tintColor = colors.ink
                 }
                 switch action {
                 case "language_switch": configureSwitchKey(b)
@@ -850,13 +867,24 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             }
         default: return
         }
-        let rows: [UIView] = settings.map { entry in
+        if panel == .themeEditor {
+            settings += WMThemeColorRole.allCases.map { role in
+                (role.label + ": " + themeOverrides[role].label, "color." + role.rawValue,
+                 { $0.themeOverrides.cycle(role) })
+            }
+            settings.append(("Restablecer colores", "color.reset", { $0.themeOverrides = WMThemeOverrides() }))
+        }
+        var rows: [UIView] = settings.map { entry in
             button(entry.title, identifier: "wm.k.editor." + entry.id) { [weak self] in
                 guard let self else { return }
                 entry.change(self)
                 self.persist()
                 self.render()
             }
+        }
+        if panel == .themeEditor {
+            rows.insert(themePreset.palette(dark: dark, originalAccent: accentColor)
+                .editorPreview(overrides: themeOverrides, dark: dark, strongerContrast: strongerKeyContrast), at: 0)
         }
         addSettingsScroll(rows, offset: offset)
     }

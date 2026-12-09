@@ -472,6 +472,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         let keyboard = app.keyboards.firstMatch
         var openedSystemEmoji = false
         var triedSystemMenu = false
+        var triedSemanticWM = false
 
         func visible(_ query: XCUIElementQuery, _ predicate: NSPredicate) -> XCUIElement? {
             for control in query.matching(predicate).allElementsBoundByIndex {
@@ -485,8 +486,17 @@ final class WMKeyboardExtensionTests: XCTestCase {
             return nil
         }
 
+        func waitForMenuChoice() -> XCUIElement? {
+            let item = NSPredicate(format: "label MATCHES[c] %@", "^WM[- –—]Aless$")
+            // The menu may be added after the hold ends on a slow simulator.
+            for _ in 0..<2 {
+                if let choice = visibleMenuItem(in: app, matching: item) { return choice }
+            }
+            return nil
+        }
+
         if marker.waitForExistence(timeout: 2) { return }
-        for attempt in 0..<5 {
+        for _ in 0..<4 {
             if marker.exists { return }
             // iOS 26.2 can expose an initial "emoji" key that opens Apple's
             // emoji panel. There, the button label "Next keyboard" has value
@@ -510,17 +520,28 @@ final class WMKeyboardExtensionTests: XCTestCase {
             print("WM selection: tapping system keyboard control \(control.label), next \(control.value as? String ?? "-")")
             let point = app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: visible.midX - origin.x, dy: visible.midY - origin.y))
-            if attempt >= 2, !triedSystemMenu, (control.value as? String)?.contains("WM-Aless") == true {
+            let targetsWM = (control.value as? String)?.localizedCaseInsensitiveContains("WM-Aless") ?? false
+            if targetsWM, !triedSemanticWM, control.isHittable {
+                // AX computes its own hit point; it need not match frame center.
+                triedSemanticWM = true
+                print("WM selection route: semantic tap")
+                control.tap()
+            } else if targetsWM, !triedSystemMenu {
                 triedSystemMenu = true
+                print("WM selection route: public keyboard menu")
                 point.press(forDuration: 0.9)
-                let item = NSPredicate(format: "label == %@", "WM-Aless")
-                if let menuChoice = visibleMenuItem(in: app, matching: item) {
+                if let menuChoice = waitForMenuChoice() {
+                    print("WM selection route: explicit menu item found")
                     menuChoice.tap()
+                } else {
+                    print("WM selection route: explicit menu item not exposed")
                 }
             } else {
+                print("WM selection route: visible bounds center")
                 point.tap()
             }
-            if marker.waitForExistence(timeout: 4) { return }
+            if marker.waitForExistence(timeout: targetsWM ? 8 : 4) { return }
+            print("WM selection: extension marker absent; system keyboard present: \(keyboard.exists)")
         }
         print(app.debugDescription)
         _ = try XCTUnwrap(nil as XCUIElement?, "Unable to select WM-Aless via a verified visible system control")
