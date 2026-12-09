@@ -1,4 +1,6 @@
-//! Offline Spanish suggestions. App builds may embed a verified dictionary at build time.
+//! Offline suggestions. Verified language corpora can be embedded at build time.
+mod locale;
+use locale::Language;
 use std::{
     panic::{catch_unwind, AssertUnwindSafe},
     slice, str,
@@ -36,6 +38,10 @@ fn demo() -> &'static Dict {
 }
 
 fn input_key(input: &str) -> Option<String> {
+    input_key_for(Language::Spanish, input)
+}
+
+fn input_key_for(language: Language, input: &str) -> Option<String> {
     if input.len() > MAX_BYTES {
         return None;
     }
@@ -43,7 +49,7 @@ fn input_key(input: &str) -> Option<String> {
     let mut count = 0;
     if key.chars().all(|ch| {
         count += 1;
-        matches!(ch, 'a'..='z' | 'á' | 'é' | 'í' | 'ó' | 'ú' | 'ü' | 'ñ') && count <= MAX_LETTERS
+        language.accepts(ch) && count <= MAX_LETTERS
     }) && count > 0 {
         Some(key)
     } else {
@@ -52,7 +58,7 @@ fn input_key(input: &str) -> Option<String> {
 }
 
 fn query_with<B: AsRef<[u8]>>(
-    mode: u32, input: &str, limit: usize, select: impl FnOnce() -> Option<&'static Dict<B>>,
+    language: Language, mode: u32, input: &str, limit: usize, select: impl FnOnce() -> Option<&'static Dict<B>>,
 ) -> Result<String, i32> where B: 'static {
     if !(1..=MAX_LIMIT).contains(&limit) || mode > 2 {
         return Err(INVALID);
@@ -60,7 +66,7 @@ fn query_with<B: AsRef<[u8]>>(
     if input.is_empty() {
         return Ok(String::new());
     }
-    let key = input_key(input).ok_or(INVALID)?;
+    let key = input_key_for(language, input).ok_or(INVALID)?;
     if mode == 0 {
         return Ok(key);
     }
@@ -77,7 +83,7 @@ fn query_with<B: AsRef<[u8]>>(
     let source = WalkSource {
         walker: words, log_weight: 0.0, tier: Tier::Dictionary, scale: RankScale::RAW,
     };
-    let proximity = KeyProximity::of_rows(&["qwertyuiop", "asdfghjklñ", "zxcvbnm"]);
+    let proximity = KeyProximity::of_rows(language.rows());
     let hits = fuzzy::search(&[source], &key, &proximity, 8, &mut Workspace::new(), Some(1), &NO_HABITS);
     Ok(hits.into_iter()
         .filter(|hit| hit.completed_chars == 0 && (hit.edits == 1 || hit.accents > 0))
@@ -85,7 +91,7 @@ fn query_with<B: AsRef<[u8]>>(
 }
 
 fn query(mode: u32, input: &str, limit: usize) -> Result<String, i32> {
-    query_with(mode, input, limit, || Some(demo()))
+    query_with(Language::Spanish, mode, input, limit, || Some(demo()))
 }
 
 fn corpus() -> Option<&'static Dict<&'static [u8]>> {
@@ -103,6 +109,50 @@ fn corpus() -> Option<&'static Dict<&'static [u8]>> {
 #[no_mangle]
 pub extern "C" fn wm_ios_es_has_dictionary() -> i32 {
     i32::from(cfg!(wm_ios_es_dict))
+}
+
+fn corpus_for(language: Language) -> Option<&'static Dict<&'static [u8]>> {
+    macro_rules! extra {
+        ($flag:ident, $name:literal) => {{
+            #[cfg($flag)]
+            {
+                static WORDS: OnceLock<Option<Dict<&'static [u8]>>> = OnceLock::new();
+                WORDS.get_or_init(|| {
+                    Dict::open(&include_bytes!(concat!(env!("OUT_DIR"), "/", $name))[..])
+                }).as_ref()
+            }
+            #[cfg(not($flag))]
+            { None }
+        }};
+    }
+    match language {
+        Language::Spanish => corpus(),
+        Language::English => extra!(wm_ios_en_dict, "en_aosp.wmdict"),
+        Language::French => extra!(wm_ios_fr_dict, "fr_aosp.wmdict"),
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn wm_ios_has_dictionary(language: u32) -> i32 {
+    i32::from(match Language::from_abi(language) {
+        Some(Language::Spanish) => cfg!(wm_ios_es_dict),
+        Some(Language::English) => cfg!(wm_ios_en_dict),
+        Some(Language::French) => cfg!(wm_ios_fr_dict),
+        None => false,
+    })
+}
+
+/// Same buffer and pointer safety contract as wm_ios_demo_query; one selected language only.
+#[no_mangle]
+pub unsafe extern "C" fn wm_ios_query(
+    language: u32, mode: u32, input: *const u8, input_len: usize, limit: usize,
+    output: *mut u8, capacity: usize,
+) -> i32 {
+    let Some(language) = Language::from_abi(language) else { return INVALID };
+    unsafe { ffi_query(
+        |mode, input, limit| query_with(language, mode, input, limit, || corpus_for(language)),
+        mode, input, input_len, limit, output, capacity,
+    ) }
 }
 
 /// Query the fixture engine over an explicit UTF-8 byte buffer. See the C header.
@@ -129,13 +179,13 @@ pub unsafe extern "C" fn wm_ios_es_query(
     output: *mut u8, capacity: usize,
 ) -> i32 {
     unsafe { ffi_query(
-        |mode, input, limit| query_with(mode, input, limit, corpus),
+        |mode, input, limit| query_with(Language::Spanish, mode, input, limit, corpus),
         mode, input, input_len, limit, output, capacity,
     ) }
 }
 
 unsafe fn ffi_query(
-    resolve: fn(u32, &str, usize) -> Result<String, i32>,
+    resolve: impl FnOnce(u32, &str, usize) -> Result<String, i32>,
     mode: u32, input: *const u8, input_len: usize, limit: usize,
     output: *mut u8, capacity: usize,
 ) -> i32 {
@@ -414,9 +464,40 @@ mod tests {
         let words = corpus().expect("valid original word list");
         assert_eq!(words.word_count(), 50_000);
         assert_eq!(words.frequency_of("café"), 127);
-        let candidates = query_with(1, "graci", 3, corpus).unwrap();
+        let candidates = query_with(Language::Spanish, 1, "graci", 3, corpus).unwrap();
         assert!(candidates.lines().any(|word| word == "gracias"));
-        assert_eq!(query_with(2, "café", 3, corpus).unwrap(), "");
+        assert_eq!(query_with(Language::Spanish, 2, "café", 3, corpus).unwrap(), "");
+    }
+
+    #[test]
+    fn locale_alphabets_and_availability_are_separate() {
+        assert_eq!(input_key_for(Language::French, "E\u{0301}cole").as_deref(), Some("école"));
+        assert_eq!(input_key_for(Language::French, "cœur").as_deref(), Some("cœur"));
+        assert_eq!(input_key_for(Language::French, "mañana"), None);
+        assert_eq!(input_key_for(Language::English, "école"), None);
+        assert_eq!(wm_ios_has_dictionary(93), 0);
+    }
+
+    #[cfg(all(wm_ios_en_dict, wm_ios_fr_dict))]
+    #[test]
+    fn english_and_french_corpora_are_original_and_isolated() {
+        for (language, abi, count, prefix, expected, absent) in [
+            (Language::English, 1, 30_000, "helicopt", "helicopter", "école"),
+            (Language::French, 2, 45_000, "écol", "école", "helicopter"),
+        ] {
+            assert_eq!(wm_ios_has_dictionary(abi), 1);
+            let words = corpus_for(language).unwrap();
+            assert_eq!(words.word_count(), count);
+            assert_eq!(query_with(language, 2, expected, 3, || Some(words)).unwrap(), "");
+            let mut buffer = [0_u8; 387];
+            let length = unsafe {
+                wm_ios_query(abi, 1, prefix.as_ptr(), prefix.len(), 3, buffer.as_mut_ptr(), buffer.len())
+            };
+            assert!(length > 0);
+            let completions = std::str::from_utf8(&buffer[..length as usize]).unwrap();
+            assert!(completions.lines().any(|word| word == expected));
+            assert!(!words.contains(absent));
+        }
     }
 
     #[test]

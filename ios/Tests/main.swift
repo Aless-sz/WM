@@ -177,7 +177,7 @@ check("narrow keyboard doesn't lose width for side margins", sizedKeyboard.edgeI
 check("invalid viewport stays at base margin", sizedKeyboard.edgeInset(availableWidth: .infinity) == 4)
 check("roomy keyboard applies selected dimensions", sizedKeyboard.edgeInset(availableWidth: 390) == 10 && sizedKeyboard.columnGap == 6 && sizedKeyboard.rowGap == 7)
 check("theme corner editor cycles bounded styles", WMKeyCorners.standard.radius == 10 && WMKeyCorners.square.next.radius == 15)
-check("French disables Spanish dictionary", !WMKeyboardLanguage.french.hasLocalDictionary && WMKeyboardLanguage.esLatam.hasLocalDictionary)
+check("French chooses a separate dictionary", WMKeyboardLanguage.french.suggestionLanguage == .french && WMKeyboardLanguage.esLatam.suggestionLanguage == .spanish)
 check("French AZERTY letter rows match original", WMKeyboardLanguage.frenchRows == ["azertyuiop", "qsdfghjklm", "wxcvbn'"])
 check("French holds preserve accented characters", WMKeyboardLanguage.frenchHolds["e"]?.contains("é") == true && WMKeyboardLanguage.frenchHolds["c"]?.contains("ç") == true)
 check("extended symbols retain alternate operators", WMKeyboardLanguage.extendedHolds["="]?.contains("≠") == true && WMKeyboardLanguage.extendedSymbolRows[1].contains("€"))
@@ -249,8 +249,8 @@ check("Unicode inspector limits visible groups and larger input",
       WMUnicodeInspector.describe(String(repeating: "a", count: 30))?.count == 24
       && WMUnicodeInspector.describe(String(repeating: "a", count: 513)) == nil)
 
-check("English is layout-only and preserves alternate ñ",
-      !WMKeyboardLanguage.english.hasLocalDictionary && WMKeyboardLanguage.englishRows[1] == "asdfghjkl"
+check("English layout preserves alternate ñ",
+      WMKeyboardLanguage.english.suggestionLanguage == .english && WMKeyboardLanguage.englishRows[1] == "asdfghjkl"
       && WMKeyboardLanguage.englishHolds["n"]?.contains("ñ") == true)
 
 var editedTheme = WMThemeOverrides(stored: ["letters": "amber", "space": "invalid", "unknown": "blue"])
@@ -266,5 +266,12 @@ check("Opaque theme swatches choose legible ink",
       WMThemeSwatch.amber.usesDarkInk && !WMThemeSwatch.graphite.usesDarkInk)
 
 let total = cases.count + extraCount
+check("French accepts canonical accents without changing the document token",
+      WMSuggestionPolicy.snapshot(after: "", selection: nil, before: "E\u{0301}col", purpose: .suggestions, language: .french)?.token == "Écol")
+check("English excludes accented tokens from its single-word dictionary",
+      WMSuggestionPolicy.snapshot(after: "", selection: nil, before: "école", purpose: .suggestions, language: .english) == nil)
+check("French does not make unknown right context eligible for correction",
+      WMSuggestionPolicy.snapshot(after: nil, selection: nil, before: "éocle", purpose: .correction, language: .french) == nil)
+
 print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)

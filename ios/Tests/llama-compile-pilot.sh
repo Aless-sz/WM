@@ -30,9 +30,8 @@ options=(
   BUILD_SHARED_LIBS=OFF
   LLAMA_USE_SYSTEM_GGML=OFF LLAMA_BUILD_APP=OFF LLAMA_BUILD_COMMON=OFF
   LLAMA_BUILD_EXAMPLES=OFF LLAMA_BUILD_TESTS=OFF LLAMA_BUILD_TOOLS=OFF
-  LLAMA_BUILD_SERVER=OFF LLAMA_BUILD_UI=OFF LLAMA_BUILD_MTMD=OFF
-  LLAMA_USE_PREBUILT_UI=OFF LLAMA_CONNECT=OFF LLAMA_OPENSSL=OFF
-  LLAMA_LLGUIDANCE=OFF GGML_CPU=ON GGML_ACCELERATE=ON
+  LLAMA_BUILD_MTMD=OFF
+  GGML_CPU=ON GGML_ACCELERATE=ON
   GGML_NATIVE=OFF GGML_OPENMP=OFF GGML_OPENMP_FETCH=OFF GGML_BACKEND_DL=OFF
   GGML_METAL=OFF GGML_RPC=OFF GGML_BLAS=OFF GGML_LLAMAFILE=OFF
   GGML_CPU_KLEIDIAI=OFF GGML_CCACHE=OFF
@@ -55,6 +54,12 @@ fi
 for option in "${options[@]}" FETCHCONTENT_FULLY_DISCONNECTED=ON; do
   grep -qxF "${option%%=*}:BOOL=${option#*=}" "$build/CMakeCache.txt"
 done
+# At this pin the server/UI/network switches are consumed only if common
+# or tools are included. Both stay off; verify the generated target graph.
+ninja -C "$build" -t targets all > "$scratch/targets.txt"
+if grep -Ei '(^|/)(llama-server|llama-ui|llama-common|ggml-rpc)([.:/]|$)' "$scratch/targets.txt"; then
+  echo "An excluded target was generated" >&2; exit 1
+fi
 cmake --build "$build" --target llama --parallel 3
 for lib in llama ggml ggml-base ggml-cpu; do
   test -f "$libs/lib$lib.a"

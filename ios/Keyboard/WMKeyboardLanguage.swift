@@ -10,7 +10,13 @@ enum WMKeyboardLanguage: String, CaseIterable {
         case .english: return "English (QWERTY)"
         }
     }
-    var hasLocalDictionary: Bool { self == .esLatam }
+    var suggestionLanguage: WMSuggestionPolicy.Language {
+        switch self {
+        case .esLatam: return .spanish
+        case .english: return .english
+        case .french: return .french
+        }
+    }
     var currency: String { self == .french ? "€" : "$" }
 
     /// Plain letter grid and long-press alternates from Android BuiltInLayouts.kt (MIT).

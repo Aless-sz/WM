@@ -146,3 +146,8 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 - Editor avanzado incremental: cinco colores por rol, restauración, contraste automático de glifos y vista previa. Quedan editor RGB libre, texturas/importación y prueba visual UIKit.
 - Selector: [run 48415072338](https://github.com/Aless-sz/WM/actions/runs/48415072338/job/148700811021) pasó 2/2 pruebas de la app, pero no activó la extensión. Se comparan tres rutas públicas y se exige marcador real. Causa de intermitencia y validación de predicción, autocorrección y glide aún pendientes.
 - IA: nuevo piloto de compilación/enlace, rama WM-iOS y app contenedora solamente. Sin inferencia, modelos ni red en la app; CI pendiente.
+
+### Diccionarios inglés y francés
+
+- Las compilaciones Apple verifican y empaquetan corpus originales AOSP de US English y francés (hasta 30.000 y 45.000 palabras frecuentes, respectivamente). Seleccionar el idioma elige exclusivamente su diccionario local para sugerencias y corrección conservadora; no hay mezcla entre idiomas, servicios externos ni aprendizaje persistente.
+- Español conserva su corpus, incluida ñ, y sigue siendo el único con glide. Los nuevos corpus son de palabras sueltas; no cubren apóstrofos, frases ni todas las variantes regionales. No se afirma que la calidad, latencia o memoria en iPhone físico estén validadas.

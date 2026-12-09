@@ -23,7 +23,23 @@ enum WMSuggestionPolicy {
         let appendOnly: Bool
     }
 
-    private static let spanishLetters = Set("abcdefghijklmnñopqrstuvwxyzáéíóúü")
+    enum Language: UInt32 {
+        // Keep in sync with WM_IOS_LANG_* in wm_ios_engine.h.
+        case spanish = 0, english = 1, french = 2
+
+        func accepts(_ character: Character) -> Bool {
+            if WMSuggestionPolicy.latinLetters.contains(character) { return true }
+            switch self {
+            case .spanish: return WMSuggestionPolicy.spanishLetters.contains(character)
+            case .english: return false
+            case .french: return WMSuggestionPolicy.frenchLetters.contains(character)
+            }
+        }
+    }
+
+    private static let latinLetters = Set("abcdefghijklmnopqrstuvwxyz")
+    private static let spanishLetters = Set("ñáéíóúü")
+    private static let frenchLetters = Set("àâæçéèêëîïôœùûüÿ")
     private static let rightBoundaries = Set(".,;:!?¡¿")
 
     static func token(before: String?, after: String?, selection: String?) -> String? {
@@ -34,7 +50,8 @@ enum WMSuggestionPolicy {
     // Unknown right context is never interpreted as the end of the document.
     // For explicit completion only, an unknown right side permits adding a suffix without deletion.
     static func snapshot(after: @autoclosure () -> String?, selection: @autoclosure () -> String?,
-                         before: @autoclosure () -> String?, purpose: WMContextPurpose) -> Snapshot? {
+                         before: @autoclosure () -> String?, purpose: WMContextPurpose,
+                         language: Language = .spanish) -> Snapshot? {
         guard selection()?.isEmpty != false else { return nil }
         let right = after()
         switch purpose {
@@ -48,7 +65,7 @@ enum WMSuggestionPolicy {
         guard tail.count >= 2, tail.count <= 32 else { return nil }
         let token = String(tail.reversed())
         let key = token.precomposedStringWithCanonicalMapping.lowercased()
-        guard key.allSatisfy({ spanishLetters.contains($0) }) else { return nil }
+        guard key.allSatisfy({ language.accepts($0) }) else { return nil }
         return Snapshot(token: token, atEnd: right?.isEmpty == true, appendOnly: right == nil)
     }
 

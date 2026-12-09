@@ -13,6 +13,7 @@ on:
       - 'ios/Engine/stage-source.sh'
       - 'ios/Engine/KeyboardBridge.xcconfig'
       - 'ios/Engine/prepare-es.sh'
+      - 'ios/Engine/prepare-extra.sh'
       - 'ios/Engine/src/**'
       - 'ios/Engine/include/**'
       - 'app/src/main/assets/layouts/es_latam.wmlayout.json'

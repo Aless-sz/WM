@@ -39,6 +39,12 @@ int32_t wm_ios_es_has_dictionary(void);
 int32_t wm_ios_es_query(uint32_t mode, const uint8_t *input, size_t input_len,
                         size_t limit, uint8_t *output, size_t capacity);
 
+/* Each query uses only its selected embedded corpus, never a different language. */
+enum { WM_IOS_LANG_ES = 0, WM_IOS_LANG_EN = 1, WM_IOS_LANG_FR = 2 };
+int32_t wm_ios_has_dictionary(uint32_t language);
+int32_t wm_ios_query(uint32_t language, uint32_t mode, const uint8_t *input,
+                     size_t input_len, size_t limit, uint8_t *output, size_t capacity);
+
 enum { WM_IOS_GLIDE_MAX_POINTS = 128, WM_IOS_GLIDE_MAX_KEYS = 40,
        WM_IOS_GLIDE_OUTPUT_CAPACITY = 386 };
 

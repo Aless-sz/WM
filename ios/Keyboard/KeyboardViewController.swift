@@ -232,7 +232,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var glideAllowed: Bool {
         guard WMNativeSuggestions.available, !showingSettings, !showingEmoji, !shifted else { return false }
         let proxy = textDocumentProxy
-        return WMGlideSession.allowsCapture(optedIn: glideOptIn, spanish: language.hasLocalDictionary,
+        return WMGlideSession.allowsCapture(optedIn: glideOptIn, spanish: language == .esLatam,
                     normalField: proxy.keyboardType == .default, secure: proxy.isSecureTextEntry == true,
                     letterLayer: !symbols)
     }
@@ -326,14 +326,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     private func currentToken(for purpose: WMContextPurpose) -> WMSuggestionPolicy.Snapshot? {
         let options = WMLocalWritingOptions(suggestions: suggestionsEnabled, correction: correctionEnabled)
-        guard language.hasLocalDictionary, options.enables(purpose), WMNativeSuggestions.available, !symbols, !showingSettings, !showingEmoji else { return nil }
+        guard options.enables(purpose), WMNativeSuggestions.available(for: language.suggestionLanguage), !symbols, !showingSettings, !showingEmoji else { return nil }
         let proxy = textDocumentProxy
         guard proxy.keyboardType == .default, proxy.isSecureTextEntry != true,
               proxy.autocorrectionType != .no else { return nil }
         return WMSuggestionPolicy.snapshot(after: proxy.documentContextAfterInput,
                                            selection: proxy.selectedText,
                                            before: proxy.documentContextBeforeInput,
-                                           purpose: purpose)
+                                           purpose: purpose,
+                                           language: language.suggestionLanguage)
     }
 
     private func clearSuggestions() {
@@ -346,7 +347,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private func refreshSuggestions() {
         clearSuggestions()
         guard let bar = suggestionBar, let context = currentToken(for: .suggestions) else { return }
-        let candidates = WMNativeSuggestions.candidates(for: context.token).filter {
+        let candidates = WMNativeSuggestions.candidates(for: context.token, language: language.suggestionLanguage).filter {
             !context.appendOnly || WMSuggestionPolicy.explicitSuffix($0, to: context) != nil
         }
         guard !candidates.isEmpty else { return }
@@ -356,7 +357,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             bar.addArrangedSubview(button(candidate, accessibilityLabel: "Sugerencia: " + candidate,
                                                  identifier: "wm.k.suggestion." + candidate) { [weak self] in
                 guard let self, let live = self.currentToken(for: .suggestions),
-                      WMNativeSuggestions.candidates(for: live.token).contains(candidate) else { return }
+                      WMNativeSuggestions.candidates(for: live.token, language: self.language.suggestionLanguage).contains(candidate) else { return }
                 if live.appendOnly {
                     guard let suffix = WMSuggestionPolicy.explicitSuffix(candidate, to: live) else { return }
                     self.editDocument { self.textDocumentProxy.insertText(suffix) }
@@ -676,7 +677,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             actions.heightAnchor.constraint(equalToConstant: 36).isActive = true
             return
         }
-        if glideAllowed || (language.hasLocalDictionary && suggestionsEnabled && WMNativeSuggestions.available) {
+        if glideAllowed || (suggestionsEnabled && WMNativeSuggestions.available(for: language.suggestionLanguage)) {
             let suggestions = UIStackView()
             suggestions.spacing = 4
             suggestions.distribution = .fillEqually
@@ -820,7 +821,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     private func renderLanguageSettings(offset: CGPoint?) {
         let rows: [UIView] = WMKeyboardLanguage.allCases.map { choice in
-            let title = choice.title + (choice.hasLocalDictionary ? "" : " · sin diccionario")
+            let title = choice.title + (WMNativeSuggestions.available(for: choice.suggestionLanguage) ? "" : " · sin diccionario")
             let row = button(title, identifier: "wm.k.language." + choice.rawValue) { [weak self] in
                 self?.switchLayout(to: choice)
                 self?.persist()
@@ -981,7 +982,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let proxy = textDocumentProxy
         if let context = currentToken(for: .correction),
            let replacement = WMSuggestionPolicy.conservativeCorrection(
-                context.token, candidates: WMNativeSuggestions.candidates(for: context.token, correctionsOnly: true)
+                context.token, candidates: WMNativeSuggestions.candidates(for: context.token, language: language.suggestionLanguage, correctionsOnly: true)
            ) {
             editDocument {
                 for _ in context.token { proxy.deleteBackward() }

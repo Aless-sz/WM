@@ -8,7 +8,7 @@ case "$stage/" in "$root/"*) echo "Use a separate temporary directory" >&2; exit
 if [[ -n "$(ls -A "$stage")" ]]; then echo "Stage directory must be empty" >&2; exit 1; fi
 mkdir -p "$stage/ios/Engine" "$stage/native" "$stage/app/src/main/assets/dictionaries"
 # Compile in a plain snapshot rather than asking Cargo to scan sparse Git metadata.
-for entry in Cargo.toml Cargo.lock build.rs src include tests prepare-es.sh; do
+for entry in Cargo.toml Cargo.lock build.rs src include tests prepare-es.sh prepare-extra.sh; do
   cp -R "$root/ios/Engine/$entry" "$stage/ios/Engine/"
 done
 cp -R "$root/native/wm-engine" "$stage/native/"

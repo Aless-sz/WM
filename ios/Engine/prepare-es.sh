@@ -19,6 +19,6 @@ verify() {
 verify "$archive" c203113f35c7b5af589051360759b892f8895cbad27027fbb726c71d0eb93745
 gzip -cd < "$archive" > "$tmp/es_aosp.txt"
 verify "$tmp/es_aosp.txt" 7c0ad64e7b86235e90fb045a82dbb9c0d2256fc9f8a5eba9f42734c521c096a8
-unset WM_IOS_ES_DICT
+unset WM_IOS_ES_DICT WM_IOS_EN_DICT WM_IOS_FR_DICT
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 cargo run --locked --manifest-path "$here/Cargo.toml" --bin pack_aosp -- "$tmp/es_aosp.txt" "$out"

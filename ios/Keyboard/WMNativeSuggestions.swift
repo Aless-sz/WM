@@ -3,22 +3,24 @@ import WMIosEngine
 #endif
 
 enum WMNativeSuggestions {
-    static let available: Bool = {
+    static var available: Bool { available(for: .spanish) }
+
+    static func available(for language: WMSuggestionPolicy.Language) -> Bool {
         #if WM_RUST_ENGINE
-        return wm_ios_es_has_dictionary() != 0
+        return wm_ios_has_dictionary(language.rawValue) != 0
         #else
         return false
         #endif
-    }()
+    }
 
-    static func candidates(for token: String, correctionsOnly: Bool = false) -> [String] {
+    static func candidates(for token: String, language: WMSuggestionPolicy.Language = .spanish, correctionsOnly: Bool = false) -> [String] {
         #if WM_RUST_ENGINE
         let bytes = Array(token.utf8)
         func lookup(_ mode: UInt32) -> [String] {
             var result = [UInt8](repeating: 0, count: 387)
             let written = bytes.withUnsafeBufferPointer { input in
                 result.withUnsafeMutableBufferPointer { output in
-                    wm_ios_es_query(mode, input.baseAddress, input.count, 3, output.baseAddress, output.count)
+                    wm_ios_query(language.rawValue, mode, input.baseAddress, input.count, 3, output.baseAddress, output.count)
                 }
             }
             guard written > 0, Int(written) <= result.count else { return [] }

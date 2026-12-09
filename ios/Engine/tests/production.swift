@@ -2,6 +2,12 @@
 struct ProductionBridgeTests {
     static func main() {
         precondition(WMNativeSuggestions.available, "AOSP corpus unavailable")
+        precondition(WMNativeSuggestions.available(for: .english) && WMNativeSuggestions.available(for: .french))
+        precondition(WMNativeSuggestions.candidates(for: "Helicopt", language: .english).contains("Helicopter"))
+        precondition(WMNativeSuggestions.candidates(for: "Écol", language: .french).contains("École"))
+        precondition(WMNativeSuggestions.candidates(for: "écol", language: .english).isEmpty)
+        precondition(WMNativeSuggestions.candidates(for: "école", language: .french, correctionsOnly: true).isEmpty)
+        print("PASS: original English and French production dictionaries over Swift/Rust ABI")
         let complete = WMNativeSuggestions.candidates(for: "graci")
         precondition(complete.contains("gracias") && complete.count <= 3)
         precondition(WMNativeSuggestions.candidates(for: "Maña").contains("Mañana"))

@@ -20,7 +20,12 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/wm-ios-rust.XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 bash "$engine/stage-source.sh" "$work/source"
 CARGO_TARGET_DIR="$work/target" bash "$work/source/ios/Engine/prepare-es.sh" "$work/es_aosp.wmdict"
+for locale in en fr; do
+  CARGO_TARGET_DIR="$work/target" bash "$work/source/ios/Engine/prepare-extra.sh" "$locale" "$work/${locale}_aosp.wmdict"
+done
 export WM_IOS_ES_DICT="$work/es_aosp.wmdict"
+export WM_IOS_EN_DICT="$work/en_aosp.wmdict"
+export WM_IOS_FR_DICT="$work/fr_aosp.wmdict"
 export SDKROOT
 SDKROOT=$(xcrun --sdk "$sdk" --show-sdk-path)
 export IPHONEOS_DEPLOYMENT_TARGET=16.0

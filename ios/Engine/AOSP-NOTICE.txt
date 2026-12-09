@@ -1,9 +1,10 @@
-Spanish word list from AOSP LatinIME.
+Spanish, English (US), and French word lists from AOSP LatinIME.
 Copyright (C) The Android Open Source Project.
 Licensed under the Apache License, Version 2.0 (apache-2.0.txt).
-Upstream dictionary: platform/packages/inputmethods/LatinIME/dictionaries/es_wordlist.combined.gz.
+Upstream dictionary: platform/packages/inputmethods/LatinIME/dictionaries/{es,en_US,fr}_wordlist.combined.gz.
 Imported and re-encoded by WM Keyboard:
 https://github.com/wasi-master/wmkeyboard-data/blob/801f31a4e314999b586ca6f5162396f65de17bc0/NOTICE
-WM-iOS changes: NFC/lowercase keys, Spanish letter filter, normalized deduplication,
-first 50,000 accepted entries in original rank order, and conversion to WMDC.
+WM-iOS changes: NFC/lowercase keys, locale-specific single-word alphabet filters, normalized deduplication,
+original rank order, and conversion to WMDC. Limits: 50,000 Spanish entries,
+30,000 English (US) entries, and 45,000 French entries.
 This is generic Spanish, not a dedicated Chilean or Latin American corpus.
