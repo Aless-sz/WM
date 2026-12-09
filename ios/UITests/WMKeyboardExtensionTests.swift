@@ -174,32 +174,51 @@ final class WMKeyboardExtensionTests: XCTestCase {
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         settings.launch()
         XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 10))
-        func row(_ predicate: NSPredicate) -> XCUIElement? {
-            for query in [settings.cells, settings.buttons, settings.staticTexts] {
-                let element = query.matching(predicate).firstMatch
-                if element.exists && element.isHittable { return element }
+        // Settings can expose both a Button and a virtualized Cell with the
+        // same label. Querying Cell.isHittable can throw before fallback, so
+        // use the positive bounds of the currently visible matching control.
+        func visibleRow(_ predicate: NSPredicate) -> CGRect? {
+            let viewport = settings.frame.insetBy(dx: 8, dy: 42)
+            for query in [settings.buttons, settings.staticTexts, settings.cells] {
+                for item in query.matching(predicate).allElementsBoundByIndex {
+                    let bounds = item.frame
+                    guard !bounds.isNull, !bounds.isInfinite, !bounds.isEmpty else { continue }
+                    let visible = bounds.intersection(viewport)
+                    if !visible.isNull && visible.width >= min(bounds.width, 24) &&
+                        visible.height >= min(bounds.height, 24) {
+                        return visible
+                    }
+                }
             }
             return nil
         }
-        func show(_ predicate: NSPredicate, _ name: String) throws -> XCUIElement {
-            for _ in 0..<8 {
-                if let visible = row(predicate) { return visible }
-                settings.swipeUp()
+        func show(_ predicate: NSPredicate, _ name: String) throws -> CGRect {
+            for direction in [true, false] {
+                for _ in 0..<7 {
+                    if let visible = visibleRow(predicate) { return visible }
+                    if direction { settings.swipeUp() } else { settings.swipeDown() }
+                }
             }
             print(settings.debugDescription)
-            return try XCTUnwrap(nil as XCUIElement?, "Settings did not show \(name)")
+            return try XCTUnwrap(nil as CGRect?, "Settings did not show \(name)")
+        }
+        func tap(_ predicate: NSPredicate, _ name: String) throws {
+            let visible = try show(predicate, name)
+            let origin = settings.frame.origin
+            settings.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: visible.midX - origin.x, dy: visible.midY - origin.y)).tap()
         }
         let general = NSPredicate(format: "label IN %@", ["General"])
         let keyboard = NSPredicate(format: "label IN %@", ["Keyboard", "Teclado"])
         let list = NSPredicate(format: "label BEGINSWITH[c] %@ OR label BEGINSWITH[c] %@", "Keyboards", "Teclados")
         let add = NSPredicate(format: "label BEGINSWITH[c] %@ OR label BEGINSWITH[c] %@", "Add New Keyboard", "Añadir nuevo teclado")
         let wm = NSPredicate(format: "label MATCHES[c] %@", ".*WM[- –—]Aless.*")
-        try show(general, "General").tap()
-        try show(keyboard, "Keyboard").tap()
-        try show(list, "Keyboards").tap()
-        if row(wm) == nil {
-            try show(add, "Add New Keyboard").tap()
-            try show(wm, "WM-Aless entry").tap()
+        try tap(general, "General")
+        try tap(keyboard, "Keyboard")
+        try tap(list, "Keyboards")
+        if visibleRow(wm) == nil {
+            try tap(add, "Add New Keyboard")
+            try tap(wm, "WM-Aless entry")
         }
         _ = try show(wm, "enabled WM-Aless")
         print("WM VERIFIED: WM-Aless visible in system keyboard list; Full Access not enabled.")
