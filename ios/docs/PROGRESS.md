@@ -56,3 +56,9 @@ Paridad visual completa, pantallas de ajustes, integración Rust, diccionarios, 
 | Ramas Android verificadas | |
 
 Estados permitidos: VERIFICADO, CÓDIGO ESCRITO, EN CURSO, FALLIDO, BLOQUEADO, NO EJECUTADO. Nunca reemplazar evidencia por afirmaciones de éxito.
+
+### 2026-12-09 · Validación inicial de 0.2 (etapa A)
+
+Partida `cb57f87557c952185a8c5505e8e98d037c480ac1`. El código iOS coincide con `ea85cb8`. Consultadas las referencias mediante `git ls-remote --heads`, Main-WM, WM-Aless y WM-Testing siguen en `8fec63065cfb119b59cfb3848b82443821103695`. Trabajo en WM-iOS. Las referencias Android se consultan solo como metadatos.
+
+En Linux x86_64, Swift 6.1.3 compiló la política original con `swiftc WMEditingPolicy.swift main.swift -o baseline && ./baseline`. Pasaron las tres comprobaciones iniciales de puntuación con datos ficticios (letra acentuada al final, dígito y contexto posterior desconocido), salida 0. Xcode y UIKit requieren macOS. Se añade el flujo «WM iOS» para ejecutar XcodeGen y el build de simulador sobre el prototipo original en el runner estándar macos-15 del repositorio público. Resultado de Xcode pendiente. Identificar el commit con `git log -1 --format=%H --grep='Validate the original iOS prototype'`; siguiente comprobación: `gh run list --branch WM-iOS --workflow wm-ios.yml`.

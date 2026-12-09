@@ -1,0 +1,31 @@
+name: WM iOS
+on:
+  push:
+    branches: [WM-iOS]
+    paths:
+      - '.github/workflows/wm-ios.yml'
+      - 'ios/project.yml'
+      - 'ios/App/**'
+      - 'ios/Keyboard/**'
+      - 'app/src/main/assets/layouts/es_latam.wmlayout.json'
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ios
+            app/src/main/assets/layouts
+      - run: |
+          xcodebuild -version
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen --version
+      - working-directory: ios
+        run: |
+          xcodegen generate
+          xcodebuild -project WMAless.xcodeproj -scheme WMAless -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
