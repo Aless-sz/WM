@@ -206,3 +206,7 @@ La [primera sonda](https://github.com/Aless-sz/WM/actions/runs/48448178222/job/1
 ### Escritura actual verificada en SE 3
 
 La [comparación A/B](https://github.com/Aless-sz/WM/actions/runs/48471983141) confirma dos escrituras de ñ con reapertura en el SE 3 actual. En 14 Pro, la base escribió una ñ pese al falso negativo del waiter; la versión actual inició su proceso, pero no mostró controles utilizables ni escribió en ese intento. `c3b75cd` corrige la comprobación tardía y refuerza la detección de foco y geometría; verificación 14 Pro pendiente. Autocorrección, privacidad, inglés y búsqueda no probados en esta matriz.
+
+### Escritura del 14 Pro aprobada en la sonda corregida
+
+[Activación (14 Pro nuevo, iOS 26.2)](https://github.com/Aless-sz/WM/actions/runs/48475831686/job/148911036774): dos inserciones de ñ, incluida segunda con relanzamiento del contenedor. En la primera se confirmó el valor exacto en una lectura fresca pese al deadline de XCTest. Sigue pendiente repetir las funciones individuales (autocorrección, privacidad de campos, inglés y búsqueda de emojis) sin suite completa.
