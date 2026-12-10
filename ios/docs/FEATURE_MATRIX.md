@@ -230,3 +230,7 @@ En [14 Pro simulado](https://github.com/Aless-sz/WM/actions/runs/48550295753/job
 ### Verificación dirigida del 10 de diciembre · `639a4a8`
 
 [Política Swift: 150/150](https://github.com/Aless-sz/WM/actions/runs/48571704308/job/149241182961). [AMOLED](https://github.com/Aless-sz/WM/actions/runs/48571704370/job/149241183227) quedó bloqueado en la selección por el globo, no por la galería. [Campos](https://github.com/Aless-sz/WM/actions/runs/48571704370/job/149241184090): URL agotó el tiempo; correo perdió el elemento de accesibilidad remoto; contraseña no confirmó la entrega al teclado del sistema. No se elevó el estado funcional de ninguno. La composición local permanece en diseño y no altera los controles vigentes.
+
+### 10 de diciembre · Resultado del control individual
+
+[Control SE 3](https://github.com/Aless-sz/WM/actions/runs/48597270952): bloqueado antes de compilar por asignación del runner macOS. [Política Swift 150/150](https://github.com/Aless-sz/WM/actions/runs/48597270886/job/149333282571). La sonda AMOLED y el rechazo de su flag fuera de Debug/simulador están en el código; no se validaron con Xcode. Sin cambio en la cobertura de campos privados.
