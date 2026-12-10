@@ -44,3 +44,7 @@ Se colocaron los círculos detrás de los botones Material mediante vistas herma
 ### AMOLED: captura no obtenida
 
 El [retest en iPhone 14 Pro](https://github.com/Aless-sz/WM/actions/runs/48560544766/job/149201383013) ejecutó WM-Aless y buscó «Todo negro», pero perdió esa tarjeta en la jerarquía de accesibilidad. No hay capturas comparables de AMOLED con fila numérica en este commit; la solución de capas no se da por verificada visualmente.
+
+### Captura del 10 de diciembre · `639a4a8`
+
+El [caso AMOLED en iPhone 14 Pro/iOS 26.2](https://github.com/Aless-sz/WM/actions/runs/48571704370/job/149241183227) no alcanzó la galería: XCTest agotó el tiempo al consultar el menú de teclados del sistema. La extensión sí inició y registró un primer layout. Sin capturas verificables de letras, símbolos o barra clara; no se afirma render de iconos corregidos, fila numérica ni alternativos en AMOLED. La próxima captura debe separarse del recorrido de la galería y conservar una primera imagen apenas se verifique la extensión en pantalla.
