@@ -32,3 +32,7 @@ El perfil real del simulador fue iPhone 14 Pro, iOS 26.2 (no fallback), PNG nati
 ## Cierre del perfil iPhone 14 Pro para `b8109d5`
 
 El [último job](https://github.com/Aless-sz/WM/actions/runs/48438177874/job/148782447674) no mostró un control visible de WM-Aless tras el cambio de teclado y no produjo capturas de la extensión. No se completó la comparación actual de letras, símbolos, emoji/búsqueda ni herramientas con Android. El siguiente control visual será una captura del selector y otra de la extensión activa tras una pulsación de prueba, antes de medir geometría o probar los paneles.
+
+### Evidencia de la comparación A/B
+
+[SE 3 actual](https://github.com/Aless-sz/WM/actions/runs/48471983141/job/148898216504): capturas reales de dos escrituras muestran ESP, caracteres secundarios de esquina, teclas redondeadas y globo. Los círculos de la barra se ven sin glifos; la captura no acredita fidelidad de iconos. No se evaluaron símbolos, temas ni otras pantallas del teclado en esta sonda. [14 Pro actual](https://github.com/Aless-sz/WM/actions/runs/48471983141/job/148898216257): la captura final muestra el panel sin teclado ni cursor; no sirve para medir geometría final ni compararlo con Android.
