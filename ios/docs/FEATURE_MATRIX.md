@@ -222,3 +222,7 @@ La [comparación A/B](https://github.com/Aless-sz/WM/actions/runs/48471983141) c
 ### Diagnóstico del contexto de corrección
 
 En [14 Pro simulado](https://github.com/Aless-sz/WM/actions/runs/48550295753/job/149165180116), iOS devolvió `nil` a la derecha y WM-Aless evitó reemplazar texto. Rust independiente devolvió exclusivamente `gracias`; positivo UI no aprobado. Se conserva la política conservadora. Los tres campos tienen pruebas independientes, pero aún pendientes de entrar y escribir en ellos de forma verificable.
+
+### Revalidación limitada por XCTest
+
+[AMOLED](https://github.com/Aless-sz/WM/actions/runs/48560544766/job/149201383013): ningún resultado visual, porque XCTest perdió la tarjeta al buscarla en la galería. [Campos especializados y contraseña](https://github.com/Aless-sz/WM/actions/runs/48560544766/job/149201383803): cero ejecutados por error AX de arranque de XCTest. No se modificaron políticas de campo ni se publicó nada.
