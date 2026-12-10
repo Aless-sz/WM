@@ -348,3 +348,8 @@ No se observó un crash en las muestras/registro; RSS del simulador, no pico ni 
 
 - `c3b75cd`: solo XCTest. Si la espera expira, la comprobación acepta solo una lectura fresca e idéntica de un campo existente. La detección acepta un control propio del teclado o su tecla «a» dentro del viewport; la escritura exige siempre las pulsaciones y el valor exacto. Se permite un reenfoque separado después de elegir WM-Aless si el sistema ocultó el teclado y aún no aparece un control. Se imprimen marcos del host y controles si falla.
 - [Retest dirigido en 14 Pro limpio](https://github.com/Aless-sz/WM/actions/runs/48475831686), no suite completa.
+
+## 2026-12-10 · retest 14 Pro aprobado
+
+- [`c3b75cd`, iPhone 14 Pro nuevo, iOS 26.2](https://github.com/Aless-sz/WM/actions/runs/48475831686/job/148911036774): activación, primera ñ, relanzamiento del contenedor y segunda ñ aprobadas. El reenfoque separado se ejecutó después de intentar seleccionar WM-Aless. La primera inserción activó la corrección de falso negativo: una lectura fresca confirmó exactamente ñ tras el deadline. Segunda inserción confirmada de forma independiente tras reabrir.
+- PID observado 38082, render y `viewDidAppear` antes y después de reabrir, sin cierre inesperado documentado. Mayor muestra RSS: 162.436 KiB (≈159 MiB; no pico ni iPhone real). El log de 393 × 852 pt es la vista raíz transitoria, no altura final. Se generaron capturas de las transiciones, primera escritura y reapertura. No se lanzó la suite completa.
