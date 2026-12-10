@@ -354,6 +354,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
     private func verifySpecializedField(_ role: String, label: String) throws {
         let (app, _) = try openHost()
         try writingOptions(suggestions: true, correction: true, in: app)
+        try dismissBeforeChangingHostField(in: app)
         let field = element("wm.test." + role, in: app)
         try reveal(field, in: app)
         try tapVisible(field, in: app)
@@ -374,6 +375,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
 
     func test17SecureFieldUsesOnlySystemKeyboard() throws {
         let (app, _) = try openHost()
+        try dismissBeforeChangingHostField(in: app)
         let secure = app.secureTextFields["wm.test.secure"].firstMatch
         try reveal(secure, in: app)
         try tapVisible(secure, in: app)
@@ -389,6 +391,12 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertEqual(mask.count, dummy.count)
         XCTAssertTrue(mask.allSatisfy { "•●*".contains($0) }, "Expected only masking characters")
         snapshot("SECURE", activity: "iOS system keyboard and masked fictitious input")
+    }
+
+    private func dismissBeforeChangingHostField(in app: XCUIApplication) throws {
+        let marker = button("wm.k.hide", in: app)
+        try tapVisible(marker, in: app)
+        assertMissing(marker, "Keyboard did not dismiss before focusing another host field")
     }
 
     func test18AMOLEDKeyboardEvidence() throws {
@@ -601,8 +609,10 @@ final class WMKeyboardExtensionTests: XCTestCase {
     private func tapVisible(_ item: XCUIElement, in app: XCUIApplication) throws {
         let onScreen = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in self.canTap(item, in: app) },
                                                  object: nil)
-        guard XCTWaiter.wait(for: [onScreen], timeout: 6) == .completed,
-              canTap(item, in: app) else {
+        let result: XCTWaiter.Result = canTap(item, in: app) ? .completed : XCTWaiter.wait(for: [onScreen], timeout: 8)
+        // A slow remote AX fetch can time out even though a fresh frame is
+        // already fully inside the viewport. Never tap an unverified frame.
+        guard (result == .completed || result == .timedOut), canTap(item, in: app) else {
             let location = item.exists ? String(describing: item.frame) : "unavailable"
             _ = try XCTUnwrap(nil as XCUIElement?, "Control outside app viewport: \(item.identifier) \(location)")
             return

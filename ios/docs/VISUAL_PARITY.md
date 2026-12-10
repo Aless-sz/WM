@@ -36,3 +36,7 @@ El [último job](https://github.com/Aless-sz/WM/actions/runs/48438177874/job/148
 ### Evidencia de la comparación A/B
 
 [SE 3 actual](https://github.com/Aless-sz/WM/actions/runs/48471983141/job/148898216504): capturas reales de dos escrituras muestran ESP, caracteres secundarios de esquina, teclas redondeadas y globo. Los círculos de la barra se ven sin glifos; la captura no acredita fidelidad de iconos. No se evaluaron símbolos, temas ni otras pantallas del teclado en esta sonda. [14 Pro actual](https://github.com/Aless-sz/WM/actions/runs/48471983141/job/148898216257): la captura final muestra el panel sin teclado ni cursor; no sirve para medir geometría final ni compararlo con Android.
+
+### Validación de barra circular y AMOLED
+
+Se colocaron los círculos detrás de los botones Material mediante vistas hermanas. [El caso AMOLED](https://github.com/Aless-sz/WM/actions/runs/48550295753/job/149165179708) alcanzó fila numérica pero se detuvo intentando reabrir Ajustes; no produjo capturas válidas. No declarar corrección visual ni equivalencia con Android hasta revisar letras y símbolos reales.

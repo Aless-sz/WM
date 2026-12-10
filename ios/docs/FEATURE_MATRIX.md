@@ -218,3 +218,7 @@ La [comparación A/B](https://github.com/Aless-sz/WM/actions/runs/48471983141) c
 ### Estado tras la segunda prueba de ajustes de escritura
 
 [Retest 03/10](https://github.com/Aless-sz/WM/actions/runs/48489472298/job/148956524258): ajuste activado; **03 falló funcionalmente**, dejó `gracais ` sin corregir. **10** pasó el gesto de ocultar pero se bloqueó antes de escribir en URL y no alcanzó campo seguro. No certificar autocorrección ni privacidad de campos en este resultado. Inglés y búsqueda local de emojis mantienen la validación anterior.
+
+### Diagnóstico del contexto de corrección
+
+En [14 Pro simulado](https://github.com/Aless-sz/WM/actions/runs/48550295753/job/149165180116), iOS devolvió `nil` a la derecha y WM-Aless evitó reemplazar texto. Rust independiente devolvió exclusivamente `gracias`; positivo UI no aprobado. Se conserva la política conservadora. Los tres campos tienen pruebas independientes, pero aún pendientes de entrar y escribir en ellos de forma verificable.
