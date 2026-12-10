@@ -1,4 +1,4 @@
-name: WM iOS app-only llama.cpp compile pilot
+name: WM iOS app-only llama.cpp pilot
 on:
   push:
     branches: [WM-iOS]
@@ -9,9 +9,9 @@ on:
 permissions:
   contents: read
 jobs:
-  compile-only:
+  pilot:
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -58,7 +58,7 @@ jobs:
             /include/
             /src/
             /vendor/
-      - name: Compile and inspect unsigned container and keyboard
+      - name: Verify app-only linkage and run simulator CPU startup probe
         env:
           VARIANT: ${{ matrix.variant }}
           ARCH: ${{ matrix.arch }}

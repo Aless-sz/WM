@@ -60,6 +60,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var draggingSpace = false
     private var cursorDrag = true
     private var toolbarOrder = WMToolbarOrder()
+    private var toolboxOrder = WMToolboxOrder()
     private var swipeToHide = true
     private var numberRow = false
     private var hideSwipe: UISwipeGestureRecognizer?
@@ -76,7 +77,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var strongerKeyContrast = false
     private var animateKeys = true
     private var punctuationSpace = true
-    private enum SettingsPanel { case root, toolbox, toolboxCalculator, toolboxCursor, toolbar, themes, themeEditor, dimensions, writing, language }
+    private enum SettingsPanel { case root, toolbox, toolboxOrder, toolboxCalculator, toolboxCursor, toolbar, themes, themeEditor, themeRGB, dimensions, writing, language }
     private var settingsPanel = SettingsPanel.root
     private var confirmingToolbarReset = false
     private var showingSettings = false
@@ -96,6 +97,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(glideOptIn, forKey: "wm.glideOptIn")
         prefs.set(language.rawValue, forKey: "wm.keyboardLanguage")
         prefs.set(toolbarOrder.order.map { $0.rawValue }, forKey: "wm.toolbarOrder")
+        prefs.set(toolboxOrder.stored, forKey: "wm.toolboxOrder")
         prefs.set(toolbarOrder.active.map { $0.rawValue }, forKey: "wm.toolbarEnabled")
         prefs.set(swipeToHide, forKey: "wm.swipeToHide")
         prefs.set(numberRow, forKey: "wm.numberRow")
@@ -133,6 +135,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                                   "wm.animation": true, "wm.cornerHints": true, "wm.punctuationSpace": true, "wm.cursorDrag": true, "wm.toolbarCursorArrows": true, "wm.numberRow": false, "wm.swipeToHide": true])
         glideOptIn = prefs.bool(forKey: "wm.glideOptIn")
         cursorDrag = prefs.bool(forKey: "wm.cursorDrag")
+        toolboxOrder = WMToolboxOrder(stored: prefs.stringArray(forKey: "wm.toolboxOrder"))
         toolbarOrder = WMToolbarOrder(order: prefs.stringArray(forKey: "wm.toolbarOrder"),
                                       enabled: prefs.stringArray(forKey: "wm.toolbarEnabled"),
                                       legacyCursor: prefs.bool(forKey: "wm.toolbarCursorArrows"))
@@ -518,11 +521,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         face.isUserInteractionEnabled = false
         face.translatesAutoresizingMaskIntoConstraints = false
         let toolRadius = shapeOverrides.radius(for: .tool, baseKeyRadius: corners.radius)
-        if toolRadius > 0, let colors = themeOverrides[.toolbar].colors, let button = control as? UIButton {
+        if toolRadius > 0, let colors = themeOverrides.colors(for: .toolbar), let button = control as? UIButton {
             button.tintColor = colors.ink
             button.setTitleColor(colors.ink, for: .normal)
         }
-        face.backgroundColor = themeOverrides[.toolbar].colors?.fill ?? palette?.toolFill ?? (dark ? UIColor(white: 0.15, alpha: 1) : UIColor(white: 0.91, alpha: 1))
+        face.backgroundColor = themeOverrides.colors(for: .toolbar)?.fill ?? palette?.toolFill ?? (dark ? UIColor(white: 0.15, alpha: 1) : UIColor(white: 0.91, alpha: 1))
         face.layer.cornerRadius = CGFloat(toolRadius)
         face.isHidden = toolRadius == 0
         control.insertSubview(face, at: 0)
@@ -608,7 +611,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         stack.axis = .vertical
         stack.spacing = CGFloat(sizing.rowGap)
         stack.translatesAutoresizingMaskIntoConstraints = false
-        view.backgroundColor = themeOverrides[.board].colors?.fill ?? palette?.board ?? (dark ? UIColor(white: 0.12, alpha: 1) : UIColor(white: 0.86, alpha: 1))
+        view.backgroundColor = themeOverrides.colors(for: .board)?.fill ?? palette?.board ?? (dark ? UIColor(white: 0.12, alpha: 1) : UIColor(white: 0.86, alpha: 1))
         view.addSubview(stack)
         let inset = CGFloat(sizing.edgeInset(availableWidth: Double(view.bounds.width)))
         let left = stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: inset)
@@ -628,11 +631,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let backID = nested ? "wm.k.settings.back" : (showingSettings ? "wm.k.done" : "wm.k.settings")
         let settingsControl = button(backTitle, identifier: backID, icon: showingSettings ? nil : "gearshape") { [weak self] in
             guard let self else { return }
-            let fromTool = self.settingsPanel == .toolboxCalculator || self.settingsPanel == .toolboxCursor
+            let fromTool = self.settingsPanel == .toolboxCalculator || self.settingsPanel == .toolboxCursor || self.settingsPanel == .toolboxOrder
             if !nested || self.settingsPanel == .toolbox { self.showingSettings.toggle() }
             self.confirmingToolbarReset = false
             self.settingsScroll = nil
-            self.settingsPanel = fromTool ? .toolbox : .root
+            self.settingsPanel = fromTool ? .toolbox : (self.settingsPanel == .themeRGB ? .themeEditor : .root)
             self.showingEmoji = false
             self.render()
         }
@@ -683,7 +686,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         stack.addArrangedSubview(toolbar)
         toolbar.heightAnchor.constraint(equalToConstant: showingSettings ? 36 : 40).isActive = true
         if showingSettings {
-            if settingsPanel == .toolbox || settingsPanel == .toolboxCalculator || settingsPanel == .toolboxCursor {
+            if settingsPanel == .toolbox || settingsPanel == .toolboxCalculator || settingsPanel == .toolboxCursor || settingsPanel == .toolboxOrder {
                 renderToolbox(offset: settingsOffset)
                 return
             }
@@ -693,6 +696,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             }
             if settingsPanel == .themes {
                 renderThemeGallery(offset: settingsOffset)
+                return
+            }
+            if settingsPanel == .themeRGB {
+                renderThemeRGBEditor(offset: settingsOffset)
                 return
             }
             if settingsPanel == .language {
@@ -863,7 +870,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 case nil: colorRole = .letters
                 default: colorRole = nil
                 }
-                if let colorRole, let colors = themeOverrides[colorRole].colors {
+                if let colorRole, let colors = themeOverrides.colors(for: colorRole) {
                     b.backgroundColor = colors.fill
                     b.setTitleColor(colors.ink, for: .normal)
                     b.tintColor = colors.ink
@@ -949,6 +956,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         refreshSuggestions()
     }
     private func renderToolbox(offset: CGPoint?) {
+        if settingsPanel == .toolboxOrder {
+            renderToolboxOrder(offset: offset)
+            return
+        }
         if settingsPanel == .toolboxCalculator, allowsEmoji {
             let calculator = WMKeyboardCalculatorView(
                 ink: palette?.text ?? (dark ? UIColor.white : UIColor.black),
@@ -986,41 +997,82 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             addSettingsScroll([toolboxRow([left, right]), toolboxRow([wordLeft, wordRight])], offset: offset)
             return
         }
-        var tools: [UIView] = []
-        if allowsEmoji {
-            tools.append(toolboxTile("Emojis", icon: "face.smiling", id: "emoji") { [weak self] in
-                guard let self, self.allowsEmoji else { return }
-                self.settingsPanel = .root
-                self.showingSettings = false
-                self.showingEmoji = true
-                self.shifted = false
-                self.render()
-            })
-            tools.append(toolboxTile("Calculadora", icon: "plus.forwardslash.minus", id: "calculator") { [weak self] in
-                guard let self, self.allowsEmoji else { return }
-                self.openSettingsPanel(.toolboxCalculator)
-            })
-            tools.append(toolboxTile("Cursor", icon: "arrow.left.and.right", id: "cursor") { [weak self] in
-                guard let self, self.allowsEmoji else { return }
-                self.openSettingsPanel(.toolboxCursor)
-            })
+        var tools: [UIView] = toolboxOrder.visible(ordinaryField: allowsEmoji).map { item in
+            switch item {
+            case .emoji:
+                return toolboxTile(item.title, icon: "face.smiling", id: item.rawValue) { [weak self] in
+                    guard let self, self.allowsEmoji else { return }
+                    self.settingsPanel = .root
+                    self.showingSettings = false
+                    self.showingEmoji = true
+                    self.shifted = false
+                    self.render()
+                }
+            case .calculator:
+                return toolboxTile(item.title, icon: "plus.forwardslash.minus", id: item.rawValue) { [weak self] in
+                    guard let self, self.allowsEmoji else { return }
+                    self.openSettingsPanel(.toolboxCalculator)
+                }
+            case .cursor:
+                return toolboxTile(item.title, icon: "arrow.left.and.right", id: item.rawValue) { [weak self] in
+                    guard let self, self.allowsEmoji else { return }
+                    self.openSettingsPanel(.toolboxCursor)
+                }
+            case .symbols:
+                return toolboxTile(item.title, icon: "number", id: item.rawValue) { [weak self] in
+                    guard let self else { return }
+                    self.settingsPanel = .root
+                    self.showingSettings = false
+                    self.symbols = true
+                    self.extendedSymbols = false
+                    self.render()
+                }
+            }
         }
-        tools.append(toolboxTile("Símbolos", icon: "number", id: "symbols") { [weak self] in
-            guard let self else { return }
-            self.settingsPanel = .root
-            self.showingSettings = false
-            self.symbols = true
-            self.extendedSymbols = false
-            self.render()
-        })
         tools.append(toolboxTile("Editar barra", icon: "slider.horizontal.3", id: "customize") { [weak self] in
             self?.openSettingsPanel(.toolbar)
+        })
+        tools.append(toolboxTile("Orden del panel", icon: "arrow.up.arrow.down", id: "order") { [weak self] in
+            self?.openSettingsPanel(.toolboxOrder)
         })
         let rows = stride(from: 0, to: tools.count, by: 3).map { index in
             let slice = Array(tools[index..<min(index + 3, tools.count)])
             return toolboxRow(slice + (slice.count..<3).map { _ in UIView() })
         }
         addSettingsScroll(rows, offset: offset)
+    }
+
+    private func renderToolboxOrder(offset: CGPoint?) {
+        let rows: [UIView] = toolboxOrder.items.map { item in
+            let label = UILabel()
+            label.text = item.title
+            label.textColor = palette?.text ?? (dark ? UIColor.white : UIColor.black)
+            label.font = .systemFont(ofSize: 13, weight: .medium)
+            label.adjustsFontSizeToFitWidth = true
+            label.minimumScaleFactor = 0.78
+            label.accessibilityIdentifier = "wm.k.toolbox.order.item." + item.rawValue
+            let controls: [UIView] = [true, false].map { earlier in
+                let move = button(earlier ? "↑" : "↓",
+                                  accessibilityLabel: (earlier ? "Subir " : "Bajar ") + item.title,
+                                  identifier: "wm.k.toolbox.order." + (earlier ? "up." : "down.") + item.rawValue) { [weak self] in
+                    guard let self else { return }
+                    self.toolboxOrder.move(item, earlier: earlier)
+                    self.persist()
+                    self.render()
+                }
+                move.isEnabled = toolboxOrder.canMove(item, earlier: earlier)
+                move.alpha = move.isEnabled ? 1 : 0.35
+                return move
+            }
+            return toolboxRow([label] + controls)
+        }
+        let reset = button("Restablecer orden", identifier: "wm.k.toolbox.order.reset") { [weak self] in
+            guard let self else { return }
+            self.toolboxOrder = WMToolboxOrder()
+            self.persist()
+            self.render()
+        }
+        addSettingsScroll(rows + [reset], offset: offset)
     }
 
     private func moveToolboxCursorByWord(_ direction: WMToolboxWordCursor.Direction) {
@@ -1144,8 +1196,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         default: return
         }
         if panel == .themeEditor {
+            settings.append(("Colores RGB personalizados", "rgb.open", { $0.openSettingsPanel(.themeRGB) }))
             settings += WMThemeColorRole.allCases.map { role in
-                (role.label + ": " + themeOverrides[role].label, "color." + role.rawValue,
+                (role.label + ": " + themeOverrides.label(for: role), "color." + role.rawValue,
                  { $0.themeOverrides.cycle(role) })
             }
             settings.append(("Restablecer colores", "color.reset", { $0.themeOverrides = WMThemeOverrides() }))
@@ -1184,6 +1237,32 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                                                     dark: dark, strongerContrast: strongerKeyContrast), at: 1)
         }
         addSettingsScroll(rows, offset: offset)
+    }
+
+    private func renderThemeRGBEditor(offset: CGPoint?) {
+        func startingColor(_ role: WMThemeColorRole, controller: KeyboardViewController) -> UIColor {
+            let dark = controller.dark
+            let palette = controller.palette
+            switch role {
+            case .board: return palette?.board ?? UIColor(white: dark ? 0.12 : 0.86, alpha: 1)
+            case .letters: return palette?.key ?? (dark ? UIColor(white: 0.25, alpha: 1) : .white)
+            case .modifiers: return palette?.modifier ?? UIColor(white: dark ? 0.105 : 0.78, alpha: 1)
+            case .space: return palette?.space ?? (dark ? UIColor(white: 0.25, alpha: 1) : .white)
+            case .enter: return palette?.enter ?? controller.accentColor
+            case .toolbar: return palette?.toolFill ?? UIColor(white: dark ? 0.15 : 0.91, alpha: 1)
+            }
+        }
+        let editor = WMThemeRGBEditor(valueForRole: { [weak self] role in
+            guard let self else { return WMThemeRGB(red: 0, green: 0, blue: 0) }
+            let fill = self.themeOverrides.colors(for: role)?.fill ?? startingColor(role, controller: self)
+            return WMThemeRGB(color: fill.resolvedColor(with: self.traitCollection))
+        }, setValue: { [weak self] role, rgb in
+            guard let self else { return }
+            if let rgb { self.themeOverrides.setCustomRGB(rgb, for: role) }
+            else { self.themeOverrides.reset(role) }
+            self.prefs.set(self.themeOverrides.stored, forKey: "wm.themeOverrides")
+        })
+        addSettingsScroll([editor], offset: offset)
     }
 
     private func renderThemeGallery(offset: CGPoint?) {

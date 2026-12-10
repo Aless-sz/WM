@@ -179,3 +179,9 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 - Emoji: catálogo Unicode original completo para la revisión Android fijada, incluidos hijos y tonos combinados, reciclaje de celdas y menús bajo demanda. Arte externo, búsqueda multilingüe e historial quedaron fuera del port.
 - Animaciones y tema: entrada de panel con curva Android, colores de presión por rol, vista previa y reducción de movimiento. Sin animación de cierre equivalente aún.
 - Herramientas y pantallas: cursor por palabra con lectura transitoria y acotada solo a pedido; alto contraste y escala de grises efectivos en la app. Pruebas UIKit nuevas pendientes; se mantiene el aislamiento.
+
+### Búsqueda, RGB, orden y piloto de arranque
+
+- Emoji: búsqueda local funcional sin tocar teclado del host, con vocabulario fijado y alias españoles acotados. Sin historial, portapapeles ni funciones online. Resultados UIKit y salud del catálogo pendientes del simulador de este cambio.
+- Temas: RGB exacto y aplicable por seis roles con vista previa, contraste y reversión. Toolbox: movimiento y restauración del orden de cuatro acciones ejecutables; falta el modo de arrastre de Android y no se habilitan acciones restringidas.
+- IA: nuevo paso de arranque y cierre para backend CPU del simulador en la app experimental, sin modelos. La verificación ARM64 sigue siendo compilación; no hay inferencia.

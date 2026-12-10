@@ -22,7 +22,15 @@ scratch="$(mktemp -d "${TMPDIR:-/tmp}/wm-llama.XXXXXXXX")"
 spec=".wm-llama-pilot.yml"
 pilot_project="WMAlessLlamaPilot.xcodeproj"
 test ! -e "$spec" && test ! -e "$pilot_project"
-trap 'rm -rf -- "$scratch" "$spec" "$pilot_project"' EXIT
+pilot_device=""
+cleanup() {
+  if [[ -n "$pilot_device" ]]; then
+    xcrun simctl shutdown "$pilot_device" || true
+    xcrun simctl delete "$pilot_device" || true
+  fi
+  rm -rf -- "$scratch" "$spec" "$pilot_project"
+}
+trap cleanup EXIT
 build="$scratch/llama-build"
 libs="$scratch/static"
 mkdir -p "$libs"
@@ -66,7 +74,12 @@ for lib in llama ggml ggml-base ggml-cpu; do
   [[ "$(xcrun lipo -archs "$libs/lib$lib.a")" == "$arch" ]]
 done
 
+probe_flags=()
+if [[ "$variant" == simulator ]]; then
+  probe_flags+=(-DWM_LLAMA_SIMULATOR_BOOT_PROBE=1)
+fi
 xcrun --sdk "$sdk" clang -target "$triple" -isysroot "$(xcrun --sdk "$sdk" --show-sdk-path)" \
+  ${probe_flags[@]+"${probe_flags[@]}"} \
   -Wall -Wextra -Werror -I "$source_dir/include" -I "$source_dir/ggml/include" \
   -c Tests/llama-pilot-probe.c -o "$libs/probe.o"
 bash Engine/build-apple.sh "$variant" "$arch"
@@ -111,7 +124,7 @@ for name in wm_ios_llama_compile_probe llama_backend_init llama_backend_free; do
   grep -E " [Tt] _${name}$" "$scratch/WMAless.nm"
 done
 grep -F 'Accelerate.framework/' "$scratch/WMAless.loads"
-if grep -Ei '(_wm_ios_llama_compile_probe|_llama_backend_(init|free)|_ggml_backend_|libllama|libggml)' \
+if grep -Ei '(_wm_ios_llama_(compile|boot)_probe|_llama_backend_(init|free)|_ggml_backend_|libllama|libggml)' \
   "$scratch/WMKeyboardExtension.nm" "$scratch/WMKeyboardExtension.loads"; then
   echo "The keyboard extension must not link llama.cpp or ggml" >&2; exit 1
 fi
@@ -122,4 +135,62 @@ fi
 if find "$app" -iname '*.gguf' -print | grep .; then
   echo "The pilot must not bundle a model" >&2; exit 1
 fi
-echo "PASS: llama.cpp pinned CPU static link in app only; $arch / $platform / iOS 16.0. No execution or model."
+echo "PASS: llama.cpp pinned CPU static link in app only; $arch / $platform / iOS 16.0; no model bundled."
+
+if [[ "$variant" == simulator ]]; then
+  # Take the runtime and type of an available default iPhone, but always create
+  # a fresh device. Never install over an existing WM app or read its data.
+  xcrun simctl list --json > "$scratch/simulators.json"
+  selection=$(python3 - "$scratch/simulators.json" <<'PY'
+import json, re, sys
+with open(sys.argv[1]) as handle:
+    inventory = json.load(handle)
+available = {i['identifier'] for i in inventory['runtimes'] if i['isAvailable']}
+types = {i['name']: i['identifier'] for i in inventory['devicetypes']}
+choices = []
+for ident, devices in inventory['devices'].items():
+    version = re.search(r'\.iOS-(\d+(?:-\d+)*)$', ident)
+    if ident not in available or version is None:
+        continue
+    for device in devices:
+        name = device['name']
+        kind = device.get('deviceTypeIdentifier') or types.get(name, '')
+        if device['isAvailable'] and kind.startswith('com.apple.CoreSimulator.SimDeviceType.iPhone-'):
+            choices.append((tuple(map(int, version[1].split('-'))), name, kind, ident))
+if not choices:
+    raise SystemExit('No available iPhone runtime/type for a temporary pilot simulator')
+version, name, kind, ident = max(choices)
+print(f'WM LLAMA PILOT SIMULATOR: {name} / iOS {".".join(map(str, version))}', file=sys.stderr)
+print(f'{kind}\t{ident}')
+PY
+)
+  IFS=$'\t' read -r pilot_type pilot_runtime <<< "$selection"
+  nonce=$(/usr/bin/uuidgen | tr -d '-' | tr '[:upper:]' '[:lower:]')
+  [[ "$nonce" =~ ^[0-9a-f]{32}$ ]]
+  pilot_device=$(xcrun simctl create "WM Llama Pilot ${nonce:0:8}" "$pilot_type" "$pilot_runtime")
+  xcrun simctl boot "$pilot_device"
+  xcrun simctl bootstatus "$pilot_device" -b
+  xcrun simctl install "$pilot_device" "$app"
+  SIMCTL_CHILD_WM_LLAMA_PILOT_TOKEN="$nonce" xcrun simctl launch "$pilot_device" com.aless.wm.ios
+
+  # Observe the dynamically generated nonce from the actual app process; a
+  # successful launcher or a string in the built executable is not sufficient.
+  predicate='subsystem == "com.aless.wm.ios.llama-pilot" AND process == "WMAless"'
+  for attempt in {1..15}; do
+    if xcrun simctl spawn "$pilot_device" log show --last 3m --style compact --predicate "$predicate" > "$scratch/backend.log" 2>&1; then
+      if grep -F "WM_LLAMA_PILOT_INIT_FREE_OK token=$nonce" "$scratch/backend.log"; then
+        echo 'PASS: launched app initialized llama.cpp, created/freed the registered CPU backend and shut down llama state; no model or inference.'
+        exit 0
+      fi
+      if grep -F "WM_LLAMA_PILOT_CPU_UNAVAILABLE token=$nonce" "$scratch/backend.log"; then
+        exit 1
+      fi
+    fi
+    sleep 2
+  done
+  cat "$scratch/backend.log"
+  echo 'App launch did not produce its backend completion marker' >&2
+  exit 1
+fi
+
+echo 'Device path is build-only; no physical device was used.'

@@ -38,3 +38,7 @@ La sonda C fuerza la presencia de los símbolos de inicialización y cierre en u
 [Primera configuración en CI](https://github.com/Aless-sz/WM/actions/runs/48419972878): ambos SDK configuraron pero no llegaron a compilar; la guardia rechazó seis opciones que el CMake del pin no lee con `COMMON`, `TOOLS` y `APP` apagados. El piloto elimina únicamente esas opciones inactivas y comprueba adicionalmente el grafo generado de Ninja; siguen excluidos el código de servidor, UI, binarios, RPC y dependencias directas de red.
 
 [Piloto 48420316491 aprobado](https://github.com/Aless-sz/WM/actions/runs/48420316491): pasó el enlace estático aislado en ambos destinos (ARM64 dispositivo y x86_64 simulador), iOS 16.0. Es una comprobación del binario, no una ejecución de la sonda, inferencia, prueba de tráfico ni benchmark. No se añadió el motor a la compilación normal ni al teclado.
+
+### Prueba de ejecución sin modelo, 2026-12-10 UTC
+
+El piloto siguiente ejecuta la sonda en un iPhone virtual temporal. Inicia llama.cpp, solicita el backend CPU, lo libera y cierra llama.cpp. Solo se ejecuta en el binario experimental de simulador, con un opt-in efímero verificable; la extensión y la app normal no reciben el backend. CI requiere el mensaje del proceso con el mismo valor del lanzamiento. El destino ARM64 no se instala ni ejecuta. Sin GGUF, contexto de modelo, inferencia, red ni publicación. Pendiente el resultado de la ejecución.

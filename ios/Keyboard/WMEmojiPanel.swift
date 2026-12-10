@@ -14,7 +14,16 @@ final class WMEmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDe
 
     private let makeButton: MakeButton
     private let category: WMEmojiCategory
-    private let glyphs: [String]
+    private var glyphs: [String]
+    private var query = ""
+    private var searching = false
+    private var numbers = false
+    private weak var gridView: UICollectionView?
+    private weak var categoryTabs: UIScrollView?
+    private weak var searchToggle: UIButton?
+    private weak var resultToggle: UIButton?
+    private let queryLabel = UILabel()
+    private let searchKeys = UIStackView()
     private let insertGlyph: (String) -> Void
     private let catalog: WMEmojiCatalog
     typealias MakeButton = (String, String, String, @escaping () -> Void) -> UIButton
@@ -47,9 +56,35 @@ final class WMEmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDe
         tabs.spacing = 5
         tabs.translatesAutoresizingMaskIntoConstraints = false
         categories.addSubview(tabs)
-        shell.addArrangedSubview(categories)
+        let header = UIStackView()
+        header.spacing = 4
+        header.addArrangedSubview(categories)
+        categoryTabs = categories
+        let toggle = makeButton("⌕", "Buscar emojis", "wm.k.emoji.search") { [weak self] in
+            self?.toggleSearch()
+        }
+        toggle.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        searchToggle = toggle
+        queryLabel.font = .systemFont(ofSize: 15, weight: .medium)
+        queryLabel.adjustsFontSizeToFitWidth = true
+        queryLabel.minimumScaleFactor = 0.7
+        queryLabel.textColor = toggle.titleColor(for: .normal)
+        queryLabel.isAccessibilityElement = true
+        queryLabel.accessibilityIdentifier = "wm.k.emoji.search.query"
+        queryLabel.isHidden = true
+        header.addArrangedSubview(queryLabel)
+        let results = makeButton("Ver", "Mostrar resultados", "wm.k.emoji.search.results") { [weak self] in
+            self?.toggleResults()
+        }
+        results.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+        results.widthAnchor.constraint(equalToConstant: 50).isActive = true
+        results.isHidden = true
+        resultToggle = results
+        header.addArrangedSubview(results)
+        header.addArrangedSubview(toggle)
+        shell.addArrangedSubview(header)
         NSLayoutConstraint.activate([
-            categories.heightAnchor.constraint(equalToConstant: 44),
+            header.heightAnchor.constraint(equalToConstant: 36),
             tabs.leadingAnchor.constraint(equalTo: categories.contentLayoutGuide.leadingAnchor),
             tabs.trailingAnchor.constraint(equalTo: categories.contentLayoutGuide.trailingAnchor),
             tabs.topAnchor.constraint(equalTo: categories.contentLayoutGuide.topAnchor),
@@ -79,6 +114,10 @@ final class WMEmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDe
             }
         }
 
+        searchKeys.axis = .vertical
+        searchKeys.spacing = 3
+        searchKeys.isHidden = true
+        shell.addArrangedSubview(searchKeys)
         let flow = UICollectionViewFlowLayout()
         flow.minimumLineSpacing = 5
         flow.minimumInteritemSpacing = 4
@@ -91,6 +130,105 @@ final class WMEmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDe
         grid.delegate = self
         grid.register(EmojiCell.self, forCellWithReuseIdentifier: "emoji")
         shell.addArrangedSubview(grid)
+        gridView = grid
+    }
+
+    private func toggleSearch() {
+        searching.toggle()
+        query = ""
+        numbers = false
+        categoryTabs?.isHidden = searching
+        queryLabel.isHidden = !searching
+        searchKeys.isHidden = !searching
+        resultToggle?.isHidden = !searching
+        resultToggle?.setTitle("Ver", for: .normal)
+        resultToggle?.accessibilityLabel = "Mostrar resultados"
+        searchToggle?.setTitle(searching ? "×" : "⌕", for: .normal)
+        searchToggle?.accessibilityLabel = searching ? "Cerrar búsqueda de emojis" : "Buscar emojis"
+        if searching { rebuildSearchKeys() }
+        else {
+            for row in searchKeys.arrangedSubviews { row.removeFromSuperview() }
+        }
+        refreshSearch()
+    }
+
+    private func toggleResults() {
+        guard searching else { return }
+        searchKeys.isHidden.toggle()
+        resultToggle?.setTitle(searchKeys.isHidden ? "Editar" : "Ver", for: .normal)
+        resultToggle?.accessibilityLabel = searchKeys.isHidden ? "Editar búsqueda" : "Mostrar resultados"
+    }
+
+    private func rebuildSearchKeys() {
+        for row in searchKeys.arrangedSubviews { row.removeFromSuperview() }
+        let rows = [numbers ? "1234567890" : "qwertyuiop", "asdfghjkl", "zxcvbnm"]
+        for line in rows {
+            let row = UIStackView()
+            row.spacing = 3
+            row.distribution = .fillEqually
+            for character in line {
+                let key = String(character)
+                row.addArrangedSubview(searchKey(key, key, key) { [weak self] in self?.query.append(character) })
+            }
+            let height = row.heightAnchor.constraint(equalToConstant: 24)
+            height.priority = .defaultHigh
+            height.isActive = true
+            searchKeys.addArrangedSubview(row)
+        }
+        let editing = UIStackView()
+        editing.spacing = 3
+        editing.distribution = .fillEqually
+        editing.addArrangedSubview(searchKey(numbers ? "ABC" : "123", "Cambiar letras o números", "mode") { [weak self] in
+            guard let self else { return }
+            self.numbers.toggle()
+            self.rebuildSearchKeys()
+        })
+        editing.addArrangedSubview(searchKey("Espacio", "Espacio de búsqueda", "space") { [weak self] in self?.query.append(" ") })
+        editing.addArrangedSubview(searchKey("⌫", "Borrar último carácter de búsqueda", "backspace") { [weak self] in
+            guard let self, !self.query.isEmpty else { return }
+            self.query.removeLast()
+        })
+        editing.addArrangedSubview(searchKey("Limpiar", "Limpiar búsqueda", "clear") { [weak self] in self?.query = "" })
+        let editHeight = editing.heightAnchor.constraint(equalToConstant: 24)
+        editHeight.priority = .defaultHigh
+        editHeight.isActive = true
+        searchKeys.addArrangedSubview(editing)
+    }
+
+    private func searchKey(_ title: String, _ accessible: String, _ id: String,
+                           action: @escaping () -> Void) -> UIButton {
+        let button = makeButton(title, accessible, "wm.k.emoji.search.key." + id) { [weak self] in
+            guard let self else { return }
+            action()
+            if self.query.count > WMEmojiSearch.queryLimit { self.query.removeLast() }
+            self.refreshSearch()
+        }
+        button.titleLabel?.font = .systemFont(ofSize: 15, weight: .medium)
+        return button
+    }
+
+    private func refreshSearch() {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !searching {
+            glyphs = catalog.bases(in: category)
+        } else if term.count < 2 {
+            queryLabel.text = query.isEmpty ? "Buscar en el catálogo" : query
+            queryLabel.accessibilityLabel = queryLabel.text
+            queryLabel.accessibilityHint = "Escribe al menos dos caracteres dentro del buscador."
+            glyphs = []
+        } else if let index = WMEmojiSearch.bundled {
+            glyphs = index.matches(term)
+            queryLabel.text = glyphs.isEmpty ? "\(query) · sin resultados" : query
+            queryLabel.accessibilityLabel = queryLabel.text
+            queryLabel.accessibilityHint = "\(glyphs.count) resultados."
+        } else {
+            glyphs = []
+            queryLabel.text = "Búsqueda local no disponible"
+            queryLabel.accessibilityLabel = queryLabel.text
+            queryLabel.accessibilityHint = nil
+        }
+        gridView?.reloadData()
+        gridView?.setContentOffset(.zero, animated: false)
     }
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
@@ -112,7 +250,8 @@ final class WMEmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDe
             return UICollectionViewCell()
         }
         let glyph = glyphs[indexPath.item]
-        let identifier = "wm.k.emoji." + category.rawValue + "." + String(indexPath.item)
+        let prefix = searching ? "wm.k.emoji.result." : "wm.k.emoji." + category.rawValue + "."
+        let identifier = prefix + String(indexPath.item)
         let button: UIButton
         if let existing = cell.button {
             button = existing

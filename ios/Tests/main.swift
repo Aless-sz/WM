@@ -373,6 +373,40 @@ check("Emoji parser rejects truncated catalogues and input exceeding its byte ca
       WMEmojiCatalog.parse(Data("WMEmoji\t1\nc\tsmileys\t😀\t\n".utf8)) == nil
       && WMEmojiCatalog.parse(Data(repeating: 0, count: WMEmojiCatalog.maxBytes + 1)) == nil)
 
+var toolboxOrder = WMToolboxOrder(stored: ["calculator", "bad", "calculator"])
+check("Toolbox order accepts one instance of each actionable tool",
+      toolboxOrder.stored == ["calculator", "emoji", "cursor", "symbols"])
+check("Toolbox field gate keeps only ordinary symbols outside normal fields",
+      toolboxOrder.visible(ordinaryField: false) == [.symbols])
+toolboxOrder.move(.symbols, earlier: true)
+check("Toolbox movement is bounded and survives restoring saved order",
+      !toolboxOrder.canMove(.calculator, earlier: true)
+      && WMToolboxOrder(stored: toolboxOrder.stored).items == [.calculator, .emoji, .symbols, .cursor])
+
+var editedRGB = WMThemeOverrides(stored: ["board": "#0a102f", "letters": "amber", "enter": "#FFFFFF00", "unknown": "#AABBCC"])
+check("RGB imports exactly three opaque channels and serializes canonical uppercase",
+      editedRGB.stored == ["board": "#0A102F", "letters": "amber"]
+      && WMThemeRGB(hex: "#A0B!00") == nil && WMThemeRGB(hex: "#F") == nil)
+editedRGB.setCustomRGB(WMThemeRGB(red: 255, green: 255, blue: 255), for: .letters)
+check("RGB is applied per role without changing another role or swatches",
+      editedRGB.label(for: .letters) == "#FFFFFF" && editedRGB.label(for: .board) == "#0A102F"
+      && editedRGB.customRGB(for: .letters)?.usesDarkInk == true
+      && editedRGB.customRGB(for: .board)?.usesDarkInk == false)
+editedRGB.reset(.board)
+editedRGB.cycle(.letters)
+check("RGB reset is scoped and swatch cycling replaces that role's RGB",
+      editedRGB.stored == ["letters": "blue"] && editedRGB.customRGB(for: .letters) == nil)
+
+let searchBytes = try? Data(contentsOf: URL(fileURLWithPath: "Keyboard/WMEmojiSearch.tsv"))
+let emojiIndex = searchBytes.flatMap(WMEmojiSearch.parse)
+check("Offline emoji search ranks exact source names ahead of keyword hits",
+      emojiIndex?.matches("cat").first == "🐈" && emojiIndex?.matches("  CAT  ").first == "🐈")
+check("Offline emoji search handles a Spanish alias and preserves an exact sequence",
+      emojiIndex?.matches("gato").contains("🐈") == true && emojiIndex?.matches("#️⃣") == ["#️⃣"])
+check("Offline emoji search rejects oversized queries and caps results",
+      emojiIndex?.matches(String(repeating: "a", count: WMEmojiSearch.queryLimit + 1)).isEmpty == true
+      && emojiIndex.map { $0.matches("face").count <= WMEmojiSearch.resultLimit } == true)
+
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)

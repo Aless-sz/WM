@@ -11,7 +11,10 @@ prefix and columns 2,1,5 of catalog.tsv in their original order, then
 tone lines with an added v prefix and all original variants.tsv columns.
 For both sources, blank lines and "# " comment lines are omitted; glyphs
 are never normalized or reassembled. Search keywords, names, art, and
-other non-sequence assets are not bundled here.
+other non-sequence assets are not bundled in WMEmojiData.tsv.
+WMEmojiSearch.tsv is a byte-identical copy of the pinned catalog.tsv for
+offline lookup of its Unicode names and English/Bengali keywords; WM-iOS
+does not save queries or transmit them.
 
 UNICODE LICENSE V3
 

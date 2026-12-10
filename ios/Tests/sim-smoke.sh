@@ -9,6 +9,7 @@ cmp App/Fonts/manrope_bold.ttf "$app/manrope_bold.ttf"
 cmp App/Fonts/WMFonts-OFL.txt "$app/WMFonts-OFL.txt"
 cmp Keyboard/WMIcons-NOTICE.txt "$extension/WMIcons-NOTICE.txt"
 cmp Keyboard/WMEmojiData.tsv "$extension/WMEmojiData.tsv"
+cmp Keyboard/WMEmojiSearch.tsv "$extension/WMEmojiSearch.tsv"
 cmp Keyboard/WMEmojiData-NOTICE.txt "$extension/WMEmojiData-NOTICE.txt"
 test -s "$extension/Assets.car"
 cmp ../app/src/main/assets/layouts/es_latam.wmlayout.json "$extension/es_latam.wmlayout.json"
@@ -120,7 +121,7 @@ import json, pathlib, re, sys
 directory = pathlib.Path(sys.argv[1])
 manifest = directory / "manifest.json"
 if not manifest.is_file(): sys.exit(0)
-allowed = {"LIGHT", "SUGGESTION", "DARK", "URL", "EMOJI", "ICONS", "AUTOCORRECTION", "THEME", "LOCALE", "GLIDE", "ENGLISH", "SYMBOLS", "LETTERS", "TOOLBOX", "KSETTINGS", "ALTERNATES"}
+allowed = {"LIGHT", "SUGGESTION", "DARK", "URL", "EMOJI", "ICONS", "AUTOCORRECTION", "THEME", "LOCALE", "GLIDE", "ENGLISH", "SYMBOLS", "LETTERS", "TOOLBOX", "KSETTINGS", "ALTERNATES", "EMOJISEARCH"}
 def items(obj):
     if isinstance(obj, list):
         for val in obj: yield from items(val)

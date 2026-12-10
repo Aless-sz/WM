@@ -31,8 +31,10 @@ targets:
       Release: Engine/KeyboardBridge.xcconfig
     sources:
       - path: Keyboard
-        excludes: [Info.plist, WMIcons-NOTICE.txt, WMEmojiData.tsv, WMEmojiData-NOTICE.txt]
+        excludes: [Info.plist, WMIcons-NOTICE.txt, WMEmojiData.tsv, WMEmojiData-NOTICE.txt, WMEmojiSearch.tsv]
       - path: Keyboard/WMEmojiData.tsv
+        buildPhase: resources
+      - path: Keyboard/WMEmojiSearch.tsv
         buildPhase: resources
       - path: Keyboard/WMEmojiData-NOTICE.txt
         buildPhase: resources

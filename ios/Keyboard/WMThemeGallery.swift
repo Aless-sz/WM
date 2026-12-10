@@ -217,17 +217,17 @@ extension WMThemePalette {
         sample.distribution = .fillEqually
         sample.isLayoutMarginsRelativeArrangement = true
         sample.layoutMargins = UIEdgeInsets(top: 6, left: 6, bottom: 6, right: 6)
-        sample.backgroundColor = overrides[.board].colors?.fill ?? board
+        sample.backgroundColor = overrides.colors(for: .board)?.fill ?? board
         sample.layer.cornerRadius = 8
         sample.isAccessibilityElement = true
         sample.accessibilityLabel = "Vista previa de colores y formas"
         sample.accessibilityIdentifier = "wm.k.editor.preview"
         let contrast: (fill: UIColor, ink: UIColor) = dark ? (.black, .white) : (.white, .black)
-        let regular: (fill: UIColor, ink: UIColor) = strongerContrast ? contrast : (overrides[.letters].colors ?? (key, text))
-        let modifierStyle: (fill: UIColor, ink: UIColor) = overrides[.modifiers].colors ?? (modifier, modifierText)
-        let spaceStyle: (fill: UIColor, ink: UIColor) = strongerContrast ? contrast : (overrides[.space].colors ?? (space, spaceText))
-        let enterStyle: (fill: UIColor, ink: UIColor) = overrides[.enter].colors ?? (enter, enterText)
-        let tools = overrides[.toolbar].colors ?? (toolFill, text)
+        let regular: (fill: UIColor, ink: UIColor) = strongerContrast ? contrast : (overrides.colors(for: .letters) ?? (key, text))
+        let modifierStyle: (fill: UIColor, ink: UIColor) = overrides.colors(for: .modifiers) ?? (modifier, modifierText)
+        let spaceStyle: (fill: UIColor, ink: UIColor) = strongerContrast ? contrast : (overrides.colors(for: .space) ?? (space, spaceText))
+        let enterStyle: (fill: UIColor, ink: UIColor) = overrides.colors(for: .enter) ?? (enter, enterText)
+        let tools = overrides.colors(for: .toolbar) ?? (toolFill, text)
         let samples: [(String, (fill: UIColor, ink: UIColor), WMThemeShapeRole)] = [
             ("⇧", modifierStyle, .modifier), ("A", regular, .key), ("⎵", spaceStyle, .action),
             ("↵", enterStyle, .action), ("⚙", tools, .tool), ("á", (key, text), .popup)
@@ -279,16 +279,16 @@ extension WMThemePalette {
         sample.distribution = .fillEqually
         sample.isLayoutMarginsRelativeArrangement = true
         sample.layoutMargins = UIEdgeInsets(top: 6, left: 6, bottom: 6, right: 6)
-        sample.backgroundColor = overrides[.board].colors?.fill ?? board
+        sample.backgroundColor = overrides.colors(for: .board)?.fill ?? board
         sample.layer.cornerRadius = 8
         sample.isAccessibilityElement = true
         sample.accessibilityLabel = "Vista previa al pulsar letras, modificadores e Intro"
         sample.accessibilityIdentifier = "wm.k.editor.preview.pressed"
         let regular: (fill: UIColor, ink: UIColor) = strongerContrast
             ? (dark ? .black : .white, dark ? .white : .black)
-            : (pressed[.key].colors ?? overrides[.letters].colors ?? (key, text))
-        let modifierStyle = pressed[.modifier].colors ?? overrides[.modifiers].colors ?? (modifier, modifierText)
-        let enterStyle = pressed[.enter].colors ?? overrides[.enter].colors ?? (enter, enterText)
+            : (pressed[.key].colors ?? overrides.colors(for: .letters) ?? (key, text))
+        let modifierStyle = pressed[.modifier].colors ?? overrides.colors(for: .modifiers) ?? (modifier, modifierText)
+        let enterStyle = pressed[.enter].colors ?? overrides.colors(for: .enter) ?? (enter, enterText)
         let samples: [(String, (fill: UIColor, ink: UIColor), WMThemeShapeRole)] = [
             ("A", regular, .key), ("⇧", modifierStyle, .modifier), ("↵", enterStyle, .action)
         ]
@@ -304,5 +304,134 @@ extension WMThemePalette {
             sample.addArrangedSubview(label)
         }
         return sample
+    }
+}
+
+extension WMThemeRGB {
+    init(color: UIColor) {
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        var a: CGFloat = 1
+        _ = color.getRed(&r, green: &g, blue: &b, alpha: &a)
+        func byte(_ component: CGFloat) -> UInt8 {
+            guard component.isFinite else { return 0 }
+            return UInt8((min(max(component, 0), 1) * 255).rounded())
+        }
+        self.init(red: byte(r), green: byte(g), blue: byte(b))
+    }
+
+    var colors: (fill: UIColor, ink: UIColor) {
+        (UIColor(red: CGFloat(red) / 255, green: CGFloat(green) / 255,
+                 blue: CGFloat(blue) / 255, alpha: 1),
+         usesDarkInk ? .black : .white)
+    }
+}
+
+extension WMThemeOverrides {
+    func colors(for role: WMThemeColorRole) -> (fill: UIColor, ink: UIColor)? {
+        customRGB(for: role)?.colors ?? self[role].colors
+    }
+}
+
+/// Exact channel controls stay inside the keyboard's settings scroll and never open
+/// an external picker. Each contrast sample updates during a drag, not just on release.
+final class WMThemeRGBEditor: UIStackView {
+    private var role: WMThemeColorRole = .letters
+    private let valueForRole: (WMThemeColorRole) -> WMThemeRGB
+    private let setValue: (WMThemeColorRole, WMThemeRGB?) -> Void
+    private let sample = UILabel()
+    private let picker = UIButton(type: .system)
+    private let channels = [UISlider(), UISlider(), UISlider()]
+
+    init(valueForRole: @escaping (WMThemeColorRole) -> WMThemeRGB,
+         setValue: @escaping (WMThemeColorRole, WMThemeRGB?) -> Void) {
+        self.valueForRole = valueForRole
+        self.setValue = setValue
+        super.init(frame: .zero)
+        axis = .vertical
+        spacing = 2
+        accessibilityIdentifier = "wm.k.editor.rgb"
+
+        picker.showsMenuAsPrimaryAction = true
+        picker.accessibilityIdentifier = "wm.k.editor.rgb.role"
+        picker.heightAnchor.constraint(greaterThanOrEqualToConstant: 42).isActive = true
+        addArrangedSubview(picker)
+
+        sample.textAlignment = .center
+        sample.font = .monospacedDigitSystemFont(ofSize: 16, weight: .semibold)
+        sample.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        sample.layer.cornerRadius = 7
+        sample.clipsToBounds = true
+        sample.accessibilityIdentifier = "wm.k.editor.rgb.sample"
+        addArrangedSubview(sample)
+
+        for (index, name) in ["Rojo", "Verde", "Azul"].enumerated() {
+            let row = UIStackView()
+            row.spacing = 8
+            row.alignment = .center
+            let label = UILabel()
+            label.text = name
+            label.font = .systemFont(ofSize: 13, weight: .medium)
+            label.textColor = .label
+            label.isAccessibilityElement = false
+            label.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            row.addArrangedSubview(label)
+            let slider = channels[index]
+            slider.minimumValue = 0
+            slider.maximumValue = 255
+            slider.isContinuous = true
+            slider.accessibilityLabel = name
+            slider.accessibilityIdentifier = "wm.k.editor.rgb." + ["red", "green", "blue"][index]
+            slider.heightAnchor.constraint(greaterThanOrEqualToConstant: 35).isActive = true
+            slider.addAction(UIAction { [weak self] _ in self?.changed() }, for: .valueChanged)
+            row.addArrangedSubview(slider)
+            addArrangedSubview(row)
+        }
+
+        let reset = UIButton(type: .system)
+        reset.setTitle("Restablecer este color", for: .normal)
+        reset.accessibilityIdentifier = "wm.k.editor.rgb.reset"
+        reset.heightAnchor.constraint(greaterThanOrEqualToConstant: 42).isActive = true
+        reset.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            self.setValue(self.role, nil)
+            self.refreshRole()
+        }, for: .touchUpInside)
+        addArrangedSubview(reset)
+        refreshRole()
+    }
+
+    @available(*, unavailable)
+    required init(coder: NSCoder) { fatalError("init(coder:) no disponible") }
+
+    private func refreshRole() {
+        picker.setTitle("Color RGB · " + role.label, for: .normal)
+        picker.menu = UIMenu(title: "Superficie", children: WMThemeColorRole.allCases.map { choice in
+            UIAction(title: choice.label, state: choice == role ? .on : .off) { [weak self] _ in
+                self?.role = choice
+                self?.refreshRole()
+            }
+        })
+        show(valueForRole(role))
+    }
+
+    private func changed() {
+        let bytes = channels.map { UInt8(clamping: Int($0.value.rounded())) }
+        let rgb = WMThemeRGB(red: bytes[0], green: bytes[1], blue: bytes[2])
+        show(rgb)
+        setValue(role, rgb)
+    }
+
+    private func show(_ rgb: WMThemeRGB) {
+        let colors = rgb.colors
+        sample.text = rgb.hex
+        sample.accessibilityLabel = role.label + " " + rgb.hex
+        sample.backgroundColor = colors.fill
+        sample.textColor = colors.ink
+        for (slider, component) in zip(channels, [rgb.red, rgb.green, rgb.blue]) {
+            slider.value = Float(component)
+            slider.accessibilityValue = "\(component) de 255"
+        }
     }
 }

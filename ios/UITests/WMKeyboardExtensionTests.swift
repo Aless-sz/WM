@@ -383,6 +383,25 @@ final class WMKeyboardExtensionTests: XCTestCase {
         try option("Fila numérica: sí", changeTo: "Fila numérica: no", in: app)
     }
 
+    func test14EmojiSearchDoesNotTypeIntoHost() throws {
+        let (app, editor) = try openHost()
+        let before = editor.value as? String
+        try tapVisible(button("wm.k.emoji.open", in: app), in: app)
+        try tapVisible(button("wm.k.emoji.search", in: app), in: app)
+        for key in ["c", "a", "t"] {
+            try tapVisible(button("wm.k.emoji.search.key." + key, in: app), in: app)
+        }
+        try tapVisible(button("wm.k.emoji.search.results", in: app), in: app)
+        let result = button("wm.k.emoji.result.0", in: app)
+        XCTAssertTrue(result.waitForExistence(timeout: 6))
+        XCTAssertEqual(result.label, "🐈")
+        XCTAssertEqual(editor.value as? String, before, "Search query must not edit the host")
+        snapshot("EMOJISEARCH", activity: "Local emoji search results before explicit selection")
+        try tapVisible(result, in: app)
+        assertValue("🐈", editor)
+        print("WM VERIFIED: local emoji query stayed inside WM; explicit tap inserted 🐈.")
+    }
+
     private func button(_ id: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons[id].firstMatch
     }
