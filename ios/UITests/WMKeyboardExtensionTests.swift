@@ -47,6 +47,42 @@ final class WMKeyboardExtensionTests: XCTestCase {
         return (app, editor)
     }
 
+    // Set up only the public system registration and the fictitious text
+    // field. Do not navigate WM-Aless settings or repair the selected language.
+    private func openMinimalHost() throws -> (XCUIApplication, XCUIElement) {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launch()
+        if !Self.verifiedRegistration {
+            try enableKeyboardInSettings()
+            Self.verifiedRegistration = true
+            app.activate()
+        }
+        let open = element("wm.open-keyboard-test", in: app)
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        let editor = element("wm.test.text", in: app)
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.tap()
+        try selectWMAless(in: app, focusedField: editor, useSystemMenu: false)
+        return (app, editor)
+    }
+
+    func test19MinimalKeyboardEvidence() throws {
+        let (app, editor) = try openMinimalHost()
+        let letter = button("wm.k.letter.ñ", in: app)
+        try tapVisible(letter, in: app)
+        // Capture the full screen immediately. Publish this attachment only
+        // if the actual text field confirms exactly one distinctive WM key.
+        let evidence = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        assertValue("ñ", editor)
+        evidence.name = "WM_EVIDENCE_MINIMALTYPED"
+        evidence.lifetime = .keepAlways
+        add(evidence)
+        print("WM MINIMAL VERIFIED: WM-Aless typed one synthetic character at default settings.")
+    }
+
     func test00ColdActivationAndTyping() throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
@@ -780,7 +816,8 @@ final class WMKeyboardExtensionTests: XCTestCase {
         return nil
     }
 
-    private func selectWMAless(in app: XCUIApplication, focusedField: XCUIElement, activationProbe: Bool = false) throws {
+    private func selectWMAless(in app: XCUIApplication, focusedField: XCUIElement,
+                               activationProbe: Bool = false, useSystemMenu: Bool = true) throws {
         let marker = button("wm.k.hide", in: app)
         let letterMarker = button("wm.k.letter.a", in: app)
         let next = NSPredicate(format: "label IN[c] %@ OR identifier IN[c] %@",
@@ -894,7 +931,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
                 triedSemanticWM = true
                 print("WM selection route: semantic tap")
                 control.tap()
-            } else if targetsWM, !triedSystemMenu {
+            } else if useSystemMenu, targetsWM, !triedSystemMenu {
                 triedSystemMenu = true
                 print("WM selection route: public keyboard menu")
                 point.press(forDuration: 0.9)
@@ -934,7 +971,9 @@ final class WMKeyboardExtensionTests: XCTestCase {
             print("WM selection final geometry: host=\(app.frame); hide=\(toolbarFrame); letter=\(letterFrame)")
             snapshot("ACTIVATIONFAILED", activity: "System input window after failed selection")
         }
-        print(app.debugDescription)
+        // A full remote AX dump can hang after a failed transition. The
+        // focused probe logs only its bounded direct-globe attempts.
+        if useSystemMenu { print(app.debugDescription) }
         _ = try XCTUnwrap(nil as XCUIElement?, "Unable to select WM-Aless via a verified visible system control")
     }
 }
