@@ -1,4 +1,8 @@
 import UIKit
+
+#if WM_UI_FIXTURE_AMOLED && (!DEBUG || !targetEnvironment(simulator))
+#error("The WM AMOLED UI fixture is restricted to Debug iOS Simulator builds.")
+#endif
 #if DEBUG
 import os
 #endif
@@ -130,6 +134,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(suggestionsEnabled, forKey: "wm.localSuggestions")
         prefs.set(correctionEnabled, forKey: "wm.localCorrection")
     }
+    #if DEBUG && targetEnvironment(simulator) && WM_UI_FIXTURE_AMOLED
+    private var initialRenderedTheme: WMThemePreset { .allBlack }
+    private var renderedNumberRow: Bool { true }
+    #else
+    private var initialRenderedTheme: WMThemePreset { themePreset }
+    private var renderedNumberRow: Bool { numberRow }
+    #endif
+
     private var stack = UIStackView()
 
     override func viewDidLoad() {
@@ -203,12 +215,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         #if DEBUG
         activationLog.notice("WM activation: initial render finished")
         #endif
+        #if DEBUG && targetEnvironment(simulator) && WM_UI_FIXTURE_AMOLED
+        activationLog.notice("WM fixture: AMOLED allBlack; numeric row enabled for default keyboard type")
+        #endif
     }
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         guard isViewLoaded else { return }
         updateKeyboardHeight()
-        let resolved = themePreset.isAlwaysDark || themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
+        let resolved = initialRenderedTheme.isAlwaysDark || themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
         guard resolved != dark else { return }
         dark = resolved
         render()
@@ -487,7 +502,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         func textKey(_ symbol: WMKeyboardLanguage.SymbolKey) -> WMKey {
             WMKey(label: symbol.title, longPress: symbol.holds.isEmpty ? nil : symbol.holds)
         }
-        let showNumberRow = numberRow && textDocumentProxy.keyboardType == .default
+        let showNumberRow = renderedNumberRow && textDocumentProxy.keyboardType == .default
         if !symbols {
             let letters: [[WMKey]]
             if language != .esLatam {
@@ -617,13 +632,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     private func render() {
         alternatesPopup.dismiss()
-        dark = themePreset.isAlwaysDark || themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
+        dark = initialRenderedTheme.isAlwaysDark || themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
         updateKeyboardHeight()
         invalidateGlide(cancelTouch: true)
         glideLetters = []
         spaceKeyView = nil
         glide?.isEnabled = glideAllowed
-        palette = themePreset == .automatic ? nil : themePreset.palette(dark: dark)
+        palette = initialRenderedTheme == .automatic ? nil : initialRenderedTheme.palette(dark: dark)
         let emojiAllowed = allowsEmoji
         renderedEmojiAllowed = emojiAllowed
         if showingEmoji && !emojiAllowed { showingEmoji = false }

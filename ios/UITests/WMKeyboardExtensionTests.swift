@@ -463,6 +463,24 @@ final class WMKeyboardExtensionTests: XCTestCase {
         snapshot("AMOLEDSYMBOLS", activity: "AMOLED symbols and numeric row")
     }
 
+    // Separate fixture: no keyboard settings, gallery, or shared preferences.
+    func test20AMOLEDInitialRendering() throws {
+        let (app, editor) = try openMinimalHost()
+        let digit = button("wm.k.letter.1", in: app)
+        try tapVisible(digit, in: app)
+        assertValue("1", editor)
+        snapshot("AMOLEDLETTERS", activity: "AMOLED fixture: complete keyboard after real digit 1")
+
+        let e = button("wm.k.letter.e", in: app)
+        XCTAssertTrue(canTap(digit, in: app))
+        XCTAssertTrue(canTap(e, in: app))
+        XCTAssertLessThan(digit.frame.midY, e.frame.midY)
+        XCTAssertTrue(e.accessibilityHint?.contains("alternativos") == true)
+        try tapVisible(action("symbols", in: app), in: app)
+        XCTAssertTrue(canTap(digit, in: app))
+        snapshot("AMOLEDSYMBOLS", activity: "AMOLED fixture: symbols with numeric row")
+    }
+
     private func selectGalleryPreset(_ id: String, in app: XCUIApplication) throws {
         let viewport = app.scrollViews["wm.k.theme.gallery"].firstMatch
         let card = button("wm.k.theme." + id, in: app)

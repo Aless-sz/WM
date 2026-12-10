@@ -12,8 +12,8 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 4
-      matrix: ${{ fromJSON(contains(github.event.head_commit.message, '[wm-minimal]') && '{"include":[{"model":"iPhone 14 Pro","version":"current","sha":"","group":"minimal-capture"},{"model":"iPhone SE (3rd generation)","version":"current","sha":"","group":"minimal-capture"}]}' || contains(github.event.head_commit.message, '[wm-capture-retest]') && '{"include":[{"model":"iPhone 14 Pro","version":"current","sha":"","group":"private-fields"},{"model":"iPhone 14 Pro","version":"current","sha":"","group":"amoled-capture"}]}' || contains(github.event.head_commit.message, '[wm-toolbar-check]') && '{"include":[{"model":"iPhone 14 Pro","version":"current","sha":"","group":"correction-diagnostic"},{"model":"iPhone 14 Pro","version":"current","sha":"","group":"private-fields"},{"model":"iPhone 14 Pro","version":"current","sha":"","group":"amoled-capture"}]}' || contains(github.event.head_commit.message, '[wm-writing-only]') && '{"include":[{"model":"iPhone 14 Pro","version":"current","sha":"","group":"writing-privacy"}]}' || contains(github.event.head_commit.message, '[wm-pending]') && '{"include":[{"model":"iPhone 14 Pro","version":"current","sha":"c3b75cd5281b86a8587cf41f1bc74fa7230c58b0","group":"writing-privacy"},{"model":"iPhone 14 Pro","version":"current","sha":"c3b75cd5281b86a8587cf41f1bc74fa7230c58b0","group":"language-emoji"}]}' || '{"include":[{"model":"iPhone SE (3rd generation)","version":"baseline","sha":"8f01c062cc7da5d878b9d8cba61bd91fcad075d6","group":"activation"},{"model":"iPhone SE (3rd generation)","version":"current","sha":"c13b5f10d1a67e061cfd27ae93681a9aff911597","group":"activation"},{"model":"iPhone 14 Pro","version":"baseline","sha":"8f01c062cc7da5d878b9d8cba61bd91fcad075d6","group":"activation"},{"model":"iPhone 14 Pro","version":"current","sha":"c13b5f10d1a67e061cfd27ae93681a9aff911597","group":"activation"}]}') }}
+      max-parallel: 1
+      matrix: ${{ fromJSON(contains(github.event.head_commit.message, '[wm-minimal-se-only]') && '{"include":[{"model":"iPhone SE (3rd generation)","version":"current","sha":"","group":"minimal-capture"}]}' || contains(github.event.head_commit.message, '[wm-amoled-fixture]') && '{"include":[{"model":"iPhone SE (3rd generation)","version":"current","sha":"","group":"amoled-fixture"}]}' || contains(github.event.head_commit.message, '[wm-minimal]') && '{"include":[{"model":"iPhone 14 Pro","version":"current","sha":"","group":"minimal-capture"},{"model":"iPhone SE (3rd generation)","version":"current","sha":"","group":"minimal-capture"}]}' || contains(github.event.head_commit.message, '[wm-capture-retest]') && '{"include":[{"model":"iPhone 14 Pro","version":"current","sha":"","group":"private-fields"},{"model":"iPhone 14 Pro","version":"current","sha":"","group":"amoled-capture"}]}' || contains(github.event.head_commit.message, '[wm-toolbar-check]') && '{"include":[{"model":"iPhone 14 Pro","version":"current","sha":"","group":"correction-diagnostic"},{"model":"iPhone 14 Pro","version":"current","sha":"","group":"private-fields"},{"model":"iPhone 14 Pro","version":"current","sha":"","group":"amoled-capture"}]}' || contains(github.event.head_commit.message, '[wm-writing-only]') && '{"include":[{"model":"iPhone 14 Pro","version":"current","sha":"","group":"writing-privacy"}]}' || contains(github.event.head_commit.message, '[wm-pending]') && '{"include":[{"model":"iPhone 14 Pro","version":"current","sha":"c3b75cd5281b86a8587cf41f1bc74fa7230c58b0","group":"writing-privacy"},{"model":"iPhone 14 Pro","version":"current","sha":"c3b75cd5281b86a8587cf41f1bc74fa7230c58b0","group":"language-emoji"}]}' || '{"include":[{"model":"iPhone SE (3rd generation)","version":"baseline","sha":"8f01c062cc7da5d878b9d8cba61bd91fcad075d6","group":"activation"},{"model":"iPhone SE (3rd generation)","version":"current","sha":"c13b5f10d1a67e061cfd27ae93681a9aff911597","group":"activation"},{"model":"iPhone 14 Pro","version":"baseline","sha":"8f01c062cc7da5d878b9d8cba61bd91fcad075d6","group":"activation"},{"model":"iPhone 14 Pro","version":"current","sha":"c13b5f10d1a67e061cfd27ae93681a9aff911597","group":"activation"}]}') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,13 +83,45 @@ jobs:
           PY
       - name: Build Rust and the UI test package before booting the simulator
         working-directory: tested-snapshot
+        env:
+          WM_GROUP: ${{ matrix.group }}
         run: |
           bash ios/Engine/build-apple.sh simulator
           cd ios
           xcodegen generate
+          # Check the actual compile-time fence against both Apple SDKs before running the fixture.
+          if [[ "$WM_GROUP" == minimal-capture || "$WM_GROUP" == amoled-fixture ]]; then
+            swift_guard=$(mktemp -t wm-amoled-guard)
+            swift_source="$swift_guard.swift"
+            mv "$swift_guard" "$swift_source"
+            sed -n '/^#if WM_UI_FIXTURE_AMOLED && /,/^#endif/p' Keyboard/KeyboardViewController.swift > "$swift_source"
+            grep -Fq '#error("The WM AMOLED UI fixture is restricted to Debug iOS Simulator builds.")' "$swift_source"
+            simulator_sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+            device_sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+            xcrun swiftc -typecheck -target x86_64-apple-ios16.0-simulator -sdk "$simulator_sdk" "$swift_source"
+            xcrun swiftc -typecheck -target x86_64-apple-ios16.0-simulator -sdk "$simulator_sdk" -D DEBUG -D WM_UI_FIXTURE_AMOLED "$swift_source"
+            for scope in release-simulator debug-device; do
+              if [[ "$scope" == release-simulator ]]; then
+                target=x86_64-apple-ios16.0-simulator; sdk="$simulator_sdk"; mode=()
+              else
+                target=arm64-apple-ios16.0; sdk="$device_sdk"; mode=(-D DEBUG)
+              fi
+              if xcrun swiftc -typecheck -target "$target" -sdk "$sdk" "${mode[@]}" -D WM_UI_FIXTURE_AMOLED "$swift_source" > "$swift_guard.log" 2>&1; then
+                echo "::error::AMOLED fixture was unexpectedly accepted for $scope"
+                exit 1
+              fi
+              grep -Fq 'The WM AMOLED UI fixture is restricted to Debug iOS Simulator builds.' "$swift_guard.log"
+              printf 'WM RELEASE GUARD VERIFIED: rejected %s\n' "$scope"
+            done
+            rm -f "$swift_source" "$swift_guard.log"
+          fi
+          fixture_flags=()
+          if [[ "$WM_GROUP" == amoled-fixture ]]; then
+            fixture_flags=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG WM_UI_FIXTURE_AMOLED')
+          fi
           xcodebuild -project WMAless.xcodeproj -scheme WMAless -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ab-build" \
-            CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 build-for-testing
+            CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 "${fixture_flags[@]}" build-for-testing
       - name: Run one activation-and-writing test on a new iOS 26.2 simulator
         working-directory: tested-snapshot/ios
         env:
@@ -144,6 +176,7 @@ jobs:
             correction-diagnostic) cases=(test03AutocorrectionIndependentlyOfSuggestions) ;;
             private-fields) cases=(test15URLLeavesFictitiousTypoUnchanged test16EmailLeavesFictitiousTypoUnchanged test17SecureFieldUsesOnlySystemKeyboard) ;;
             amoled-capture) cases=(test18AMOLEDKeyboardEvidence) ;;
+            amoled-fixture) cases=(test20AMOLEDInitialRendering) ;;
             language-emoji) cases=(test11EnglishLayout test14EmojiSearchDoesNotTypeIntoHost) ;;
             *) exit 2 ;;
           esac
