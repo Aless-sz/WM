@@ -1,0 +1,184 @@
+name: WM iOS controlled activation
+on:
+  push:
+    branches: [WM-iOS]
+    paths: [.github/workflows/wm-ios-activation-ab.yml]
+permissions:
+  contents: read
+jobs:
+  activation:
+    name: ${{ matrix.version }} / ${{ matrix.model }}
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        model: ["iPhone SE (3rd generation)", "iPhone 14 Pro"]
+        version: [baseline, current]
+        include:
+          - version: baseline
+            sha: 8f01c062cc7da5d878b9d8cba61bd91fcad075d6
+          - version: current
+            sha: c13b5f10d1a67e061cfd27ae93681a9aff911597
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: shared-probe
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ios/UITests/WMKeyboardExtensionTests.swift
+            /ios/Tests/WM-CI-evidence.pem
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+          path: tested-snapshot
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ios/
+            /native/wm-engine/
+            /app/src/main/assets/layouts/es_latam.wmlayout.json
+            /app/src/main/assets/avro/
+            /app/src/main/assets/licenses/apache-2.0.txt
+            /app/src/main/assets/dictionaries/s2t.txt
+            /app/src/main/assets/dictionaries/tw_phrases.txt
+            /app/src/main/assets/dictionaries/tw_variants_phrases.txt
+            /app/src/main/assets/dictionaries/tw_variants.txt
+            /app/src/main/assets/dictionaries/hk_variants_phrases.txt
+            /app/src/main/assets/dictionaries/hk_variants.txt
+            /app/src/main/assets/dictionaries/han_levels.txt
+            /app/src/main/assets/dictionaries/jyutping_syllables.txt
+            /app/src/main/assets/dictionaries/pinyin_syllables.txt
+      - name: Pin tools and stage the same diagnostic fixture
+        working-directory: tested-snapshot
+        run: |
+          test "$(uname -m)" = x86_64
+          export DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer
+          xcodebuild -version | tee "$RUNNER_TEMP/wm-xcode-version"
+          grep -Fx 'Build version 16F6' "$RUNNER_TEMP/wm-xcode-version"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen --version
+          git rev-parse HEAD
+          cp ../shared-probe/ios/UITests/WMKeyboardExtensionTests.swift ios/UITests/
+          shasum -a 256 ios/UITests/WMKeyboardExtensionTests.swift
+          # Probe both builds with the same minimal lifecycle/geometry logging;
+          # only the runner checkout is patched. Never record user input.
+          python3 - <<'PY'
+          from pathlib import Path
+          f = Path("ios/Keyboard/KeyboardViewController.swift")
+          s = f.read_text().replace("import UIKit", "import UIKit\nimport os", 1)
+          anchor = "    override func viewDidLoad() {"
+          assert s.count(anchor) == 1
+          s = s.replace(anchor, '''    private let comparisonLog = Logger(subsystem: "com.aless.wm.ios.keyboard", category: "WMComparison")
+              private var comparisonSizes = Set<String>()
+
+          ''' + anchor)
+          start = "        super.viewDidLoad()"
+          layout = "        super.viewDidLayoutSubviews()"
+          assert s.count(start) == s.count(layout) == 1
+          s = s.replace(start, start + '\n        comparisonLog.notice("WM AB viewDidLoad")')
+          s = s.replace(layout, layout + r'''
+                  let comparisonSize = "\(Int(view.bounds.width))x\(Int(view.bounds.height))"
+                  if comparisonSizes.count < 12, comparisonSizes.insert(comparisonSize).inserted {
+                      comparisonLog.notice("WM AB layout \(comparisonSize, privacy: .public) pt")
+                  }
+          ''')
+          f.write_text(s)
+          PY
+      - name: Build Rust and the UI test package before booting the simulator
+        working-directory: tested-snapshot
+        run: |
+          bash ios/Engine/build-apple.sh simulator
+          cd ios
+          xcodegen generate
+          xcodebuild -project WMAless.xcodeproj -scheme WMAless -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ab-build" \
+            CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 build-for-testing
+      - name: Run one activation-and-writing test on a new iOS 26.2 simulator
+        working-directory: tested-snapshot/ios
+        env:
+          WM_MODEL: ${{ matrix.model }}
+        run: |
+          set -euo pipefail
+          runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2
+          device_type=$(xcrun simctl list devicetypes --json | python3 -c \
+            'import json,os,sys; v=[x["identifier"] for x in json.load(sys.stdin)["devicetypes"] if x["name"]==os.environ["WM_MODEL"]]; assert len(v)==1, v; print(v[0])')
+          xcrun simctl list runtimes --json | python3 -c \
+            'import json,sys; assert any(x["identifier"]==sys.argv[1] and x.get("isAvailable") for x in json.load(sys.stdin)["runtimes"]), "Pinned runtime unavailable"' "$runtime"
+          device=$(xcrun simctl create "WM Activation comparison" "$device_type" "$runtime")
+          log_pid=""
+          sample_pid=""
+          scratch=$(mktemp -d)
+          cleanup() {
+            if [[ -n "$log_pid" ]]; then kill "$log_pid" 2>/dev/null || true; fi
+            if [[ -n "$sample_pid" ]]; then kill "$sample_pid" 2>/dev/null || true; fi
+            xcrun simctl shutdown "$device" || true
+            xcrun simctl delete "$device" || true
+            rm -rf "$scratch"
+          }
+          trap cleanup EXIT
+          echo "WM AB model=$WM_MODEL runtime=$runtime"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl ui "$device" appearance light
+          predicate='subsystem == "com.aless.wm.ios.keyboard" OR ((process == "runningboardd" OR process == "SpringBoard" OR process == "ReportCrash" OR process == "launchd_sim") AND (eventMessage CONTAINS[c] "com.aless.wm.ios.keyboard" OR eventMessage CONTAINS[c] "WMKeyboardExtension"))'
+          xcrun simctl spawn "$device" log stream --style compact --level default --predicate "$predicate" &
+          log_pid=$!
+          (
+            prior=''
+            while :; do
+              sample=$(ps -ax -o pid=,rss=,comm= | awk '$3 ~ /WMKeyboardExtension\.appex\/WMKeyboardExtension$/ {print $1,$2}')
+              if [[ "$sample" != "$prior" ]]; then
+                if [[ -z "$sample" ]]; then echo "WM AB extension no longer sampled"; fi
+                while read -r pid rss; do
+                  if [[ -n "$pid" ]]; then printf 'WM AB pid=%s rssKiB=%s\n' "$pid" "$rss"; fi
+                done <<< "$sample"
+                prior="$sample"
+              fi
+              sleep 2
+            done
+          ) &
+          sample_pid=$!
+          status=0
+          xcodebuild -project WMAless.xcodeproj -scheme WMAless \
+            -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
+            -testLanguage en -testRegion US -resultBundlePath "$scratch/Probe.xcresult" \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 720 \
+            -derivedDataPath "$RUNNER_TEMP/ab-build" CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 \
+            -only-testing:WMAlessUITests/WMKeyboardExtensionTests/test00ColdActivationAndTyping \
+            test-without-building || status=$?
+          if [[ -d "$scratch/Probe.xcresult" ]] && xcrun xcresulttool export attachments --path "$scratch/Probe.xcresult" --output-path "$scratch/attachments"; then
+            python3 - "$scratch/attachments" <<'PY' > "$scratch/frames.tsv"
+          import json, pathlib, re, sys
+          root = pathlib.Path(sys.argv[1]).resolve()
+          manifest = root / "manifest.json"
+          if not manifest.is_file(): sys.exit(0)
+          valid = {"REGISTERED", "SETTINGSFAIL", "BEFORE", "MENU", "FAILED", "READY", "TYPED", "REOPEN"}
+          seen = set()
+          def walk(obj):
+              if isinstance(obj, dict):
+                  yield obj
+                  for value in obj.values(): yield from walk(value)
+              if isinstance(obj, list):
+                  for value in obj: yield from walk(value)
+          for entry in walk(json.loads(manifest.read_text())):
+              tag = re.search(r"WM_EVIDENCE_ACTIVATION([A-Z]+)", entry.get("suggestedHumanReadableName",""))
+              name = entry.get("exportedFileName")
+              if not tag or tag[1] not in valid or tag[1] in seen or not name:
+                  continue
+              image = (root / name).resolve()
+              if image.parent == root and image.is_file() and image.suffix.lower() in {".png",".jpeg",".jpg"}:
+                  seen.add(tag[1])
+                  print("ACTIVATION" + tag[1], image, sep="\t")
+          PY
+            while IFS=$'\t' read -r label image; do
+              sips -Z 1100 -s format jpeg -s formatOptions 75 "$image" --out "$scratch/image.jpg"
+              openssl smime -encrypt -binary -aes-256-cbc -outform DER -in "$scratch/image.jpg" \
+                -out "$scratch/frame.der" "$GITHUB_WORKSPACE/shared-probe/ios/Tests/WM-CI-evidence.pem"
+              base64 < "$scratch/frame.der" | fold -w 100 | sed "s/^/WM_KEYBOARD_CHUNK $label /"
+            done < "$scratch/frames.tsv"
+          fi
+          exit "$status"
