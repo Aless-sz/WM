@@ -185,3 +185,8 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 - Emoji: búsqueda local funcional sin tocar teclado del host, con vocabulario fijado y alias españoles acotados. Sin historial, portapapeles ni funciones online. Resultados UIKit y salud del catálogo pendientes del simulador de este cambio.
 - Temas: RGB exacto y aplicable por seis roles con vista previa, contraste y reversión. Toolbox: movimiento y restauración del orden de cuatro acciones ejecutables; falta el modo de arrastre de Android y no se habilitan acciones restringidas.
 - IA: nuevo paso de arranque y cierre para backend CPU del simulador en la app experimental, sin modelos. La verificación ARM64 sigue siendo compilación; no hay inferencia.
+
+### Arranque CPU comprobado; verificación visual pendiente de activación
+
+- El [piloto app-only](https://github.com/Aless-sz/WM/actions/runs/48438177875/job/148782447659) sí inició y liberó llama.cpp/CPU en el proceso del simulador, sin datos de usuario, modelos, inferencia ni red. ARM64 de dispositivo solo enlazado, no ejecutado.
+- iPhone 14 Pro virtual, iOS 26.2, 1179 × 2556: verificados arranque y pantalla del contenedor. Los tres runs largos no activaron la extensión y cancelaron, así que la comparación nueva del teclado, autocorrección, inglés y privacidad de la extensión siguen abiertas.
