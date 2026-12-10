@@ -214,3 +214,7 @@ La [comparación A/B](https://github.com/Aless-sz/WM/actions/runs/48471983141) c
 ### Resultados funcionales en el 14 Pro
 
 [Inglés y búsqueda local](https://github.com/Aless-sz/WM/actions/runs/48482020643/job/148931673032) aprobados con escritura real y capturas verificadas: `hello` y `cat` → 🐈 sin texto en el anfitrión antes del toque. [Autocorrección y campos seguros](https://github.com/Aless-sz/WM/actions/runs/48482020643/job/148931672372) no evaluados: ambos casos fallaron al intentar activar el mismo ajuste, antes de escribir o cambiar de campo. `2167b13` acota el toque al área de Ajustes y vuelve a probar solo esos dos casos.
+
+### Estado tras la segunda prueba de ajustes de escritura
+
+[Retest 03/10](https://github.com/Aless-sz/WM/actions/runs/48489472298/job/148956524258): ajuste activado; **03 falló funcionalmente**, dejó `gracais ` sin corregir. **10** pasó el gesto de ocultar pero se bloqueó antes de escribir en URL y no alcanzó campo seguro. No certificar autocorrección ni privacidad de campos en este resultado. Inglés y búsqueda local de emojis mantienen la validación anterior.
