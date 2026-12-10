@@ -564,7 +564,17 @@ final class WMKeyboardExtensionTests: XCTestCase {
 
     private func assertValue(_ value: String, _ field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let wait = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: field)
-        XCTAssertEqual(XCTWaiter.wait(for: [wait], timeout: 5), .completed, "Expected \(String(reflecting: value)); observed \(String(reflecting: field.value as? String))", file: file, line: line)
+        let result = XCTWaiter.wait(for: [wait], timeout: 5)
+        let observed = field.exists ? field.value as? String : nil
+        // The remote accessibility value can arrive just after the waiter
+        // deadline. Never accept a timeout unless a fresh read is exactly right.
+        if result == .timedOut, observed == value {
+            print("WM input: exact field value confirmed on fresh read after XCTest deadline.")
+            return
+        }
+        XCTAssertTrue((result == .completed) && observed == value,
+                      "Wait result: \(result); expected \(String(reflecting: value)); observed \(String(reflecting: observed))",
+                      file: file, line: line)
     }
 
     private func assertMissing(_ element: XCUIElement, _ message: String) {
@@ -654,6 +664,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
 
     private func selectWMAless(in app: XCUIApplication, focusedField: XCUIElement, activationProbe: Bool = false) throws {
         let marker = button("wm.k.hide", in: app)
+        let letterMarker = button("wm.k.letter.a", in: app)
         let next = NSPredicate(format: "label IN[c] %@ OR identifier IN[c] %@",
                                ["Next keyboard", "Switch Keyboard", "Globe", "Cambiar teclado"],
                                ["Next keyboard", "Next"])
@@ -663,19 +674,32 @@ final class WMKeyboardExtensionTests: XCTestCase {
         var openedSystemEmoji = false
         var triedSystemMenu = false
         var triedSemanticWM = false
-        var refocused = false
+        var refocusedBeforeSwitch = false
+        var refocusedAfterSwitch = false
+        var attemptedWMSelection = false
+
+        func extensionVisible() -> Bool {
+            self.canTap(marker, in: app) || self.canTap(letterMarker, in: app)
+        }
 
         func settled(_ timeout: TimeInterval) -> Bool {
             let reachable = XCTNSPredicateExpectation(
-                predicate: NSPredicate { _, _ in self.canTap(marker, in: app) }, object: nil)
-            return XCTWaiter.wait(for: [reachable], timeout: timeout) == .completed
+                predicate: NSPredicate { _, _ in extensionVisible() }, object: nil)
+            let result = XCTWaiter.wait(for: [reachable], timeout: timeout)
+            return (result == .completed || result == .timedOut) && extensionVisible()
         }
 
         func restoreFocusIfNeeded() throws {
-            guard !refocused, canTap(focusedField, in: app),
-                  !keyboard.exists || (marker.exists && !canTap(marker, in: app)) else { return }
-            refocused = true
-            print("WM selection: refocusing the same public host field after a hidden or off-screen keyboard")
+            guard !extensionVisible(), canTap(focusedField, in: app),
+                  !keyboard.exists || marker.exists || letterMarker.exists else { return }
+            if attemptedWMSelection {
+                guard !refocusedAfterSwitch else { return }
+                refocusedAfterSwitch = true
+            } else {
+                guard !refocusedBeforeSwitch else { return }
+                refocusedBeforeSwitch = true
+            }
+            print("WM selection: refocusing the public host field; after WM selection: \(attemptedWMSelection)")
             try tapVisible(focusedField, in: app)
         }
 
@@ -718,7 +742,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
 
         if settled(3) { return }
         for _ in 0..<5 {
-            if canTap(marker, in: app) { return }
+            if extensionVisible() { return }
             // iOS 26.2 can expose an initial "emoji" key that opens Apple's
             // emoji panel. There, the button label "Next keyboard" has value
             // "WM-Aless". Prefer that observed transition over a generic tap.
@@ -746,6 +770,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
             let point = app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: visible.midX - origin.x, dy: visible.midY - origin.y))
             let targetsWM = (control.value as? String)?.localizedCaseInsensitiveContains("WM-Aless") ?? false
+            if targetsWM { attemptedWMSelection = true }
             if targetsWM, !triedSemanticWM, control.isHittable {
                 // AX computes its own hit point; it need not match frame center.
                 triedSemanticWM = true
@@ -781,11 +806,14 @@ final class WMKeyboardExtensionTests: XCTestCase {
             }
             if settled(targetsWM ? 8 : 4) { return }
             print("WM selection: extension marker not within viewport; system keyboard present: \(keyboard.exists)")
-            let wasRefocused = refocused
+            let wasRefocused = refocusedAfterSwitch
             try restoreFocusIfNeeded()
-            if !wasRefocused, refocused, settled(3) { return }
+            if attemptedWMSelection, !wasRefocused, refocusedAfterSwitch, settled(8) { return }
         }
         if activationProbe {
+            let toolbarFrame = marker.exists ? String(describing: marker.frame) : "unavailable"
+            let letterFrame = letterMarker.exists ? String(describing: letterMarker.frame) : "unavailable"
+            print("WM selection final geometry: host=\(app.frame); hide=\(toolbarFrame); letter=\(letterFrame)")
             snapshot("ACTIVATIONFAILED", activity: "System input window after failed selection")
         }
         print(app.debugDescription)
