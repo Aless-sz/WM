@@ -198,3 +198,7 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 ### Sonda de activación limpia en iPhone 14 Pro
 
 La [primera sonda](https://github.com/Aless-sz/WM/actions/runs/48448178222/job/148817234628) registró WM-Aless, pero nunca lo mostró ni escribió. En el teclado de Apple, el globo observado en el árbol de accesibilidad estaba fuera del nodo que consultaba XCTest. Se ajustó el selector en `1eb4a4c`; la activación reproducible y la verificación funcional continúan pendientes. No hay evidencia de crash ni medición RSS/layout de esta extensión en ese intento.
+
+### La extensión ya arranca en la sonda limpia
+
+[CI iPhone 14 Pro](https://github.com/Aless-sz/WM/actions/runs/48454164675/job/148837715980): PID de WM-Aless, render y `viewDidAppear` confirmados tras usar el selector corregido. XCTest agotó su tiempo antes de verificar escritura; no hay evidencia nueva de comparación visual, autocorrección, campos privados, inglés ni búsqueda de emojis. El siguiente CI repite solo la sonda con un margen de tiempo adecuado.
