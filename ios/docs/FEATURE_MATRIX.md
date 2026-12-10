@@ -190,3 +190,7 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 
 - El [piloto app-only](https://github.com/Aless-sz/WM/actions/runs/48438177875/job/148782447659) sí inició y liberó llama.cpp/CPU en el proceso del simulador, sin datos de usuario, modelos, inferencia ni red. ARM64 de dispositivo solo enlazado, no ejecutado.
 - iPhone 14 Pro virtual, iOS 26.2, 1179 × 2556: verificados arranque y pantalla del contenedor. Los tres runs largos no activaron la extensión y cancelaron, así que la comparación nueva del teclado, autocorrección, inglés y privacidad de la extensión siguen abiertas.
+
+### Cierre de UI — `b8109d5`
+
+[CI del simulador](https://github.com/Aless-sz/WM/actions/runs/48438177874/job/148782447674): app 2/2; activación sin control visible de WM-Aless; predicción bloqueada antes de escribir al no encontrar «Add New Keyboard»; autocorrección sin resultado por cancelación. Privacidad de la extensión, inglés y búsqueda de emojis no llegaron a ejecutarse. Estos estados no sustituyen la validación histórica en otra revisión ni certifican esta versión.
