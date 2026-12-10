@@ -1,4 +1,4 @@
-name: WM iOS controlled activation
+name: WM iOS focused keyboard checks
 on:
   push:
     branches: [WM-iOS]
@@ -7,20 +7,13 @@ permissions:
   contents: read
 jobs:
   activation:
-    name: ${{ matrix.version }} / ${{ matrix.model }}
+    name: ${{ matrix.version }} / ${{ matrix.model }} / ${{ matrix.group }}
     runs-on: macos-15-intel
     timeout-minutes: 60
     strategy:
       fail-fast: false
       max-parallel: 4
-      matrix:
-        model: ["iPhone SE (3rd generation)", "iPhone 14 Pro"]
-        version: [baseline, current]
-        include:
-          - version: baseline
-            sha: 8f01c062cc7da5d878b9d8cba61bd91fcad075d6
-          - version: current
-            sha: c13b5f10d1a67e061cfd27ae93681a9aff911597
+      matrix: ${{ fromJSON(contains(github.event.head_commit.message, '[wm-pending]') && '{"include":[{"model":"iPhone 14 Pro","version":"current","sha":"c3b75cd5281b86a8587cf41f1bc74fa7230c58b0","group":"writing-privacy"},{"model":"iPhone 14 Pro","version":"current","sha":"c3b75cd5281b86a8587cf41f1bc74fa7230c58b0","group":"language-emoji"}]}' || '{"include":[{"model":"iPhone SE (3rd generation)","version":"baseline","sha":"8f01c062cc7da5d878b9d8cba61bd91fcad075d6","group":"activation"},{"model":"iPhone SE (3rd generation)","version":"current","sha":"c13b5f10d1a67e061cfd27ae93681a9aff911597","group":"activation"},{"model":"iPhone 14 Pro","version":"baseline","sha":"8f01c062cc7da5d878b9d8cba61bd91fcad075d6","group":"activation"},{"model":"iPhone 14 Pro","version":"current","sha":"c13b5f10d1a67e061cfd27ae93681a9aff911597","group":"activation"}]}') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -101,6 +94,7 @@ jobs:
         working-directory: tested-snapshot/ios
         env:
           WM_MODEL: ${{ matrix.model }}
+          WM_GROUP: ${{ matrix.group }}
         run: |
           set -euo pipefail
           runtime=com.apple.CoreSimulator.SimRuntime.iOS-26-2
@@ -142,21 +136,34 @@ jobs:
             done
           ) &
           sample_pid=$!
+          test_target=WMAlessUITests/WMKeyboardExtensionTests
+          case "$WM_GROUP" in
+            activation) cases=(test00ColdActivationAndTyping) ;;
+            writing-privacy) cases=(test03AutocorrectionIndependentlyOfSuggestions test10DismissalAndPrivateFields) ;;
+            language-emoji) cases=(test11EnglishLayout test14EmojiSearchDoesNotTypeIntoHost) ;;
+            *) exit 2 ;;
+          esac
+          only=()
+          for test_method in "${cases[@]}"; do only+=("-only-testing:$test_target/$test_method"); done
           status=0
           xcodebuild -project WMAless.xcodeproj -scheme WMAless \
             -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
             -testLanguage en -testRegion US -resultBundlePath "$scratch/Probe.xcresult" \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 720 \
             -derivedDataPath "$RUNNER_TEMP/ab-build" CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 \
-            -only-testing:WMAlessUITests/WMKeyboardExtensionTests/test00ColdActivationAndTyping \
+            "${only[@]}" \
             test-without-building || status=$?
+          kill "$sample_pid" "$log_pid" 2>/dev/null || true
+          wait "$sample_pid" "$log_pid" 2>/dev/null || true
+          sample_pid=''
+          log_pid=''
           if [[ -d "$scratch/Probe.xcresult" ]] && xcrun xcresulttool export attachments --path "$scratch/Probe.xcresult" --output-path "$scratch/attachments"; then
             python3 - "$scratch/attachments" <<'PY' > "$scratch/frames.tsv"
           import json, pathlib, re, sys
           root = pathlib.Path(sys.argv[1]).resolve()
           manifest = root / "manifest.json"
           if not manifest.is_file(): sys.exit(0)
-          valid = {"REGISTERED", "SETTINGSFAIL", "BEFORE", "MENU", "FAILED", "READY", "TYPED", "REOPEN"}
+          valid = {"ACTIVATION" + stage for stage in ("REGISTERED", "SETTINGSFAIL", "BEFORE", "MENU", "FAILED", "READY", "TYPED", "REOPEN")} | {"AUTOCORRECTION", "URL", "ENGLISH", "EMOJISEARCH"}
           seen = set()
           def walk(obj):
               if isinstance(obj, dict):
@@ -165,14 +172,14 @@ jobs:
               if isinstance(obj, list):
                   for value in obj: yield from walk(value)
           for entry in walk(json.loads(manifest.read_text())):
-              tag = re.search(r"WM_EVIDENCE_ACTIVATION([A-Z]+)", entry.get("suggestedHumanReadableName",""))
+              tag = re.search(r"WM_EVIDENCE_([A-Z]+)", entry.get("suggestedHumanReadableName",""))
               name = entry.get("exportedFileName")
               if not tag or tag[1] not in valid or tag[1] in seen or not name:
                   continue
               image = (root / name).resolve()
               if image.parent == root and image.is_file() and image.suffix.lower() in {".png",".jpeg",".jpg"}:
                   seen.add(tag[1])
-                  print("ACTIVATION" + tag[1], image, sep="\t")
+                  print(tag[1], image, sep="\t")
           PY
             while IFS=$'\t' read -r label image; do
               sips -Z 1100 -s format jpeg -s formatOptions 75 "$image" --out "$scratch/image.jpg"
