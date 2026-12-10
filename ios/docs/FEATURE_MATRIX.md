@@ -2,6 +2,8 @@
 
 ## Estado vigente · 10 de diciembre de 2026
 
+[CI Linux 48669957631](https://github.com/Aless-sz/WM/actions/runs/48669957631/job/149593057587): **156/156 Swift**, más control estático de permisos. Simulador omitido. Las tres ramas Android se verificaron intactas en `8fec6306`; no se ejecutaron pruebas de iOS ni se cambió el runner macOS.
+
 La matriz inicial más abajo conserva el historial, no el estado actual. **Simulador histórico** significa que una revisión anterior produjo evidencia real; no certifica el HEAD. **Linux** verifica lógica o fuentes, no UIKit ni una compilación firmada.
 
 | Área | Qué existe y qué se comprobó | Próxima comprobación |
