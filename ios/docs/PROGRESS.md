@@ -332,3 +332,19 @@ Pruebas: en `46787f1`, [Swift 48410082243](https://github.com/Aless-sz/WM/action
 - [Sonda `cdc98f3` con margen ampliado](https://github.com/Aless-sz/WM/actions/runs/48462095324/job/148864728788): compiló los objetivos; el job canceló durante el paso de simulador, sin lanzar el caso de forma verificable. No equivale al timeout de 180 s del caso anterior ni diagnostica una caída de la extensión.
 - [Workflow aislado `03f4eb3`](https://github.com/Aless-sz/WM/commit/03f4eb3c285e93ce1f08705c539cac045e011e23): línea base `8f01c06` y actual `c13b5f1`, cada una en iPhone SE (3.ª generación) e iPhone 14 Pro recién creados; mismo runtime iOS 26.2, Xcode 16.4 (16F6), runner Intel estándar, misma prueba XCTest y mismo instrumentado de proceso y geometría. La compilación de pruebas termina antes de arrancar el simulador. Se registran etapas de Ajustes/selector/teclado y escritura de ñ con capturas cifradas. Una sonda por combinación, sin suite completa ni cambios del producto o ramas Android.
 - Validación previa: YAML, Bash y sintaxis de los fragmentos Python. La ejecución y la comparación de imágenes siguen pendientes de los cuatro jobs.
+
+## Comparación controlada completada — 2026-12-10
+
+[Cuatro simuladores nuevos](https://github.com/Aless-sz/WM/actions/runs/48471983141), iOS 26.2 / Xcode 16.4 (16F6), mismo hash SHA-256 de la prueba en los cuatro jobs. Todos registraron WM-Aless sin Full Access.
+
+| Versión / dispositivo | Proceso y mayor muestra RSS | Resultado |
+| --- | --- | --- |
+| Actual, SE 3 | PID 27979; 158.596 KiB; layout final 375 × 270 pt | Aprobó: ñ, reapertura, segunda ñ. Capturas revisadas. |
+| Base, SE 3 | Sin PID observado | Falló en selector, sin escritura. |
+| Actual, 14 Pro | PID 22773; 143.460 KiB; solo layout transitorio 393 × 852 pt | Captura de fallo sin teclado ni cursor en el campo. No escribió. |
+| Base, 14 Pro | PID 19607; 155.796 KiB; layout final 393 × 270 pt | Teclado visible y valor exacto ñ en una lectura posterior. Falso negativo de XCTest por timeout; no llegó a reapertura. |
+
+No se observó un crash en las muestras/registro; RSS del simulador, no pico ni consumo de un iPhone físico. La captura actual del 14 Pro indica falta de foco durante ese intento, no un teclado dibujado fuera de pantalla. No se atribuye a regresión del producto con una muestra por celda.
+
+- `c3b75cd`: solo XCTest. Si la espera expira, la comprobación acepta solo una lectura fresca e idéntica de un campo existente. La detección acepta un control propio del teclado o su tecla «a» dentro del viewport; la escritura exige siempre las pulsaciones y el valor exacto. Se permite un reenfoque separado después de elegir WM-Aless si el sistema ocultó el teclado y aún no aparece un control. Se imprimen marcos del host y controles si falla.
+- [Retest dirigido en 14 Pro limpio](https://github.com/Aless-sz/WM/actions/runs/48475831686), no suite completa.
