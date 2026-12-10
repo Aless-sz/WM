@@ -117,6 +117,7 @@ private func wmBlend(_ from: UInt32, _ to: UInt32, _ fraction: CGFloat) -> UICol
 final class WMThemeGallery: UIScrollView {
     init(selected: WMThemePreset, dark: Bool, onSelect: @escaping (WMThemePreset) -> Void) {
         super.init(frame: .zero)
+        accessibilityIdentifier = "wm.k.theme.gallery"
         alwaysBounceVertical = true
         let column = UIStackView()
         column.axis = .vertical

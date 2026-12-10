@@ -148,25 +148,45 @@ jobs:
           esac
           only=()
           for test_method in "${cases[@]}"; do only+=("-only-testing:$test_target/$test_method"); done
+          run_probe() {
+            xcodebuild -project WMAless.xcodeproj -scheme WMAless \
+              -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
+              -testLanguage en -testRegion US -resultBundlePath "$1" \
+              -test-timeouts-enabled YES -maximum-test-execution-time-allowance 720 \
+              -derivedDataPath "$RUNNER_TEMP/ab-build" CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 \
+              "${only[@]}" \
+              test-without-building
+          }
+          result="$scratch/Probe.xcresult"
           status=0
-          xcodebuild -project WMAless.xcodeproj -scheme WMAless \
-            -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
-            -testLanguage en -testRegion US -resultBundlePath "$scratch/Probe.xcresult" \
-            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 720 \
-            -derivedDataPath "$RUNNER_TEMP/ab-build" CODE_SIGNING_ALLOWED=NO ARCHS=x86_64 \
-            "${only[@]}" \
-            test-without-building || status=$?
+          if run_probe "$result" 2>&1 | tee "$scratch/xct-first.log"; then
+            :
+          else
+            status=$?
+          fi
+          if [[ "$WM_GROUP" == private-fields && "$status" != 0 ]] \
+            && grep -Fq 'Timed out waiting for AX loaded notification' "$scratch/xct-first.log" \
+            && ! grep -Eq "Test Case .* started\." "$scratch/xct-first.log"; then
+            echo "WM AX: runner startup timed out before any test; rebooting simulator for a single retry"
+            xcrun simctl shutdown "$device"
+            xcrun simctl boot "$device"
+            xcrun simctl bootstatus "$device" -b
+            xcrun simctl ui "$device" appearance light
+            result="$scratch/Probe-after-ax-reboot.xcresult"
+            status=0
+            run_probe "$result" || status=$?
+          fi
           kill "$sample_pid" "$log_pid" 2>/dev/null || true
           wait "$sample_pid" "$log_pid" 2>/dev/null || true
           sample_pid=''
           log_pid=''
-          if [[ -d "$scratch/Probe.xcresult" ]] && xcrun xcresulttool export attachments --path "$scratch/Probe.xcresult" --output-path "$scratch/attachments"; then
+          if [[ -d "$result" ]] && xcrun xcresulttool export attachments --path "$result" --output-path "$scratch/attachments"; then
             python3 - "$scratch/attachments" <<'PY' > "$scratch/frames.tsv"
           import json, pathlib, re, sys
           root = pathlib.Path(sys.argv[1]).resolve()
           manifest = root / "manifest.json"
           if not manifest.is_file(): sys.exit(0)
-          valid = {"ACTIVATION" + stage for stage in ("REGISTERED", "SETTINGSFAIL", "BEFORE", "MENU", "FAILED", "READY", "TYPED", "REOPEN")} | {"AUTOCORRECTION", "URL", "EMAIL", "SECURE", "ENGLISH", "EMOJISEARCH", "AMOLEDLETTERS", "AMOLEDSYMBOLS"}
+          valid = {"ACTIVATION" + stage for stage in ("REGISTERED", "SETTINGSFAIL", "BEFORE", "MENU", "FAILED", "READY", "TYPED", "REOPEN")} | {"AUTOCORRECTION", "URL", "EMAIL", "SECURE", "ENGLISH", "EMOJISEARCH", "AMOLEDLETTERS", "AMOLEDSYMBOLS", "TOOLBARLIGHT", "GALLERYFAIL"}
           seen = set()
           def walk(obj):
               if isinstance(obj, dict):

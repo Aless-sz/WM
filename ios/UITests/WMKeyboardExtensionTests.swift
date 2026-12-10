@@ -402,15 +402,14 @@ final class WMKeyboardExtensionTests: XCTestCase {
     func test18AMOLEDKeyboardEvidence() throws {
         let (app, editor) = try openHost()
         try option("Fila numérica: no", changeTo: "Fila numérica: sí", in: app)
+        snapshot("TOOLBARLIGHT", activity: "Circular material icons with numeric row before changing theme")
         try tapVisible(button("wm.k.settings", in: app), in: app)
         let gallery = button("wm.k.settings.themes", in: app)
         try reveal(gallery, in: app, withinKeyboard: true)
         try tapVisible(gallery, in: app)
-        let amoled = button("wm.k.theme.allBlack", in: app)
-        try reveal(amoled, in: app, withinKeyboard: true)
-        try tapVisible(amoled, in: app)
-        XCTAssertTrue(amoled.isSelected)
+        try selectGalleryPreset("allBlack", in: app)
         try tapVisible(button("wm.k.settings.back", in: app), in: app)
+        XCTAssertTrue(gallery.label.contains("Todo negro"), "AMOLED preset did not become active")
         try tapVisible(button("wm.k.done", in: app), in: app)
         let one = button("wm.k.letter.1", in: app)
         let e = button("wm.k.letter.e", in: app)
@@ -426,6 +425,32 @@ final class WMKeyboardExtensionTests: XCTestCase {
         try tapVisible(action("symbols", in: app), in: app)
         XCTAssertTrue(canTap(button("wm.k.letter.1", in: app), in: app))
         snapshot("AMOLEDSYMBOLS", activity: "AMOLED symbols and numeric row")
+    }
+
+    private func selectGalleryPreset(_ id: String, in app: XCUIApplication) throws {
+        let viewport = app.scrollViews["wm.k.theme.gallery"].firstMatch
+        let card = button("wm.k.theme." + id, in: app)
+        if !viewport.exists { _ = viewport.waitForExistence(timeout: 8) }
+        for _ in 0..<7 {
+            guard viewport.exists else { break }
+            let area = viewport.frame.intersection(app.frame).insetBy(dx: 6, dy: 5)
+            guard !area.isNull, !area.isEmpty, area.height >= 42 else { break }
+            // An offscreen AX row may not have a snapshot yet. Scroll the
+            // gallery, not the host window, and only inspect existing cards.
+            if card.exists {
+                let frame = card.frame
+                let visible = area.intersection(frame)
+                if !visible.isNull, visible.width >= 44, visible.height >= 32 {
+                    coordinate(CGPoint(x: visible.midX, y: visible.midY), in: app).tap()
+                    return
+                }
+            }
+            let start = coordinate(CGPoint(x: area.midX, y: area.minY + area.height * 0.81), in: app)
+            let end = coordinate(CGPoint(x: area.midX, y: area.minY + area.height * 0.23), in: app)
+            start.press(forDuration: 0.06, thenDragTo: end)
+        }
+        snapshot("GALLERYFAIL", activity: "Theme gallery if the AMOLED card could not be reached")
+        _ = try XCTUnwrap(nil as CGPoint?, "Theme card was not visible inside the gallery: " + id)
     }
 
     func test11EnglishLayout() throws {
