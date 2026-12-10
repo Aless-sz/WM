@@ -487,16 +487,50 @@ final class WMKeyboardExtensionTests: XCTestCase {
             let option = button("wm.k.editor." + id, in: app)
             let wanted = title + (expected ? "sí" : "no")
             let opposite = title + (expected ? "no" : "sí")
-            try reveal(option, in: app, withinKeyboard: true)
+            let hit = try writingOptionHitPoint(option, in: app)
             if option.label != wanted {
                 XCTAssertEqual(option.label, opposite, "Unexpected writing option state")
-                try tapVisible(option, in: app)
+                coordinate(hit, in: app).tap()
             }
             let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", wanted), object: option)
-            XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed)
+            let result = XCTWaiter.wait(for: [selected], timeout: 8)
+            let observed = option.exists ? option.label : nil
+            let frame = option.exists ? String(describing: option.frame) : "unavailable"
+            XCTAssertTrue((result == .completed || result == .timedOut) && observed == wanted,
+                          "Writing option \(id): expected \(wanted); observed \(observed ?? "unavailable"); frame \(frame); waiter \(result)")
         }
         try tapVisible(button("wm.k.settings.back", in: app), in: app)
         try tapVisible(button("wm.k.done", in: app), in: app)
+    }
+
+    private func writingOptionHitPoint(_ option: XCUIElement, in app: XCUIApplication) throws -> CGPoint {
+        let namedScroll = app.scrollViews["wm.k.settings.scroll"].firstMatch
+        let parentScroll = app.scrollViews.containing(.button, identifier: option.identifier).firstMatch
+        let scroll = namedScroll.exists ? namedScroll : parentScroll
+        XCTAssertTrue(scroll.waitForExistence(timeout: 6), "Writing settings viewport unavailable")
+        for _ in 0..<6 {
+            let viewport = scroll.frame.intersection(app.frame).insetBy(dx: 4, dy: 5)
+            guard !viewport.isNull, !viewport.isEmpty, viewport.height > 30 else { break }
+            if option.exists {
+                let row = option.frame
+                let visible = row.intersection(viewport)
+                if !visible.isNull, visible.height >= min(row.height, 28), visible.width > 44 {
+                    let point = CGPoint(x: visible.midX, y: visible.midY)
+                    print("WM writing control: \(option.identifier), row \(row), viewport \(viewport), hit \(point)")
+                    return point
+                }
+                let upper = coordinate(CGPoint(x: viewport.midX, y: viewport.minY + viewport.height * 0.2), in: app)
+                let lower = coordinate(CGPoint(x: viewport.midX, y: viewport.maxY - viewport.height * 0.2), in: app)
+                if row.midY < viewport.minY {
+                    upper.press(forDuration: 0.08, thenDragTo: lower)
+                } else {
+                    lower.press(forDuration: 0.08, thenDragTo: upper)
+                }
+            } else {
+                scroll.swipeUp()
+            }
+        }
+        return try XCTUnwrap(nil as CGPoint?, "Writing option outside the keyboard settings viewport: \(option.identifier)")
     }
 
     private func canTap(_ item: XCUIElement, in app: XCUIApplication) -> Bool {

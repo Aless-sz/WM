@@ -1149,6 +1149,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     private func addSettingsScroll(_ rows: [UIView], offset: CGPoint?) {
         let scroll = UIScrollView()
+        scroll.accessibilityIdentifier = "wm.k.settings.scroll"
         scroll.alwaysBounceVertical = true
         let controls = UIStackView()
         controls.axis = .vertical
