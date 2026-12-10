@@ -226,3 +226,7 @@ En [14 Pro simulado](https://github.com/Aless-sz/WM/actions/runs/48550295753/job
 ### Revalidación limitada por XCTest
 
 [AMOLED](https://github.com/Aless-sz/WM/actions/runs/48560544766/job/149201383013): ningún resultado visual, porque XCTest perdió la tarjeta al buscarla en la galería. [Campos especializados y contraseña](https://github.com/Aless-sz/WM/actions/runs/48560544766/job/149201383803): cero ejecutados por error AX de arranque de XCTest. No se modificaron políticas de campo ni se publicó nada.
+
+### Verificación dirigida del 10 de diciembre · `639a4a8`
+
+[Política Swift: 150/150](https://github.com/Aless-sz/WM/actions/runs/48571704308/job/149241182961). [AMOLED](https://github.com/Aless-sz/WM/actions/runs/48571704370/job/149241183227) quedó bloqueado en la selección por el globo, no por la galería. [Campos](https://github.com/Aless-sz/WM/actions/runs/48571704370/job/149241184090): URL agotó el tiempo; correo perdió el elemento de accesibilidad remoto; contraseña no confirmó la entrega al teclado del sistema. No se elevó el estado funcional de ninguno. La composición local permanece en diseño y no altera los controles vigentes.
