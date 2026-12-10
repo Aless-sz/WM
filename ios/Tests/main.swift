@@ -203,6 +203,25 @@ check("offline calculator division returns exact result for sample", (try? WMQui
 check("offline calculator rejects expressions and large input", (try? WMQuickCalc.calculate("1+2", .add, "3")) == nil
       && (try? WMQuickCalc.calculate(String(repeating: "9", count: 19), .add, "1")) == nil)
 check("offline calculator guards zero divisor", (try? WMQuickCalc.calculate("5", .divide, "0")) == nil)
+// Reference in original Android core/tools CalcPercentTest: isolated trailing % only.
+check("calculator percent adds and subtracts a share of the left operand",
+      (try? WMQuickCalc.calculatePercent("100", .add, "20")) == "120"
+      && (try? WMQuickCalc.calculatePercent("1500", .subtract, "20")) == "1200"
+      && (try? WMQuickCalc.calculatePercent("4500", .add, "15")) == "5175")
+check("calculator percent keeps a literal hundredth for multiplication and division",
+      (try? WMQuickCalc.calculatePercent("100", .multiply, "20")) == "20"
+      && (try? WMQuickCalc.calculatePercent("100", .divide, "20")) == "500")
+check("calculator standalone percent accepts signed decimal comma",
+      (try? WMQuickCalc.percent("20")) == "0.2"
+      && (try? WMQuickCalc.percent("-12,5")) == "-0.125")
+let wmPercentSubtotal = try? WMQuickCalc.calculatePercent("100", .add, "20")
+check("calculator percent compounds on a previously displayed result",
+      wmPercentSubtotal.flatMap { try? WMQuickCalc.calculatePercent($0, .subtract, "10") } == "108")
+check("calculator percent rejects expressions, oversized operands and zero divisor",
+      (try? WMQuickCalc.percent("20%")) == nil
+      && (try? WMQuickCalc.calculatePercent("10", .add, "2+3")) == nil
+      && (try? WMQuickCalc.percent(String(repeating: "9", count: 19))) == nil
+      && (try? WMQuickCalc.calculatePercent("100", .divide, "0")) == nil)
 
 func sample(_ t: UInt32, _ x: Float = 10, _ y: Float = 20) -> WMGlidePoint {
     WMGlidePoint(x: x, y: y, elapsedMilliseconds: t)
@@ -399,6 +418,23 @@ check("RGB reset is scoped and swatch cycling replaces that role's RGB",
 
 let searchBytes = try? Data(contentsOf: URL(fileURLWithPath: "Keyboard/WMEmojiSearch.tsv"))
 let emojiIndex = searchBytes.flatMap(WMEmojiSearch.parse)
+
+// Synthetic catalogue: numerous low-priority matches arrive before the
+// highest-priority terms. Results must still be source-stable within ranks.
+let syntheticSearchGlyphs = (0..<WMEmojiCatalog.catalogCount).compactMap {
+    UnicodeScalar(0xE000 + $0).map { String($0) }
+}
+let syntheticSearchRows = syntheticSearchGlyphs.enumerated().map { index, glyph in
+    let name = index >= syntheticSearchGlyphs.count - 20 ? "face"
+        : (index >= syntheticSearchGlyphs.count - 100 ? "face shape" : "round face")
+    return "\(glyph)\tcategory\t\t\t\t\(name)"
+}
+let syntheticSearchInput = ["# emoji\tcategory\ten keywords\tbn keywords\tparent\tname"] + syntheticSearchRows
+let syntheticSearchIndex = WMEmojiSearch.parse(Data(syntheticSearchInput.joined(separator: "\n").utf8))
+let expectedLatePriority = Array(syntheticSearchGlyphs.suffix(20))
+    + Array(syntheticSearchGlyphs.suffix(100).prefix(28))
+check("Offline emoji search evicts lower ranks and preserves source order across a full catalogue",
+      syntheticSearchIndex?.matches("face") == expectedLatePriority)
 check("Offline emoji search ranks exact source names ahead of keyword hits",
       emojiIndex?.matches("cat").first == "🐈" && emojiIndex?.matches("  CAT  ").first == "🐈")
 check("Offline emoji search handles a Spanish alias and preserves an exact sequence",

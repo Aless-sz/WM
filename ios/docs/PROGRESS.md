@@ -417,3 +417,10 @@ La sonda AMOLED independiente exige `DEBUG`, destino simulador y el flag de comp
 ### 10 de diciembre · Resultado del control individual
 
 El [control único SE 3](https://github.com/Aless-sz/WM/actions/runs/48597270952) del commit `6a2c314` también se canceló a los 15 min 2 s, sin que un runner hospedado tomara el trabajo (error interno `e6e185de-1af8-4266-bb34-a25b4bf2f548`). Reducir la concurrencia a uno no resolvió la asignación en este intento. No hubo compilación macOS, ejecución de XCTest ni capturas. La [política Swift](https://github.com/Aless-sz/WM/actions/runs/48597270886/job/149333282571) en Linux aprobó 150/150, pero no ejecuta el control Release/dispositivo. Se detienen reintentos equivalentes. Retomar la captura mínima cuando exista un runner macOS estándar disponible y realizar AMOLED por separado; no usar un runner pagado. Las pruebas de contraseña, URL y correo siguen pendientes.
+
+### 10 de diciembre · Tramo Linux sin cambiar de infraestructura
+
+- Port local: `%` en el hueco del teclado de calculadora, con los porcentajes contextuales del [original](https://github.com/wasi-master/wmkeyboard/wiki/Utility-tools); calcula con Decimal y no accede al documento. La inserción sigue siendo explícita. Cinco regresiones nuevas.
+- Búsqueda de emojis: retiene como máximo 48 candidatos intermedios en lugar de hasta 240, con el mismo rango y orden estable. Cobertura nueva con 1.923 entradas sintéticas; no implica una reducción medida de RSS en iOS.
+- Auditoría: el control reproducible de Linux comprueba manifiestos, configuración de entitlements y puntos de entrada sensibles conocidos. Pasó en el árbol base y detectó dos regresiones sintéticas inyectadas en una copia temporal. No mide tráfico ni entitlements firmados. Se mantiene el veto a reemplazar texto si el contexto derecho es desconocido.
+- La [matriz](FEATURE_MATRIX.md) resume evidencias vigentes separadas del historial. [Alternativas macOS](MACOS_RUNNER_OPTIONS.md) estudiadas sin cambio de infraestructura. El commit activa solo la política Linux existente; permanecen pendientes la captura actual, AMOLED y los tres casos de campos aislados.

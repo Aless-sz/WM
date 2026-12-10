@@ -1,6 +1,6 @@
 import UIKit
 
-/// Offline four-operation tool. The operands come only from this keypad and
+/// Offline four-operation tool with percentages. Operands come only from this keypad and
 /// remain in memory until the panel goes away (no clipboard/document reads).
 final class WMKeyboardCalculatorView: UIStackView {
     private var first = ""
@@ -28,12 +28,12 @@ final class WMKeyboardCalculatorView: UIStackView {
         display.heightAnchor.constraint(greaterThanOrEqualToConstant: 28).isActive = true
         addArrangedSubview(display)
         let keypad = [["7", "8", "9", "÷", "C"], ["4", "5", "6", "×", "⌫"],
-                      ["1", "2", "3", "−", "="], ["0", ",", "±", "+"]]
+                      ["1", "2", "3", "−", "="], ["0", ",", "±", "+", "%"]]
         let ids = ["÷": "divide", "×": "multiply", "−": "subtract", "+": "add", ",": "decimal",
-                   "±": "sign", "⌫": "delete", "=": "equals", "C": "clear"]
+                   "±": "sign", "⌫": "delete", "=": "equals", "C": "clear", "%": "percent"]
         let names = ["÷": "Dividir", "×": "Multiplicar", "−": "Restar", "+": "Sumar",
                      ",": "Separador decimal", "±": "Cambiar signo", "⌫": "Borrar dígito",
-                     "=": "Calcular", "C": "Limpiar cálculo"]
+                     "=": "Calcular", "C": "Limpiar cálculo", "%": "Porcentaje"]
         for labels in keypad {
             let row = UIStackView()
             row.spacing = 4
@@ -50,7 +50,6 @@ final class WMKeyboardCalculatorView: UIStackView {
                 key.addAction(UIAction { [weak self] _ in self?.press(glyph) }, for: .touchUpInside)
                 row.addArrangedSubview(key)
             }
-            if labels.count == 4 { row.addArrangedSubview(UIView()) }
             addArrangedSubview(row)
         }
         send.setTitle("Insertar resultado", for: .normal)
@@ -98,19 +97,17 @@ final class WMKeyboardCalculatorView: UIStackView {
             problem = nil
             return
         }
-        if glyph == "=" {
-            guard let operation else { return }
-            do {
-                let value = try WMQuickCalc.calculate(first, operation, second)
-                guard value != "NaN" else { throw WMQuickCalc.CalculationError.malformed }
-                result = value
-                problem = nil
-            } catch WMQuickCalc.CalculationError.divisionByZero {
-                result = nil
-                problem = "No se puede dividir por cero"
-            } catch {
-                result = nil
-                problem = "Operación no válida"
+        if glyph == "%" || glyph == "=" {
+            // A displayed answer may be inserted or used for a new operation;
+            // pressing = after % must not replace it with a non-percent result.
+            guard result == nil else { return }
+            if let operation {
+                finish {
+                    if glyph == "%" { return try WMQuickCalc.calculatePercent(first, operation, second) }
+                    return try WMQuickCalc.calculate(first, operation, second)
+                }
+            } else if glyph == "%" {
+                finish { try WMQuickCalc.percent(first) }
             }
             return
         }
@@ -129,6 +126,19 @@ final class WMKeyboardCalculatorView: UIStackView {
             operand += glyph
         }
         if operation == nil { first = operand } else { second = operand }
+    }
+
+    private func finish(_ calculate: () throws -> String) {
+        do {
+            result = try calculate()
+            problem = nil
+        } catch WMQuickCalc.CalculationError.divisionByZero {
+            result = nil
+            problem = "No se puede dividir por cero"
+        } catch {
+            result = nil
+            problem = "Operación no válida"
+        }
     }
 
     private func refresh() {

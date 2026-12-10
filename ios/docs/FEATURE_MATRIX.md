@@ -1,4 +1,19 @@
 # Matriz inicial de paridad Android → iOS
+
+## Estado vigente · 10 de diciembre de 2026
+
+La matriz inicial más abajo conserva el historial, no el estado actual. **Simulador histórico** significa que una revisión anterior produjo evidencia real; no certifica el HEAD. **Linux** verifica lógica o fuentes, no UIKit ni una compilación firmada.
+
+| Área | Qué existe y qué se comprobó | Próxima comprobación |
+| --- | --- | --- |
+| Activación y escritura | Dos inserciones con reapertura en [SE 3](https://github.com/Aless-sz/WM/actions/runs/48471983141) y [14 Pro](https://github.com/Aless-sz/WM/actions/runs/48475831686/job/148911036774), en revisiones anteriores. | Captura mínima del HEAD, primero un SE 3. |
+| Visual y temas | Material, círculos, editor RGB y radios, fila numérica y alternativos. Galería y oscuro tuvieron evidencia histórica; corrección del dibujo de iconos y AMOLED siguen sin foto nueva. | Sondeo AMOLED independiente, solo Debug/simulador; verificar iconos, fila y alternativos visualmente. No certifica la galería. |
+| Sugerencias, idiomas y glide | Corpus ES/EN/FR locales; [completado y glide confirmados en una revisión previa](https://github.com/Aless-sz/WM/actions/runs/48420316466/job/148719472819); [inglés y búsqueda emoji](https://github.com/Aless-sz/WM/actions/runs/48482020643/job/148931673032). | No asumir autocorrección positiva: iOS devolvió contexto derecho `nil` y se mantuvo lo escrito. Probar francés y límites del gesto en UIKit. |
+| Herramientas locales y emojis | Calculadora y cursor acotados, catálogo de 3.963 secuencias, búsqueda local sin historial. | Validar los nuevos controles y la memoria del proceso de la extensión en iOS; sin extrapolar desde Linux. |
+| Privacidad | Sin Full Access ni permisos nuevos; auditoría de código y manifiestos distinta de prueba en ejecución. | Contraseña, URL y correo por separado; sin usar texto real ni debilitar las lecturas de contexto. |
+| IA y funciones restringidas | Piloto de CPU de llama.cpp arrancó en la app, sin modelos/inferencia. | No hay autorización para habilitar red, portapapeles, plugins, modelos ni App Groups. |
+| Bloqueo de CI | Dos intentos sin asignación de macOS: [matriz](https://github.com/Aless-sz/WM/actions/runs/48585062992), [SE 3 único](https://github.com/Aless-sz/WM/actions/runs/48597270952). | Mantener las pruebas pendientes. No cambiar de runner ni pagar sin autorización. |
+
 Base Android: 8fec63065cfb119b59cfb3848b82443821103695. Estado de código iOS 0.2; no es una lista de funciones probadas.
 
 ## Ajustes: rutas principales del original

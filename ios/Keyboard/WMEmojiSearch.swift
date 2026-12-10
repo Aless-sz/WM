@@ -53,7 +53,10 @@ struct WMEmojiSearch {
         guard term.count >= 2 else { return [] }
 
         let words = term.split(separator: " ")
-        var ranks = [[String]](repeating: [], count: 5)
+        // Keep one bounded top-K, sorted by rank and then source order.
+        // A later equal-rank hit must never evict an earlier one.
+        var best: [(rank: Int, glyph: String)] = []
+        best.reserveCapacity(Self.resultLimit)
         for row in entries {
             let rank: Int
             if row.name == term { rank = 0 }
@@ -64,9 +67,19 @@ struct WMEmojiSearch {
                 row.name.contains(word) || row.keywords.contains(where: { $0.hasPrefix(word) })
             }) { rank = 4 }
             else { continue }
-            if ranks[rank].count < Self.resultLimit { ranks[rank].append(row.glyph) }
+            if best.count == Self.resultLimit {
+                guard let worst = best.last, rank < worst.rank else { continue }
+                best.removeLast()
+            }
+            let hit = (rank: rank, glyph: row.glyph)
+            if let last = best.last, rank < last.rank,
+               let index = best.firstIndex(where: { $0.rank > rank }) {
+                best.insert(hit, at: index)
+            } else {
+                best.append(hit)
+            }
         }
-        return Array(ranks.joined().prefix(Self.resultLimit))
+        return best.map(\.glyph)
     }
 
     private static func matchSequence(_ text: String) -> String {
