@@ -28,3 +28,7 @@ Siguiente refinamiento: RGB opaco por rol siguiendo el selector cromático de An
 ## CI 48434145200 y 48435755704: dimensiones verificadas
 
 El perfil real del simulador fue iPhone 14 Pro, iOS 26.2 (no fallback), PNG nativo 1179 × 2556. La captura disponible muestra la interfaz agrupada de la **app**. No sirve para medir teclado. Aunque el registro de WM-Aless apareció en Ajustes, no apareció un control suyo dentro del área visible tras el cambio; no hubo fotos nuevas de letras, símbolos, emojis o toolbox. No se atribuye causa al motor ni se usa una maqueta para completar la comparación.
+
+## Cierre del perfil iPhone 14 Pro para `b8109d5`
+
+El [último job](https://github.com/Aless-sz/WM/actions/runs/48438177874/job/148782447674) no mostró un control visible de WM-Aless tras el cambio de teclado y no produjo capturas de la extensión. No se completó la comparación actual de letras, símbolos, emoji/búsqueda ni herramientas con Android. El siguiente control visual será una captura del selector y otra de la extensión activa tras una pulsación de prueba, antes de medir geometría o probar los paneles.
