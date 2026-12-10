@@ -66,12 +66,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         editor.tap()
         snapshot("ACTIVATIONBEFORE", activity: "Host field before selecting WM-Aless")
-        do {
-            try selectWMAless(in: app, focusedField: editor, activationProbe: true)
-        } catch {
-            snapshot("ACTIVATIONFAILED", activity: "System keyboard after failed selection")
-            throw error
-        }
+        try selectWMAless(in: app, focusedField: editor, activationProbe: true)
         snapshot("ACTIVATIONREADY", activity: "Visible WM-Aless control after selection")
         let letter = button("wm.k.letter.ñ", in: app)
         try tapVisible(letter, in: app)
@@ -696,6 +691,22 @@ final class WMKeyboardExtensionTests: XCTestCase {
             return nil
         }
 
+        func visibleSystemGlobe(_ predicate: NSPredicate) -> XCUIElement? {
+            // iOS 26.2 may expose Next keyboard in the bottom input window
+            // beside the AX Keyboard node, not among keyboard.buttons.
+            guard keyboard.exists else { return nil }
+            let viewport = app.frame
+            let keyboardFrame = keyboard.frame
+            guard !keyboardFrame.isEmpty, !keyboardFrame.isNull else { return nil }
+            let minimumY = max(keyboardFrame.midY, viewport.minY + viewport.height * 0.65)
+            return app.buttons.matching(predicate).allElementsBoundByIndex.first { item in
+                let frame = item.frame
+                guard !frame.isEmpty, !frame.isNull, !frame.isInfinite else { return false }
+                let center = CGPoint(x: frame.midX, y: frame.midY)
+                return center.y >= minimumY && viewport.contains(center) && item.identifier != "BackButton"
+            }
+        }
+
         func waitForMenuChoice() -> XCUIElement? {
             let item = NSPredicate(format: "label MATCHES[c] %@", "^WM[- –—]Aless$")
             // The menu may be added after the hold ends on a slow simulator.
@@ -713,7 +724,10 @@ final class WMKeyboardExtensionTests: XCTestCase {
             // "WM-Aless". Prefer that observed transition over a generic tap.
             let exact = NSCompoundPredicate(andPredicateWithSubpredicates: [next, nextIsWM])
             let control: XCUIElement
-            if let direct = visible(keyboard.buttons, exact) ?? visible(keyboard.keys, exact) {
+            if let direct = visibleSystemGlobe(exact) {
+                print("WM selection scope: visible next-keyboard button in input window")
+                control = direct
+            } else if let direct = visible(keyboard.buttons, exact) ?? visible(keyboard.keys, exact) {
                 control = direct
             } else if let generic = visible(keyboard.buttons, next) ?? visible(keyboard.keys, next) {
                 control = generic
@@ -770,6 +784,9 @@ final class WMKeyboardExtensionTests: XCTestCase {
             let wasRefocused = refocused
             try restoreFocusIfNeeded()
             if !wasRefocused, refocused, settled(3) { return }
+        }
+        if activationProbe {
+            snapshot("ACTIVATIONFAILED", activity: "System input window after failed selection")
         }
         print(app.debugDescription)
         _ = try XCTUnwrap(nil as XCUIElement?, "Unable to select WM-Aless via a verified visible system control")
