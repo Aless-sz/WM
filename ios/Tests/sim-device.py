@@ -10,7 +10,7 @@ PREFERRED = [("iPhone 14 Pro", "target"),
              ("iPhone 16", "393x852 fallback")]
 
 
-def choose(inventory, create):
+def choose(inventory, create, fresh_name=None):
     pattern = re.compile(r"\.iOS-(\d+(?:-\d+)*)$")
     runtimes = {r["identifier"]: r for r in inventory.get("runtimes", [])
                 if r.get("isAvailable")}
@@ -20,9 +20,9 @@ def choose(inventory, create):
                for row in rows if row.get("isAvailable") and row.get("state") == "Shutdown"
                and row.get("name", "").startswith("iPhone")]
     types = {r["name"]: r["identifier"] for r in inventory.get("devicetypes", [])}
-    for name, role in PREFERRED:
+    for name, role in ([(fresh_name, "fresh activation probe")] if fresh_name else PREFERRED):
         for v, row in sorted(devices, key=lambda entry: entry[0], reverse=True):
-            if row["name"] == name:
+            if row["name"] == name and not fresh_name:
                 return row["udid"], False, name, v, role
         kind = types.get(name)
         if kind:
@@ -32,6 +32,8 @@ def choose(inventory, create):
                     continue
                 if udid := create(name, kind, ident):
                     return udid, True, name, version(ident), role
+    if fresh_name:
+        raise SystemExit(f"No clean simulator could be created for {fresh_name}")
     if devices:
         v, row = max(devices, key=lambda e: (e[0], e[1]["name"]))
         return row["udid"], False, row["name"], v, "different geometry"
@@ -54,6 +56,6 @@ def create(name, kind, runtime):
 
 if __name__ == "__main__":
     with open(sys.argv[1]) as handle:
-        udid, ephemeral, name, version, role = choose(json.load(handle), create)
+        udid, ephemeral, name, version, role = choose(json.load(handle), create, sys.argv[2] if len(sys.argv) > 2 else None)
     print(f"WM SIMULATOR: {name} / iOS {'.'.join(map(str, version))} ({role})", file=sys.stderr)
     print(f"{udid}\t{int(ephemeral)}")

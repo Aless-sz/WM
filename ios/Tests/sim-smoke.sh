@@ -60,7 +60,11 @@ fi
 inventory=$(mktemp)
 device=""
 ephemeral=0
+log_pid=""
+sampler_pid=""
 cleanup() {
+  if [[ -n "$log_pid" ]]; then kill "$log_pid" 2>/dev/null || true; fi
+  if [[ -n "$sampler_pid" ]]; then kill "$sampler_pid" 2>/dev/null || true; fi
   rm -f "$inventory"
   if [[ -n "$device" ]]; then
     xcrun simctl shutdown "$device" || true
@@ -69,7 +73,11 @@ cleanup() {
 }
 trap cleanup EXIT
 xcrun simctl list --json > "$inventory"
-selection=$(python3 Tests/sim-device.py "$inventory")
+if [[ "${WM_ACTIVATION_ONLY:-0}" == 1 ]]; then
+  selection=$(python3 Tests/sim-device.py "$inventory" 'iPhone 14 Pro')
+else
+  selection=$(python3 Tests/sim-device.py "$inventory")
+fi
 IFS=$'\t' read -r device ephemeral <<< "$selection"
 test -n "$device"
 xcrun simctl boot "$device"
@@ -79,7 +87,7 @@ xcrun simctl install "$device" "$app"
 xcrun simctl launch "$device" com.aless.wm.ios
 echo 'PASS: containing app launched. Keyboard activation and typing are not exercised by this smoke test.'
 
-if [[ "${WM_SAVE_EVIDENCE:-0}" == 1 ]]; then
+if [[ "${WM_SAVE_EVIDENCE:-0}" == 1 && "${WM_ACTIVATION_ONLY:-0}" != 1 ]]; then
   # Fresh simulator, app home screen only, with no test or personal data typed.
   # Public Actions stores ciphertext in its log; no artifact storage.
   capture=$(mktemp -d)
@@ -101,12 +109,40 @@ if [[ "${3:-}" == --ui-test ]]; then
   test_dir=$(mktemp -d)
   result="$test_dir/WMTests.xcresult"
   status=0
+  selection_flag=-only-testing:WMAlessUITests
+  if [[ "${WM_ACTIVATION_ONLY:-0}" == 1 ]]; then
+    selection_flag=-only-testing:WMAlessUITests/WMKeyboardExtensionTests/test00ColdActivationAndTyping
+    # Stream as the test runs so a GitHub timeout does not erase lifecycle evidence.
+    predicate='subsystem == "com.aless.wm.ios.keyboard" OR ((process == "runningboardd" OR process == "SpringBoard" OR process == "keyboardservicesd") AND (eventMessage CONTAINS[c] "com.aless.wm.ios.keyboard" OR eventMessage CONTAINS[c] "WMKeyboardExtension")) OR ((process == "ReportCrash" OR process == "diagnosticd" OR process == "launchd_sim") AND eventMessage CONTAINS[c] "WMKeyboardExtension")'
+    xcrun simctl spawn "$device" log stream --style compact --level info --predicate "$predicate" &
+    log_pid=$!
+    (
+      prior=""
+      while :; do
+        samples=$(ps -ax -o pid=,rss=,comm= | awk '$3 ~ /WMKeyboardExtension\.appex\/WMKeyboardExtension$/ {print $1, $2}')
+        if [[ "$samples" != "$prior" ]]; then
+          if [[ -n "$samples" ]]; then
+            while read -r pid rss; do printf 'WM PROCESS extension pid=%s rssKiB=%s\n' "$pid" "$rss"; done <<< "$samples"
+          else
+            echo 'WM PROCESS extension no longer observed'
+          fi
+          prior="$samples"
+        fi
+        sleep 2
+      done
+    ) &
+    sampler_pid=$!
+  fi
+  skip_flags=()
+  if [[ "${WM_ACTIVATION_ONLY:-0}" != 1 ]]; then
+    skip_flags=(-skip-testing:WMAlessUITests/WMKeyboardExtensionTests/test00ColdActivationAndTyping)
+  fi
   xcodebuild -project WMAless.xcodeproj -scheme WMAless \
     -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
     -testLanguage en -testRegion US -resultBundlePath "$result" \
     -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
     -derivedDataPath "${RUNNER_TEMP:-$PWD}/wm-ios-build" \
-    CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" -only-testing:WMAlessUITests test || status=$?
+    CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" "$selection_flag" ${skip_flags[@]+"${skip_flags[@]}"} test || status=$?
   if [[ "$status" != 0 ]]; then
     # Diagnose extension launch/exit only. The fixtures type synthetic data.
     predicate='((process == "runningboardd" OR process == "SpringBoard" OR process == "keyboardservicesd") AND eventMessage CONTAINS[c] "com.aless.wm.ios.keyboard") OR (process == "ReportCrash" AND eventMessage CONTAINS[c] "WMKeyboardExtension")'
@@ -121,7 +157,7 @@ import json, pathlib, re, sys
 directory = pathlib.Path(sys.argv[1])
 manifest = directory / "manifest.json"
 if not manifest.is_file(): sys.exit(0)
-allowed = {"LIGHT", "SUGGESTION", "DARK", "URL", "EMOJI", "ICONS", "AUTOCORRECTION", "THEME", "LOCALE", "GLIDE", "ENGLISH", "SYMBOLS", "LETTERS", "TOOLBOX", "KSETTINGS", "ALTERNATES", "EMOJISEARCH"}
+allowed = {"LIGHT", "SUGGESTION", "DARK", "URL", "EMOJI", "ICONS", "AUTOCORRECTION", "THEME", "LOCALE", "GLIDE", "ENGLISH", "SYMBOLS", "LETTERS", "TOOLBOX", "KSETTINGS", "ALTERNATES", "EMOJISEARCH", "ACTIVATIONSETTINGSFAIL", "ACTIVATIONREGISTERED", "ACTIVATIONBEFORE", "ACTIVATIONMENU", "ACTIVATIONFAILED", "ACTIVATIONREADY", "ACTIVATIONTYPED", "ACTIVATIONREOPEN"}
 def items(obj):
     if isinstance(obj, list):
         for val in obj: yield from items(val)

@@ -1,4 +1,7 @@
 import UIKit
+#if DEBUG
+import os
+#endif
 
 private struct WMKey: Decodable {
     struct Action: Decodable { let type: String }
@@ -30,6 +33,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         return glyph.uppercased()
     }, onOpen: { [weak self] in self?.invalidateGlide(cancelTouch: true) },
        onInsert: { [weak self] glyph in self?.insert(glyph) })
+
+    #if DEBUG
+    // Lifecycle/geometry only. Never log document text, context or preferences.
+    private let activationLog = Logger(subsystem: "com.aless.wm.ios.keyboard", category: "WMActivation")
+    private var didLogVisibleBounds = false
+    #endif
 
     private let panelReveal = WMPanelReveal()
     private var renderedPanel: String?
@@ -125,6 +134,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        #if DEBUG
+        activationLog.notice("WM activation: viewDidLoad begin")
+        #endif
         let priorDark = Bundle.main.bundleIdentifier.flatMap { prefs.persistentDomain(forName: $0)?["wm.dark"] as? Bool }
         themePreset = prefs.string(forKey: "wm.themePreset").flatMap(WMThemePreset.init(rawValue:)) ?? .automatic
         themeOverrides = WMThemeOverrides(stored: prefs.dictionary(forKey: "wm.themeOverrides") as? [String: String] ?? [:])
@@ -188,6 +200,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         view.addGestureRecognizer(glide)
         self.glide = glide
         render()
+        #if DEBUG
+        activationLog.notice("WM activation: initial render finished")
+        #endif
     }
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
@@ -205,6 +220,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        #if DEBUG
+        if !didLogVisibleBounds, view.bounds.width > 0, view.bounds.height > 0 {
+            didLogVisibleBounds = true
+            let width = Int(view.bounds.width)
+            let height = Int(view.bounds.height)
+            activationLog.notice("WM activation: nonzero layout \(width, privacy: .public)x\(height, privacy: .public) pt")
+        }
+        #endif
         if view.bounds.size != lastKeyboardSize {
             lastKeyboardSize = view.bounds.size
             panelReveal.cancel()
@@ -224,6 +247,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             render()
         } else { refreshSuggestions() }
     }
+
+    #if DEBUG
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        activationLog.notice("WM activation: viewDidAppear")
+    }
+    #endif
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)

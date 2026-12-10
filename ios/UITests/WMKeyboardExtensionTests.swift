@@ -47,6 +47,50 @@ final class WMKeyboardExtensionTests: XCTestCase {
         return (app, editor)
     }
 
+    func test00ColdActivationAndTyping() throws {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launch()
+        do {
+            try enableKeyboardInSettings(record: true)
+        } catch {
+            snapshot("ACTIVATIONSETTINGSFAIL", activity: "Settings registration failed")
+            throw error
+        }
+        app.activate()
+        let open = element("wm.open-keyboard-test", in: app)
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        let editor = element("wm.test.text", in: app)
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.tap()
+        snapshot("ACTIVATIONBEFORE", activity: "Host field before selecting WM-Aless")
+        do {
+            try selectWMAless(in: app, focusedField: editor, activationProbe: true)
+        } catch {
+            snapshot("ACTIVATIONFAILED", activity: "System keyboard after failed selection")
+            throw error
+        }
+        snapshot("ACTIVATIONREADY", activity: "Visible WM-Aless control after selection")
+        let letter = button("wm.k.letter.ñ", in: app)
+        try tapVisible(letter, in: app)
+        assertValue("ñ", editor)
+        snapshot("ACTIVATIONTYPED", activity: "WM-Aless physically inserted fictitious ñ")
+        print("WM ACTIVATION VERIFIED: visible WM-Aless and first synthetic key typed.")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.tap()
+        try selectWMAless(in: app, focusedField: editor)
+        try tapVisible(letter, in: app)
+        assertValue("ñ", editor)
+        snapshot("ACTIVATIONREOPEN", activity: "WM-Aless inserted ñ after host relaunch")
+        print("WM ACTIVATION VERIFIED: host relaunch and second insertion.")
+    }
+
     func test01SystemGlobeAndTyping() throws {
         let (app, editor) = try openHost()
         try keys("ñ", in: app)
@@ -542,7 +586,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         }
     }
 
-    private func enableKeyboardInSettings() throws {
+    private func enableKeyboardInSettings(record: Bool = false) throws {
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
         settings.launch()
         XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 10))
@@ -599,6 +643,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
             try tap(wm, "WM-Aless entry")
         }
         _ = try show(wm, "enabled WM-Aless")
+        if record { snapshot("ACTIVATIONREGISTERED", activity: "WM-Aless in system keyboard list") }
         print("WM VERIFIED: WM-Aless visible in system keyboard list; Full Access not enabled.")
     }
 
@@ -612,7 +657,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         return nil
     }
 
-    private func selectWMAless(in app: XCUIApplication, focusedField: XCUIElement) throws {
+    private func selectWMAless(in app: XCUIApplication, focusedField: XCUIElement, activationProbe: Bool = false) throws {
         let marker = button("wm.k.hide", in: app)
         let next = NSPredicate(format: "label IN[c] %@ OR identifier IN[c] %@",
                                ["Next keyboard", "Switch Keyboard", "Globe", "Cambiar teclado"],
@@ -698,7 +743,21 @@ final class WMKeyboardExtensionTests: XCTestCase {
                 point.press(forDuration: 0.9)
                 if let menuChoice = waitForMenuChoice() {
                     print("WM selection route: explicit menu item found")
-                    menuChoice.tap()
+                    let itemFrame = menuChoice.frame
+                    let menuPoint = CGPoint(x: itemFrame.midX, y: itemFrame.midY)
+                    let appFrame = app.frame
+                    // XCTest previously redirected a semantic menu-row tap to
+                    // a navigation BackButton. Keep verified menu points below
+                    // the host navigation bar and inside the current viewport.
+                    if menuChoice.identifier != "BackButton", appFrame.contains(menuPoint),
+                       menuPoint.y > appFrame.minY + 80 {
+                        if activationProbe {
+                            snapshot("ACTIVATIONMENU", activity: "System keyboard menu showing WM-Aless")
+                        }
+                        coordinate(menuPoint, in: app).tap()
+                    } else {
+                        print("WM selection route: rejected unexpected menu hit point")
+                    }
                 } else {
                     print("WM selection route: explicit menu item not exposed")
                 }

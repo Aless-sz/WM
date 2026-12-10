@@ -75,6 +75,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/wm-ios-build" CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" build
       - name: Verify bundle and launch container on an iPhone simulator
         env:
+          WM_ACTIVATION_ONLY: ${{ contains(github.event.head_commit.message, '[wm-activation]') && '1' || '0' }}
           WM_SAVE_EVIDENCE: ${{ contains(github.event.head_commit.message, '[wm-screen]') && '1' || '0' }}
         working-directory: ios
         run: bash Tests/sim-smoke.sh "$RUNNER_TEMP/wm-ios-build/Build/Products/Debug-iphonesimulator/WMAless.app" --rust --ui-test
