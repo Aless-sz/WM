@@ -42,3 +42,5 @@ La sonda C fuerza la presencia de los símbolos de inicialización y cierre en u
 ### Prueba de ejecución sin modelo, 2026-12-10 UTC
 
 El piloto siguiente ejecuta la sonda en un iPhone virtual temporal. Inicia llama.cpp, solicita el backend CPU, lo libera y cierra llama.cpp. Solo se ejecuta en el binario experimental de simulador, con un opt-in efímero verificable; la extensión y la app normal no reciben el backend. CI requiere el mensaje del proceso con el mismo valor del lanzamiento. El destino ARM64 no se instala ni ejecuta. Sin GGUF, contexto de modelo, inferencia, red ni publicación. Pendiente el resultado de la ejecución.
+
+**Ejecución confirmada:** [job 148782447659](https://github.com/Aless-sz/WM/actions/runs/48438177875/job/148782447659) verificó el marcador del proceso de la app tras inicializar, crear/liberar el backend CPU y cerrar llama.cpp. [ARM64 Apple](https://github.com/Aless-sz/WM/actions/runs/48438177875/job/148782447389) siguió siendo enlace comprobado, sin ejecución física. Sin modelos, inferencia, descarga ni cambios en la app normal o extensión.
