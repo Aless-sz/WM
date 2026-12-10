@@ -255,3 +255,5 @@ En [14 Pro simulado](https://github.com/Aless-sz/WM/actions/runs/48550295753/job
 ### Avance Linux · Personalización y datos voluntarios
 
 Altura compacta: opción independiente que hereda la general de fábrica. Diccionario y atajos: alta manual, consentimiento expreso, vista previa y borrado en la app; no hay autocaptura ni expansión en otras apps. IA local/online: solo dobles de prueba de Linux; no disponible en producción. Rust: menos materialización intermedia con los mismos límites y sin cambios al motor Android. Todo uso UIKit nuevo sigue pendiente.
+
+[CI Rust/C/Swift del puente](https://github.com/Aless-sz/WM/actions/runs/48674160555/job/149607674656): **9/9** con fixtures básicos y **11/11** con diccionarios, incluido el caso de 54 comparaciones byte a byte con la ruta anterior. Pasaron el ABI C y las llamadas Swift al motor con corpus y glide sintético. Son pruebas Linux: no miden memoria ni latencia en un iPhone.
