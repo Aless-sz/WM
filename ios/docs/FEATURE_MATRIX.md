@@ -194,3 +194,7 @@ No modificar el crate Android. Crear wrapper independiente bajo ios/Engine cuand
 ### Cierre de UI — `b8109d5`
 
 [CI del simulador](https://github.com/Aless-sz/WM/actions/runs/48438177874/job/148782447674): app 2/2; activación sin control visible de WM-Aless; predicción bloqueada antes de escribir al no encontrar «Add New Keyboard»; autocorrección sin resultado por cancelación. Privacidad de la extensión, inglés y búsqueda de emojis no llegaron a ejecutarse. Estos estados no sustituyen la validación histórica en otra revisión ni certifican esta versión.
+
+### Sonda de activación limpia en iPhone 14 Pro
+
+La [primera sonda](https://github.com/Aless-sz/WM/actions/runs/48448178222/job/148817234628) registró WM-Aless, pero nunca lo mostró ni escribió. En el teclado de Apple, el globo observado en el árbol de accesibilidad estaba fuera del nodo que consultaba XCTest. Se ajustó el selector en `1eb4a4c`; la activación reproducible y la verificación funcional continúan pendientes. No hay evidencia de crash ni medición RSS/layout de esta extensión en ese intento.
