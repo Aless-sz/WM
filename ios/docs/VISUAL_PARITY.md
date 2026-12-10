@@ -40,3 +40,7 @@ El [último job](https://github.com/Aless-sz/WM/actions/runs/48438177874/job/148
 ### Validación de barra circular y AMOLED
 
 Se colocaron los círculos detrás de los botones Material mediante vistas hermanas. [El caso AMOLED](https://github.com/Aless-sz/WM/actions/runs/48550295753/job/149165179708) alcanzó fila numérica pero se detuvo intentando reabrir Ajustes; no produjo capturas válidas. No declarar corrección visual ni equivalencia con Android hasta revisar letras y símbolos reales.
+
+### AMOLED: captura no obtenida
+
+El [retest en iPhone 14 Pro](https://github.com/Aless-sz/WM/actions/runs/48560544766/job/149201383013) ejecutó WM-Aless y buscó «Todo negro», pero perdió esa tarjeta en la jerarquía de accesibilidad. No hay capturas comparables de AMOLED con fila numérica en este commit; la solución de capas no se da por verificada visualmente.
