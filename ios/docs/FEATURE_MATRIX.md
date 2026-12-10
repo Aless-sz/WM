@@ -210,3 +210,7 @@ La [comparación A/B](https://github.com/Aless-sz/WM/actions/runs/48471983141) c
 ### Escritura del 14 Pro aprobada en la sonda corregida
 
 [Activación (14 Pro nuevo, iOS 26.2)](https://github.com/Aless-sz/WM/actions/runs/48475831686/job/148911036774): dos inserciones de ñ, incluida segunda con relanzamiento del contenedor. En la primera se confirmó el valor exacto en una lectura fresca pese al deadline de XCTest. Sigue pendiente repetir las funciones individuales (autocorrección, privacidad de campos, inglés y búsqueda de emojis) sin suite completa.
+
+### Resultados funcionales en el 14 Pro
+
+[Inglés y búsqueda local](https://github.com/Aless-sz/WM/actions/runs/48482020643/job/148931673032) aprobados con escritura real y capturas verificadas: `hello` y `cat` → 🐈 sin texto en el anfitrión antes del toque. [Autocorrección y campos seguros](https://github.com/Aless-sz/WM/actions/runs/48482020643/job/148931672372) no evaluados: ambos casos fallaron al intentar activar el mismo ajuste, antes de escribir o cambiar de campo. `2167b13` acota el toque al área de Ajustes y vuelve a probar solo esos dos casos.
