@@ -341,34 +341,83 @@ final class WMKeyboardExtensionTests: XCTestCase {
         start.press(forDuration: 0.02, thenDragTo: finish, withVelocity: .fast, thenHoldForDuration: 0)
         assertMissing(button("wm.k.hide", in: app), "Swipe did not dismiss the extension")
 
-        let url = element("wm.test.url", in: app)
-        try reveal(url, in: app)
-        url.tap()
-        try selectWMAless(in: app, focusedField: url)
+    }
+
+    func test15URLLeavesFictitiousTypoUnchanged() throws {
+        try verifySpecializedField("url", label: "URL")
+    }
+
+    func test16EmailLeavesFictitiousTypoUnchanged() throws {
+        try verifySpecializedField("email", label: "EMAIL")
+    }
+
+    private func verifySpecializedField(_ role: String, label: String) throws {
+        let (app, _) = try openHost()
+        try writingOptions(suggestions: true, correction: true, in: app)
+        let field = element("wm.test." + role, in: app)
+        try reveal(field, in: app)
+        try tapVisible(field, in: app)
+        try selectWMAless(in: app, focusedField: field)
         try keys("gracais", in: app)
-        assertValue("gracais", url)
+        assertValue("gracais", field)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wm.k.suggestion.")).firstMatch.exists)
         action("space", in: app).tap()
-        assertValue("gracais ", url)
-        snapshot("URL", activity: "Specialized field leaves the typo unchanged")
-        button("wm.k.hide", in: app).tap()
+        // UIKit single-line fields may decline the space; either way the typo
+        // must remain literal, never be replaced by the spelling engine.
+        if role == "url" { assertValue("gracais ", field) }
+        else {
+            let value = field.value as? String
+            XCTAssertTrue(value == "gracais" || value == "gracais ")
+        }
+        snapshot(label, activity: "Specialized field leaves fictitious typo unchanged")
+    }
 
-        let email = element("wm.test.email", in: app)
-        try reveal(email, in: app)
-        email.tap()
-        try selectWMAless(in: app, focusedField: email)
-        try keys("gracais", in: app)
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wm.k.suggestion.")).firstMatch.exists)
-        assertValue("gracais", email)
-        button("wm.k.hide", in: app).tap()
-
+    func test17SecureFieldUsesOnlySystemKeyboard() throws {
+        let (app, _) = try openHost()
         let secure = app.secureTextFields["wm.test.secure"].firstMatch
         try reveal(secure, in: app)
-        secure.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Expected system keyboard in secure field")
-        assertMissing(button("wm.k.hide", in: app), "Custom keyboard is not allowed in secure fields")
-        secure.typeText("falso423")
-        XCTAssertFalse((secure.value as? String)?.contains("falso423") == true)
+        try tapVisible(secure, in: app)
+        let marker = button("wm.k.hide", in: app)
+        let systemVisible = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            self.canTap(app.keyboards.firstMatch, in: app) && !self.canTap(marker, in: app)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [systemVisible], timeout: 10), .completed)
+        assertMissing(marker, "iOS must remove WM-Aless in a secure field")
+        let dummy = "falso423"
+        secure.typeText(dummy)
+        let mask = try XCTUnwrap(secure.value as? String)
+        XCTAssertEqual(mask.count, dummy.count)
+        XCTAssertTrue(mask.allSatisfy { "•●*".contains($0) }, "Expected only masking characters")
+        snapshot("SECURE", activity: "iOS system keyboard and masked fictitious input")
+    }
+
+    func test18AMOLEDKeyboardEvidence() throws {
+        let (app, editor) = try openHost()
+        try option("Fila numérica: no", changeTo: "Fila numérica: sí", in: app)
+        try tapVisible(button("wm.k.settings", in: app), in: app)
+        let gallery = button("wm.k.settings.themes", in: app)
+        try reveal(gallery, in: app, withinKeyboard: true)
+        try tapVisible(gallery, in: app)
+        let amoled = button("wm.k.theme.allBlack", in: app)
+        try reveal(amoled, in: app, withinKeyboard: true)
+        try tapVisible(amoled, in: app)
+        XCTAssertTrue(amoled.isSelected)
+        try tapVisible(button("wm.k.settings.back", in: app), in: app)
+        try tapVisible(button("wm.k.done", in: app), in: app)
+        let one = button("wm.k.letter.1", in: app)
+        let e = button("wm.k.letter.e", in: app)
+        XCTAssertTrue(canTap(one, in: app))
+        XCTAssertLessThan(one.frame.midY, e.frame.midY)
+        XCTAssertTrue(e.accessibilityHint?.contains("alternativos") == true)
+        for id in ["wm.k.toolbox", "wm.k.settings", "wm.k.emoji.open", "wm.k.cursor.left", "wm.k.hide"] {
+            XCTAssertTrue(canTap(button(id, in: app), in: app), "Toolbar control missing: " + id)
+        }
+        try tapVisible(one, in: app)
+        assertValue("1", editor)
+        snapshot("AMOLEDLETTERS", activity: "AMOLED letters, numeric row, secondary glyphs and complete toolbar")
+        try tapVisible(action("symbols", in: app), in: app)
+        XCTAssertTrue(canTap(button("wm.k.letter.1", in: app), in: app))
+        snapshot("AMOLEDSYMBOLS", activity: "AMOLED symbols and numeric row")
     }
 
     func test11EnglishLayout() throws {
@@ -725,7 +774,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
 
         func restoreFocusIfNeeded() throws {
             guard !extensionVisible(), canTap(focusedField, in: app),
-                  !keyboard.exists || marker.exists || letterMarker.exists else { return }
+                  !canTap(keyboard, in: app) || marker.exists || letterMarker.exists else { return }
             if attemptedWMSelection {
                 guard !refocusedAfterSwitch else { return }
                 refocusedAfterSwitch = true

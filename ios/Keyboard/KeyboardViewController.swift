@@ -398,7 +398,19 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let proxy = textDocumentProxy
         guard proxy.keyboardType == .default, proxy.isSecureTextEntry != true,
               proxy.autocorrectionType != .no else { return nil }
-        return WMSuggestionPolicy.snapshot(after: proxy.documentContextAfterInput,
+        // Capture only the category, and only if the policy evaluates right
+        // context. Never log typed text, selected text, or candidate contents.
+        func rightContext() -> String? {
+            let right = proxy.documentContextAfterInput
+            #if DEBUG
+            if case .correction = purpose {
+                let category = right.map { $0.isEmpty ? "empty" : "nonempty" } ?? "unavailable"
+                activationLog.notice("WM correction: right context \(category, privacy: .public)")
+            }
+            #endif
+            return right
+        }
+        return WMSuggestionPolicy.snapshot(after: rightContext(),
                                            selection: proxy.selectedText,
                                            before: proxy.documentContextBeforeInput,
                                            purpose: purpose,
@@ -545,26 +557,38 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         return UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium))
     }
 
-    private func drawToolCircle(behind control: UIView) {
+    private func drawToolCircle(behind control: UIButton) -> UIView {
         control.backgroundColor = .clear
+        let tile = UIView()
+        tile.isAccessibilityElement = false
         let face = UIView()
         face.isUserInteractionEnabled = false
+        face.isAccessibilityElement = false
         face.translatesAutoresizingMaskIntoConstraints = false
         let toolRadius = shapeOverrides.radius(for: .tool, baseKeyRadius: corners.radius)
-        if toolRadius > 0, let colors = themeOverrides.colors(for: .toolbar), let button = control as? UIButton {
-            button.tintColor = colors.ink
-            button.setTitleColor(colors.ink, for: .normal)
+        if toolRadius > 0, let colors = themeOverrides.colors(for: .toolbar) {
+            control.tintColor = colors.ink
+            control.setTitleColor(colors.ink, for: .normal)
         }
         face.backgroundColor = themeOverrides.colors(for: .toolbar)?.fill ?? palette?.toolFill ?? (dark ? UIColor(white: 0.15, alpha: 1) : UIColor(white: 0.91, alpha: 1))
         face.layer.cornerRadius = CGFloat(toolRadius)
         face.isHidden = toolRadius == 0
-        control.insertSubview(face, at: 0)
+        // UIKit owns the button's internal title/image order. Keep the
+        // decoration behind the whole button, not inside its content view.
+        tile.addSubview(face)
+        tile.addSubview(control)
+        control.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            face.centerXAnchor.constraint(equalTo: control.centerXAnchor),
-            face.centerYAnchor.constraint(equalTo: control.centerYAnchor),
+            face.centerXAnchor.constraint(equalTo: tile.centerXAnchor),
+            face.centerYAnchor.constraint(equalTo: tile.centerYAnchor),
             face.widthAnchor.constraint(equalTo: face.heightAnchor),
             face.heightAnchor.constraint(equalToConstant: 36),
+            control.leadingAnchor.constraint(equalTo: tile.leadingAnchor),
+            control.trailingAnchor.constraint(equalTo: tile.trailingAnchor),
+            control.topAnchor.constraint(equalTo: tile.topAnchor),
+            control.bottomAnchor.constraint(equalTo: tile.bottomAnchor),
         ])
+        return tile
     }
 
     private func configureSwitchKey(_ button: UIButton) {
@@ -656,6 +680,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         toolbarView = toolbar
         toolbar.spacing = 5
         toolbar.distribution = .fillEqually
+        func addTool(_ control: UIButton) {
+            toolbar.addArrangedSubview(!showingSettings && !showingEmoji ? drawToolCircle(behind: control) : control)
+        }
         let nested = showingSettings && settingsPanel != .root
         let backTitle = nested ? "Volver" : (showingSettings ? "Teclado" : "Ajustes")
         let backID = nested ? "wm.k.settings.back" : (showingSettings ? "wm.k.done" : "wm.k.settings")
@@ -670,9 +697,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             self.render()
         }
         if showingSettings || showingEmoji {
-            toolbar.addArrangedSubview(settingsControl)
+            addTool(settingsControl)
         } else {
-            toolbar.addArrangedSubview(button("Herramientas", identifier: "wm.k.toolbox",
+            addTool(button("Herramientas", identifier: "wm.k.toolbox",
                                               icon: "square.grid.2x2") { [weak self] in
                 guard let self else { return }
                 self.showingSettings = true
@@ -683,16 +710,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             for tool in toolbarOrder.active {
                 switch tool {
                 case .emoji where emojiAllowed:
-                    toolbar.addArrangedSubview(button("☺︎", accessibilityLabel: "Emojis", identifier: "wm.k.emoji.open", icon: "face.smiling") { [weak self] in
+                    addTool(button("☺︎", accessibilityLabel: "Emojis", identifier: "wm.k.emoji.open", icon: "face.smiling") { [weak self] in
                         self?.showingEmoji = true
                         self?.shifted = false
                         self?.render()
                     })
                 case .cursor:
-                    toolbar.addArrangedSubview(button("←", accessibilityLabel: "Mover cursor a la izquierda", identifier: "wm.k.cursor.left", icon: "arrow.left") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
-                    toolbar.addArrangedSubview(button("→", accessibilityLabel: "Mover cursor a la derecha", identifier: "wm.k.cursor.right", icon: "arrow.right") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
+                    addTool(button("←", accessibilityLabel: "Mover cursor a la izquierda", identifier: "wm.k.cursor.left", icon: "arrow.left") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
+                    addTool(button("→", accessibilityLabel: "Mover cursor a la derecha", identifier: "wm.k.cursor.right", icon: "arrow.right") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
                 case .symbols:
-                    toolbar.addArrangedSubview(button(symbols ? "ABC" : "123",
+                    addTool(button(symbols ? "ABC" : "123",
                                                       accessibilityLabel: symbols ? "Volver a letras" : "Mostrar números y símbolos",
                                                       identifier: "wm.k.toolbar.symbols") { [weak self] in
                         self?.symbols.toggle()
@@ -702,17 +729,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 default: break
                 }
             }
-            toolbar.addArrangedSubview(settingsControl)
+            addTool(settingsControl)
         }
         if showingSettings && showSwitchKey {
             let switchKey = button("🌐") {}
             configureSwitchKey(switchKey)
-            toolbar.addArrangedSubview(switchKey)
+            addTool(switchKey)
         }
-        toolbar.addArrangedSubview(button("Ocultar", accessibilityLabel: "Ocultar teclado", identifier: "wm.k.hide", icon: "chevron.down") { [weak self] in self?.dismissKeyboard() })
-        if !showingSettings && !showingEmoji {
-            for control in toolbar.arrangedSubviews { drawToolCircle(behind: control) }
-        }
+        addTool(button("Ocultar", accessibilityLabel: "Ocultar teclado", identifier: "wm.k.hide", icon: "chevron.down") { [weak self] in self?.dismissKeyboard() })
         stack.addArrangedSubview(toolbar)
         toolbar.heightAnchor.constraint(equalToConstant: showingSettings ? 36 : 40).isActive = true
         if showingSettings {
@@ -1386,17 +1410,24 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     private func insertSpace() {
         let proxy = textDocumentProxy
-        if let context = currentToken(for: .correction),
-           let replacement = WMSuggestionPolicy.conservativeCorrection(
-                context.token, candidates: WMNativeSuggestions.candidates(for: context.token, language: language.suggestionLanguage, correctionsOnly: true)
-           ) {
-            editDocument {
-                for _ in context.token { proxy.deleteBackward() }
-                proxy.insertText(replacement + " ")
+        var applied = false
+        if let context = currentToken(for: .correction) {
+            let candidates = WMNativeSuggestions.candidates(
+                for: context.token, language: language.suggestionLanguage, correctionsOnly: true)
+            let replacement = WMSuggestionPolicy.conservativeCorrection(context.token, candidates: candidates)
+            #if DEBUG
+            let status = candidates.isEmpty ? "none" : (candidates.count == 1 ? "unique" : "multiple")
+            activationLog.notice("WM correction: candidates \(status, privacy: .public), approved \(replacement != nil, privacy: .public)")
+            #endif
+            if let replacement {
+                editDocument {
+                    for _ in context.token { proxy.deleteBackward() }
+                    proxy.insertText(replacement + " ")
+                }
+                applied = true
             }
-        } else {
-            editDocument { proxy.insertText(" ") }
         }
+        if !applied { editDocument { proxy.insertText(" ") } }
         clearSuggestions() // No composing word immediately after our own space.
     }
 

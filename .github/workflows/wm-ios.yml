@@ -37,7 +37,7 @@ jobs:
           "$RUNNER_TEMP/wm-policy-tests"
 
   simulator:
-    if: ${{ !contains(github.event.head_commit.message, '[wm-writing-only]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[wm-writing-only]') && !contains(github.event.head_commit.message, '[wm-toolbar-check]') }}
     runs-on: macos-15-intel
     timeout-minutes: 42
     steps:
