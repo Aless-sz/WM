@@ -110,8 +110,12 @@ if [[ "${3:-}" == --ui-test ]]; then
   result="$test_dir/WMTests.xcresult"
   status=0
   selection_flag=-only-testing:WMAlessUITests
+  execution_allowance=180
   if [[ "${WM_ACTIVATION_ONLY:-0}" == 1 ]]; then
     selection_flag=-only-testing:WMAlessUITests/WMKeyboardExtensionTests/test00ColdActivationAndTyping
+    # On the standard Intel runner, cold Settings navigation exceeded 180 s
+    # before the selector ran. Bound only this single diagnostic case separately.
+    execution_allowance=720
     # Stream as the test runs so a GitHub timeout does not erase lifecycle evidence.
     predicate='subsystem == "com.aless.wm.ios.keyboard" OR ((process == "runningboardd" OR process == "SpringBoard" OR process == "keyboardservicesd") AND (eventMessage CONTAINS[c] "com.aless.wm.ios.keyboard" OR eventMessage CONTAINS[c] "WMKeyboardExtension")) OR ((process == "ReportCrash" OR process == "diagnosticd" OR process == "launchd_sim") AND eventMessage CONTAINS[c] "WMKeyboardExtension")'
     xcrun simctl spawn "$device" log stream --style compact --level info --predicate "$predicate" &
@@ -140,7 +144,7 @@ if [[ "${3:-}" == --ui-test ]]; then
   xcodebuild -project WMAless.xcodeproj -scheme WMAless \
     -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
     -testLanguage en -testRegion US -resultBundlePath "$result" \
-    -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
+    -test-timeouts-enabled YES -maximum-test-execution-time-allowance "$execution_allowance" \
     -derivedDataPath "${RUNNER_TEMP:-$PWD}/wm-ios-build" \
     CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" "$selection_flag" ${skip_flags[@]+"${skip_flags[@]}"} test || status=$?
   if [[ "$status" != 0 ]]; then
