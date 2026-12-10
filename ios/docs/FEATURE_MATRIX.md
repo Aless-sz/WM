@@ -202,3 +202,7 @@ La [primera sonda](https://github.com/Aless-sz/WM/actions/runs/48448178222/job/1
 ### La extensión ya arranca en la sonda limpia
 
 [CI iPhone 14 Pro](https://github.com/Aless-sz/WM/actions/runs/48454164675/job/148837715980): PID de WM-Aless, render y `viewDidAppear` confirmados tras usar el selector corregido. XCTest agotó su tiempo antes de verificar escritura; no hay evidencia nueva de comparación visual, autocorrección, campos privados, inglés ni búsqueda de emojis. El siguiente CI repite solo la sonda con un margen de tiempo adecuado.
+
+### Escritura actual verificada en SE 3
+
+La [comparación A/B](https://github.com/Aless-sz/WM/actions/runs/48471983141) confirma dos escrituras de ñ con reapertura en el SE 3 actual. En 14 Pro, la base escribió una ñ pese al falso negativo del waiter; la versión actual inició su proceso, pero no mostró controles utilizables ni escribió en ese intento. `c3b75cd` corrige la comprobación tardía y refuerza la detección de foco y geometría; verificación 14 Pro pendiente. Autocorrección, privacidad, inglés y búsqueda no probados en esta matriz.
