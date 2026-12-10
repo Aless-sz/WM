@@ -426,3 +426,11 @@ El [control único SE 3](https://github.com/Aless-sz/WM/actions/runs/48597270952
 - La [matriz](FEATURE_MATRIX.md) resume evidencias vigentes separadas del historial. [Alternativas macOS](MACOS_RUNNER_OPTIONS.md) estudiadas sin cambio de infraestructura. El commit activa solo la política Linux existente; permanecen pendientes la captura actual, AMOLED y los tres casos de campos aislados.
 
 [CI Linux 48669957631](https://github.com/Aless-sz/WM/actions/runs/48669957631/job/149593057587): **156/156 Swift**, más control estático de permisos. Simulador omitido. Las tres ramas Android se verificaron intactas en `8fec6306`; no se ejecutaron pruebas de iOS ni se cambió el runner macOS.
+
+### 10 de diciembre · Personalización y herramientas privadas desde Linux
+
+- Altura de teclado independiente en vista vertical compacta, siguiendo la idea de ajustes por pantalla de Android WM. Predeterminado: seguir el ajuste general. Sin esta selección no cambia la geometría existente; rotación, control visual y persistencia UIKit pendientes.
+- Primera etapa del diccionario personal y atajos: pantalla exclusiva de la app, desactivada inicialmente, entradas y guardado manuales, 64 entradas y 64 KiB, previa exacta y opción de revocar y borrar. El archivo privado usa la protección de archivos de iOS y se marca para exclusión de respaldos. No se comparte con la extensión, no aprende ni expande texto en otras apps.
+- Motor: la autocorrección Rust convierte a UTF-16 en un búfer de pila acotado (128 bytes) y materializa en UTF-8 solo los candidatos que devuelve. Elimina asignaciones temporales del puente, no modifica el ranking, evita retener texto entre consultas y no reduce por sí solo el tamaño del diccionario o workspace. Prueba de paridad con 54 comparaciones contra la ruta previa.
+- IA: contratos simulados separados para local y online, disponibles solo en pruebas Linux Debug con bandera explícita; compilación negativa fuera de Debug. Ambas rutas siguen no disponibles en iOS, sin proveedor, red, acceso al texto, modelo ni descarga.
+- [Plan Apple Silicon](MACOS_RUNNER_OPTIONS.md), sin cambiar de runner. Pendientes la comparación visual AMOLED y las pruebas iOS aisladas de contraseña, URL y correo. Sin cambios al manejo conservador del contexto desconocido.

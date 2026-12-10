@@ -1,5 +1,4 @@
-/// Bounded UIKit sizing input. These presets don't reproduce Android's
-/// per-orientation sliders; iOS can negotiate a smaller height if needed.
+/// Bounded UIKit sizing presets. iOS may negotiate a smaller height.
 enum WMKeyboardSize: String, CaseIterable {
     case compact, standard, tall
 
@@ -55,6 +54,25 @@ struct WMKeyboardDimensions {
     var size: WMKeyboardSize = .standard
     var expandedSpacing = false
     var insetSides = false
+    // Android-inspired separate sizing for compact iPhone landscape. Nil
+    // preserves the original compact-height mapping of the general preset.
+    var compactSizeOverride: WMKeyboardSize? = nil
+
+    var compactSizeLabel: String { compactSizeOverride?.label ?? "seguir general" }
+
+    mutating func cycleCompactSize() {
+        switch compactSizeOverride {
+        case nil: compactSizeOverride = .compact
+        case .compact?: compactSizeOverride = .standard
+        case .standard?: compactSizeOverride = .tall
+        case .tall?: compactSizeOverride = nil
+        }
+    }
+
+    func height(compactVertical: Bool) -> Double {
+        let selected = compactVertical ? (compactSizeOverride ?? size) : size
+        return selected.height(compactVertical: compactVertical)
+    }
 
     var columnGap: Double { expandedSpacing ? 7 : 5 }
     var rowGap: Double { expandedSpacing ? 8 : 6 }

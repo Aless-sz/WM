@@ -251,3 +251,7 @@ En [14 Pro simulado](https://github.com/Aless-sz/WM/actions/runs/48550295753/job
 ### 10 de diciembre · Resultado del control individual
 
 [Control SE 3](https://github.com/Aless-sz/WM/actions/runs/48597270952): bloqueado antes de compilar por asignación del runner macOS. [Política Swift 150/150](https://github.com/Aless-sz/WM/actions/runs/48597270886/job/149333282571). La sonda AMOLED y el rechazo de su flag fuera de Debug/simulador están en el código; no se validaron con Xcode. Sin cambio en la cobertura de campos privados.
+
+### Avance Linux · Personalización y datos voluntarios
+
+Altura compacta: opción independiente que hereda la general de fábrica. Diccionario y atajos: alta manual, consentimiento expreso, vista previa y borrado en la app; no hay autocaptura ni expansión en otras apps. IA local/online: solo dobles de prueba de Linux; no disponible en producción. Rust: menos materialización intermedia con los mismos límites y sin cambios al motor Android. Todo uso UIKit nuevo sigue pendiente.

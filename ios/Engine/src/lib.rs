@@ -83,11 +83,27 @@ fn query_with<B: AsRef<[u8]>>(
     let source = WalkSource {
         walker: words, log_weight: 0.0, tier: Tier::Dictionary, scale: RankScale::RAW,
     };
+    // Query keys passed input_key_for (at most MAX_LETTERS Unicode scalars).
+    // Use stack UTF-16 storage and only materialize the selected candidates.
+    // Workspace remains per-call: no typed input or derived state is cached.
+    let mut typed = [0_u16; MAX_LETTERS * 2];
+    let mut count = 0;
+    for unit in key.encode_utf16() {
+        typed[count] = unit;
+        count += 1;
+    }
     let proximity = KeyProximity::of_rows(language.rows());
-    let hits = fuzzy::search(&[source], &key, &proximity, 8, &mut Workspace::new(), Some(1), &NO_HABITS);
-    Ok(hits.into_iter()
-        .filter(|hit| hit.completed_chars == 0 && (hit.edits == 1 || hit.accents > 0))
-        .take(limit).map(|hit| hit.word).collect::<Vec<_>>().join("\n"))
+    let hits = fuzzy::search_units(&[source], &typed[..count], &proximity, 8,
+        &mut Workspace::new(), 1, None, &NO_HABITS, None);
+    let mut result = String::new();
+    for hit in hits.into_iter().filter(|hit|
+        hit.completed_chars == 0 && (hit.edits == 1 || hit.accents > 0)).take(limit) {
+        if !result.is_empty() { result.push('\n'); }
+        for scalar in char::decode_utf16(hit.word) {
+            result.push(scalar.unwrap_or(char::REPLACEMENT_CHARACTER));
+        }
+    }
+    Ok(result)
 }
 
 fn query(mode: u32, input: &str, limit: usize) -> Result<String, i32> {
@@ -497,6 +513,44 @@ mod tests {
             let completions = std::str::from_utf8(&buffer[..length as usize]).unwrap();
             assert!(completions.lines().any(|word| word == expected));
             assert!(!words.contains(absent));
+        }
+    }
+
+    #[test]
+    fn stack_correction_matches_legacy_candidate_bytes() {
+        static FIXTURE: OnceLock<Dict> = OnceLock::new();
+        let words = FIXTURE.get_or_init(|| {
+            let trie = PackedTrie::of(&[
+                ("mundo", 90), ("mando", 80), ("mendo", 71), ("lindo", 45),
+                ("café", 100), ("casa", 85), ("cama", 72), ("caña", 98), ("cana", 67),
+                ("hell", 30), ("hello", 85), ("help", 90), ("held", 60),
+                ("école", 90), ("cœur", 80), ("table", 100), ("tablé", 50),
+                ("abcdefghijklmnopqrstuvwxyzabcdef", 62),
+            ]);
+            Dict::open(wmdict::write(&trie)).expect("valid fixture")
+        });
+        for (language, inputs) in [
+            (Language::Spanish, ["mndo", "cafe", "caa", "cáa", "mañana", "abcdefghijklmnopqrsuuvwxyzabcdef"]),
+            (Language::English, ["helo", "helt", "hellp", "hlp", "hello", "abcdefghijklmnopqrsuuvwxyzabcdef"]),
+            (Language::French, ["ecole", "écle", "cœu", "tabee", "table", "abcdefghijklmnopqrsuuvwxyzabcdef"]),
+        ] {
+            let proximity = KeyProximity::of_rows(language.rows());
+            for input in inputs {
+                let key = input_key_for(language, input).unwrap();
+                for limit in 1..=MAX_LIMIT {
+                    let expected = if key.chars().count() < 3 || words.contains(&key) {
+                        String::new()
+                    } else {
+                        let source = WalkSource {
+                            walker: words, log_weight: 0.0, tier: Tier::Dictionary, scale: RankScale::RAW,
+                        };
+                        fuzzy::search(&[source], &key, &proximity, 8, &mut Workspace::new(), Some(1), &NO_HABITS)
+                            .into_iter().filter(|hit| hit.completed_chars == 0 && (hit.edits == 1 || hit.accents > 0))
+                            .take(limit).map(|hit| hit.word).collect::<Vec<_>>().join("\n")
+                    };
+                    assert_eq!(query_with(language, 2, input, limit, || Some(words)), Ok(expected), "{input} limit={limit}");
+                }
+            }
         }
     }
 

@@ -87,7 +87,7 @@ private enum WMSettingsSection: String, CaseIterable, Identifiable {
     }
     var entries: [WMSettingsRoute] {
         switch self {
-        case .typing: return [.languages, .typing, .keypress]
+        case .typing: return [.languages, .typing, .keypress, .personalEntries]
         case .keyboard: return [.appearance, .layout, .rows]
         case .features: return [.emoji, .tools]
         case .accessibility: return [.accessibility]
@@ -98,13 +98,14 @@ private enum WMSettingsSection: String, CaseIterable, Identifiable {
 }
 
 private enum WMSettingsRoute: String, Hashable {
-    case languages, typing, keypress, appearance, layout, rows, emoji, tools, accessibility, privacy, about
+    case languages, typing, keypress, personalEntries, appearance, layout, rows, emoji, tools, accessibility, privacy, about
 
     var title: String {
         switch self {
         case .languages: return "Idiomas"
         case .typing: return "Escritura"
         case .keypress: return "Pulsación de tecla"
+        case .personalEntries: return "Diccionario y atajos"
         case .appearance: return "Apariencia"
         case .layout: return "Diseño y tamaño"
         case .rows: return "Filas y barras"
@@ -120,6 +121,7 @@ private enum WMSettingsRoute: String, Hashable {
         case .languages: return "Español, inglés y francés"
         case .typing: return "Autocorrección, sugerencias y gestos"
         case .keypress: return "Alternativas al mantener pulsado y animación"
+        case .personalEntries: return "Guardado local voluntario, solo en esta app"
         case .appearance: return "Galería de temas y editor de colores"
         case .layout: return "Altura, separación y margen lateral"
         case .rows: return "Fila numérica y orden de la barra de herramientas"
@@ -135,6 +137,7 @@ private enum WMSettingsRoute: String, Hashable {
         case .languages: return "diccionario qwerty azerty español ingles frances"
         case .typing: return "deslizamiento glide corrección espacio cursor"
         case .keypress: return "teclas caracteres secundarios pulsar"
+        case .personalEntries: return "personal palabras expansión fragmento atajos"
         case .appearance: return "tema oscuro claro colores paleta borde forma"
         case .layout: return "dimensiones alto ancho compacto"
         case .rows: return "números símbolos flechas fila toolbar"
@@ -150,6 +153,7 @@ private enum WMSettingsRoute: String, Hashable {
         case .languages: return "globe"
         case .typing: return "keyboard"
         case .keypress: return "hand.tap"
+        case .personalEntries: return "character.book.closed"
         case .appearance: return "paintpalette"
         case .layout: return "aspectratio"
         case .rows: return "rectangle.grid.1x2"
@@ -176,6 +180,7 @@ private enum WMSettingsRoute: String, Hashable {
         case .privacy: WMPrivacyView()
         case .about: WMAboutView()
         case .tools: WMSettingsToolsView()
+        case .personalEntries: WMPersonalEntriesView()
         default: WMExtensionSettingGuide(route: self)
         }
     }
@@ -196,7 +201,7 @@ private enum WMSettingsRoute: String, Hashable {
             return [("Temas", "En Ajustes del teclado, abre «Galería de temas» para elegir una paleta."),
                     ("Editor de tema", "Personaliza los colores por rol, el contraste, la forma y el borde desde el teclado.")]
         case .layout:
-            return [("Dimensiones", "En Ajustes del teclado, abre Dimensiones para ajustar altura, margen lateral y separación entre teclas.")]
+            return [("Dimensiones", "En Ajustes del teclado, abre Dimensiones para ajustar altura general, altura en vista baja, margen lateral y separación entre teclas.")]
         case .rows:
             return [("Fila numérica", "Activa la fila de números en Ajustes del teclado."),
                     ("Barra de herramientas", "En «Personalizar barra» puedes fijar y reordenar herramientas compatibles.")]

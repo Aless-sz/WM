@@ -127,6 +127,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(keyOutline, forKey: "wm.keyOutline")
         prefs.set(corners.rawValue, forKey: "wm.keyCorners")
         prefs.set(sizing.size.rawValue, forKey: "wm.keyboardSize")
+        if let compactPreset = sizing.compactSizeOverride {
+            prefs.set(compactPreset.rawValue, forKey: "wm.compactKeyboardSizeOverride")
+        } else {
+            prefs.removeObject(forKey: "wm.compactKeyboardSizeOverride")
+        }
         prefs.set(sizing.expandedSpacing, forKey: "wm.expandedSpacing")
         prefs.set(sizing.insetSides, forKey: "wm.insetSides")
         prefs.set(animateKeys, forKey: "wm.animation")
@@ -170,6 +175,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         corners = prefs.string(forKey: "wm.keyCorners").flatMap(WMKeyCorners.init(rawValue:))
             ?? (prefs.bool(forKey: "wm.rounded") ? .standard : .square)
         sizing.size = prefs.string(forKey: "wm.keyboardSize").flatMap(WMKeyboardSize.init(rawValue:)) ?? .standard
+        sizing.compactSizeOverride = prefs.string(forKey: "wm.compactKeyboardSizeOverride").flatMap(WMKeyboardSize.init(rawValue:))
         sizing.expandedSpacing = prefs.bool(forKey: "wm.expandedSpacing")
         sizing.insetSides = prefs.bool(forKey: "wm.insetSides")
         strongerKeyContrast = prefs.bool(forKey: "wm.strongerKeyContrast")
@@ -195,7 +201,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 bottomRow(french: false)
             ]
         }
-        let height = view.heightAnchor.constraint(equalToConstant: CGFloat(sizing.size.height(compactVertical: traitCollection.verticalSizeClass == .compact)))
+        let height = view.heightAnchor.constraint(equalToConstant: CGFloat(sizing.height(compactVertical: traitCollection.verticalSizeClass == .compact)))
         keyboardHeight = height
         height.priority = UILayoutPriority(750)
         height.isActive = true
@@ -230,7 +236,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
 
     private func updateKeyboardHeight() {
-        keyboardHeight?.constant = CGFloat(sizing.size.height(compactVertical: traitCollection.verticalSizeClass == .compact))
+        keyboardHeight?.constant = CGFloat(sizing.height(compactVertical: traitCollection.verticalSizeClass == .compact))
     }
 
     override func viewDidLayoutSubviews() {
@@ -1238,6 +1244,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 ("Altura: " + sizing.size.label, "size", { $0.sizing.size = $0.sizing.size.next }),
                 ("Separación amplia: " + (sizing.expandedSpacing ? "sí" : "no"), "gap", { $0.sizing.expandedSpacing.toggle() }),
                 ("Márgenes laterales: " + (sizing.insetSides ? "sí" : "no"), "inset", { $0.sizing.insetSides.toggle() }),
+                ("Altura en vista baja: " + sizing.compactSizeLabel, "size.compact", { $0.sizing.cycleCompactSize() }),
                 ("Restablecer dimensiones", "size.reset", { $0.sizing = WMKeyboardDimensions() })
             ]
         case .themeEditor:
@@ -1293,6 +1300,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             }
             if entry.id.hasPrefix("shape."), entry.id != "shape.reset" {
                 row.accessibilityHint = "Cambia el radio y actualiza la vista previa."
+            } else if entry.id == "size.compact" {
+                row.accessibilityHint = "Cambia la altura solo cuando iOS asigna una vista compacta, como al girar algunos iPhone."
             } else if entry.id.hasPrefix("press."), entry.id != "press.reset" {
                 row.accessibilityHint = "Cambia el color de la tecla solo mientras está pulsada."
             }

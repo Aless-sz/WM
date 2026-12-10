@@ -138,6 +138,59 @@ var isolatedSession = WMAIPrototype()
 _ = try! isolatedSession.preview(action: .rewrite, route: .simulation, explicitlyEntered: "otra prueba")
 check("AI preview stays within its session", prototypeThrows(.stale) { _ = try isolatedSession.confirm(aiPreview) })
 
+#if DEBUG && os(Linux) && WM_AI_TEST_DOUBLES
+var toyAILocalRequests: [WMAIProviderRequest] = []
+var toyAIOnlineRequests: [WMAIProviderRequest] = []
+var routedAI = WMAIPrototype(testAdapters: WMAITestAdapters(
+    local: { request in
+        toyAILocalRequests.append(request)
+        return " muestra local "
+    },
+    online: { request in
+        toyAIOnlineRequests.append(request)
+        return "muestra online"
+    }
+))
+let toyLocal = try! routedAI.preview(action: .rewrite, route: .local, explicitlyEntered: " A local ")
+check("AI local test adapter gets only explicit input and never invokes online",
+      toyLocal.previewText == "Simulación local (sin IA): muestra local"
+      && toyAILocalRequests.count == 1 && toyAIOnlineRequests.isEmpty
+      && toyAILocalRequests.first?.action == .rewrite
+      && toyAILocalRequests.first?.explicitText == "A local")
+let toyOnline = try! routedAI.preview(action: .rewrite, route: .online, explicitlyEntered: "A online")
+check("AI online test adapter remains separate and labels its preview",
+      toyOnline.previewText == "Simulación online (sin red): muestra online"
+      && toyAIOnlineRequests.first?.explicitText == "A online"
+      && toyAILocalRequests.count == 1 && toyAIOnlineRequests.count == 1
+      && prototypeThrows(.stale) { _ = try routedAI.confirm(toyLocal) })
+check("AI validates explicit input before reaching either test adapter",
+      prototypeThrows(.empty) {
+          _ = try routedAI.preview(action: .rewrite, route: .local, explicitlyEntered: " ")
+      } && prototypeThrows(.tooLong) {
+          _ = try routedAI.preview(action: .rewrite, route: .online, explicitlyEntered: String(repeating: "ñ", count: 513))
+      } && toyAILocalRequests.count == 1 && toyAIOnlineRequests.count == 1
+      && prototypeThrows(.stale) { _ = try routedAI.confirm(toyOnline) })
+
+enum ToyAIError: Error { case unavailable }
+var brokenAI = WMAIPrototype(testAdapters: WMAITestAdapters(
+    local: { _ in String(repeating: "ñ", count: 1025) },
+    online: { _ in throw ToyAIError.unavailable }
+))
+check("AI rejects oversized preview data and normalizes adapter errors",
+      prototypeThrows(.invalidOutput) {
+          _ = try brokenAI.preview(action: .rewrite, route: .local, explicitlyEntered: "test")
+      } && prototypeThrows(.unavailable) {
+          _ = try brokenAI.preview(action: .rewrite, route: .online, explicitlyEntered: "test")
+      })
+var emptyAI = WMAIPrototype(testAdapters: WMAITestAdapters(local: { _ in "  " }))
+check("AI absent route and blank adapter output both fail closed",
+      prototypeThrows(.unavailable) {
+          _ = try emptyAI.preview(action: .rewrite, route: .online, explicitlyEntered: "test")
+      } && prototypeThrows(.invalidOutput) {
+          _ = try emptyAI.preview(action: .rewrite, route: .local, explicitlyEntered: "test")
+      })
+#endif
+
 var spaceDrag = WMSpaceCursor()
 check("horizontal space drag wins only off the diagonal",
       WMSpaceCursor.isHorizontal(x: -60, y: 10)
@@ -171,6 +224,27 @@ check("toolbar may hide all optional tools", toolbar.active.isEmpty && toolbar.o
 
 check("keyboard size caps compact vertical height", WMKeyboardSize.tall.height(compactVertical: true) == 232)
 check("keyboard height preserves original default", WMKeyboardSize.standard.height(compactVertical: false) == 270)
+var viewportSizing = WMKeyboardDimensions(size: .tall)
+check("default compact-height override inherits general preset",
+      viewportSizing.height(compactVertical: true) == 232 && viewportSizing.height(compactVertical: false) == 300)
+viewportSizing.cycleCompactSize()
+check("compact-height override does not change regular height",
+      viewportSizing.height(compactVertical: true) == 184 && viewportSizing.height(compactVertical: false) == 300)
+viewportSizing.cycleCompactSize()
+let editorCompactStep = viewportSizing.height(compactVertical: true)
+viewportSizing.cycleCompactSize()
+let editorTallStep = viewportSizing.height(compactVertical: true)
+viewportSizing.cycleCompactSize()
+check("compact-height editor cycles through presets and back to inheritance",
+      editorCompactStep == 210 && editorTallStep == 232
+        && viewportSizing.compactSizeOverride == nil
+        && viewportSizing.height(compactVertical: true) == 232)
+viewportSizing.compactSizeOverride = .compact
+viewportSizing = WMKeyboardDimensions()
+check("reset dimensions drops compact override and keeps legacy heights",
+      viewportSizing.compactSizeOverride == nil
+        && viewportSizing.height(compactVertical: true) == 210
+        && viewportSizing.height(compactVertical: false) == 270)
 check("keyboard height setting wraps", WMKeyboardSize.standard.next == .tall && WMKeyboardSize.tall.next == .compact)
 let sizedKeyboard = WMKeyboardDimensions(size: .standard, expandedSpacing: true, insetSides: true)
 check("narrow keyboard doesn't lose width for side margins", sizedKeyboard.edgeInset(availableWidth: 320) == 4)
@@ -442,6 +516,51 @@ check("Offline emoji search handles a Spanish alias and preserves an exact seque
 check("Offline emoji search rejects oversized queries and caps results",
       emojiIndex?.matches(String(repeating: "a", count: WMEmojiSearch.queryLimit + 1)).isEmpty == true
       && emojiIndex.map { $0.matches("face").count <= WMEmojiSearch.resultLimit } == true)
+
+
+do {
+    let local = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: local) }
+    let store = WMPersonalEntryStore(applicationSupport: local)
+    let inactive = try store.load()
+    check("Personal entries have no default consent or directory", inactive == nil
+          && !FileManager.default.fileExists(atPath: local.path))
+    var catalog = try store.enable()
+    try catalog.add(.word, key: "cafe\u{0301}")
+    try catalog.add(.shortcut, key: "sal1", phrase: "Hola de prueba.")
+    check("Personal entries reject normalized duplicates without replacing text",
+          (try? catalog.add(.word, key: "CAFÉ")) == nil
+          && (try? catalog.add(.shortcut, key: "SAL1", phrase: "Otro")) == nil)
+    try store.save(catalog)
+    let loaded = try store.load()
+    check("Personal entries round trip and preview only exact shortcut",
+          loaded?.entries.map(\.key) == ["café", "sal1"]
+          && loaded?.preview(for: "SAL1") == "Hola de prueba."
+          && loaded?.preview(for: "sal") == nil)
+    check("Personal entries reject control, excess text and unsupported shortcut keys",
+          (try? catalog.add(.shortcut, key: "test", phrase: "uno\ndos")) == nil
+          && (try? catalog.add(.shortcut, key: "test", phrase: String(repeating: "a", count: 257))) == nil
+          && (try? catalog.add(.shortcut, key: "ñ", phrase: "válido")) == nil)
+    var full = WMPersonalEntries()
+    for i in 0..<WMPersonalEntries.entryLimit { try full.add(.shortcut, key: "t\(i)", phrase: "ficticio") }
+    check("Personal entries cap combined storage at 64", (try? full.add(.word, key: "extra")) == nil)
+    if let id = catalog.entries.first?.id { catalog.delete(id: id) }
+    try store.save(catalog)
+    let shortened = try store.load()
+    check("Personal entry removal persists without deleting other entries", shortened?.entries.count == 1)
+    let file = local.appendingPathComponent("WM-PersonalEntries/entries.json")
+    try Data(repeating: 88, count: WMPersonalEntries.byteLimit + 1).write(to: file)
+    var damaged = false
+    do { _ = try store.load() } catch WMPersonalEntries.Failure.damaged { damaged = true }
+    check("Personal entries reject oversized local files", damaged)
+    try store.disableAndErase()
+    try store.disableAndErase()
+    let disabled = try store.load()
+    check("Revocation erases data and stale saves cannot recreate it", disabled == nil
+          && !FileManager.default.fileExists(atPath: file.path) && (try? store.save(catalog)) == nil)
+} catch {
+    check("Personal entry filesystem smoke test", false)
+}
 
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")
