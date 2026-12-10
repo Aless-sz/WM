@@ -321,6 +321,58 @@ check("Alternate tray rejects zero or unbounded controls",
       WMAlternatePlacement(bounds: visualBounds, anchor: edgeKey, count: 0) == nil
       && WMAlternatePlacement(bounds: visualBounds, anchor: edgeKey, count: 60) == nil)
 
+var editedPressed = WMThemePressedOverrides(stored: ["key": "amber", "enter": "invalid", "other": "lavender"])
+check("Pressed theme overrides validate the role and opaque swatch",
+      editedPressed.stored == ["key": "amber"] && editedPressed[.enter] == .preset)
+editedPressed.cycle(.modifier)
+check("Pressed roles persist independently from resting swatches",
+      WMThemePressedOverrides(stored: editedPressed.stored)[.modifier] == .blue
+      && editedPressed[.key] == .amber && editedTheme[.letters] == .amber)
+for _ in 0..<(WMThemeSwatch.allCases.count - 1) { editedPressed.cycle(.modifier) }
+check("Pressed color restores UIKit default by cycling to inherited",
+      editedPressed[.modifier] == .preset && editedPressed[.key] == .amber
+      && WMThemePressedRole.keyRole(action: "enter") == .enter
+      && WMThemePressedRole.keyRole(action: "shift") == .modifier)
+
+check("Word cursor moves one word left or right with simple accented text",
+      WMToolboxWordCursor.offset(.backward, normal: true, secure: false,
+                                 selected: nil, before: "hola mundo ", after: nil) == -6
+      && WMToolboxWordCursor.offset(.forward, normal: true, secure: false,
+                                    selected: nil, before: nil, after: "! árbol viejo") == 7)
+var wordReads = 0
+func countedWord() -> String? { wordReads += 1; return "mundo" }
+check("Word cursor does not read context in protected or uncertain fields or with selection",
+      WMToolboxWordCursor.offset(.backward, normal: false, secure: false, selected: nil, before: countedWord(), after: countedWord()) == nil
+      && WMToolboxWordCursor.offset(.forward, normal: true, secure: nil, selected: nil, before: countedWord(), after: countedWord()) == nil
+      && WMToolboxWordCursor.offset(.backward, normal: true, secure: false, selected: "x", before: countedWord(), after: countedWord()) == nil
+      && wordReads == 0)
+check("Word cursor reads only the user-requested side",
+      WMToolboxWordCursor.offset(.forward, normal: true, secure: false, selected: nil, before: countedWord(), after: countedWord()) == 5
+      && wordReads == 1)
+check("Word cursor rejects uncertain Unicode offsets and oversized words",
+      WMToolboxWordCursor.offset(.forward, normal: true, secure: false, selected: nil, before: nil, after: "👩‍💻hola") == nil
+      && WMToolboxWordCursor.offset(.forward, normal: true, secure: false, selected: nil, before: nil,
+                                    after: String(repeating: "a", count: 65)) == nil)
+
+let emojiBytes = try? Data(contentsOf: URL(fileURLWithPath: "Keyboard/WMEmojiData.tsv"))
+let originalEmoji = emojiBytes.flatMap(WMEmojiCatalog.parse)
+check("Full original emoji catalogue retains all ten base categories",
+      originalEmoji.map { catalogue in
+          WMEmojiCategory.allCases.reduce(0) { $0 + catalogue.bases(in: $1).count } == 1_726
+      } == true)
+check("Emoji entries preserve order, the Chile flag and presentation selectors",
+      originalEmoji?.bases(in: .smileys).first == "😀"
+      && originalEmoji?.bases(in: .people).first == "👋"
+      && originalEmoji?.bases(in: .flags).contains("🇨🇱") == true
+      && originalEmoji?.bases(in: .symbols).contains("#️⃣") == true)
+check("Emoji retains original linked role forms and exact skin-tone sequences",
+      originalEmoji?.forms(for: "🧑‍💻").contains("👩‍💻") == true
+      && originalEmoji?.tones(for: "👋").contains { $0.code == "5" && $0.glyph == "👋🏿" } == true
+      && originalEmoji?.tones(for: "🤝").contains { $0.code.contains(",") } == true)
+check("Emoji parser rejects truncated catalogues and input exceeding its byte cap",
+      WMEmojiCatalog.parse(Data("WMEmoji\t1\nc\tsmileys\t😀\t\n".utf8)) == nil
+      && WMEmojiCatalog.parse(Data(repeating: 0, count: WMEmojiCatalog.maxBytes + 1)) == nil)
+
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)

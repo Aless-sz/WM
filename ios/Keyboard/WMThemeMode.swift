@@ -169,3 +169,49 @@ struct WMThemeShapeOverrides {
         choices[role] = index + 1 < Self.steps.count ? Self.steps[index + 1] : nil
     }
 }
+
+/// Opaque pressed-face and automatically contrasting ink per Android key family.
+enum WMThemePressedRole: String, CaseIterable {
+    case key, modifier, enter
+
+    var label: String {
+        switch self {
+        case .key: return "Letras y símbolos"
+        case .modifier: return "Modificadores"
+        case .enter: return "Intro"
+        }
+    }
+
+    static func keyRole(action: String?) -> Self {
+        switch action {
+        case "enter": return .enter
+        case nil: return .key
+        default: return .modifier
+        }
+    }
+}
+
+struct WMThemePressedOverrides {
+    private var choices: [WMThemePressedRole: WMThemeSwatch] = [:]
+
+    init(stored: [String: String] = [:]) {
+        for role in WMThemePressedRole.allCases {
+            if let label = stored[role.rawValue], let choice = WMThemeSwatch(rawValue: label), choice != .preset {
+                choices[role] = choice
+            }
+        }
+    }
+
+    var stored: [String: String] {
+        Dictionary(uniqueKeysWithValues: choices.map { ($0.key.rawValue, $0.value.rawValue) })
+    }
+
+    subscript(_ role: WMThemePressedRole) -> WMThemeSwatch { choices[role] ?? .preset }
+
+    mutating func cycle(_ role: WMThemePressedRole) {
+        let choicesInOrder = WMThemeSwatch.allCases
+        guard let index = choicesInOrder.firstIndex(of: self[role]) else { return }
+        let next = choicesInOrder[(index + 1) % choicesInOrder.count]
+        choices[role] = next == .preset ? nil : next
+    }
+}

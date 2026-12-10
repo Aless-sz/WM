@@ -1,32 +1,33 @@
 import UIKit
 
-/// Android's catalog categories, with a small native iOS text-only selection.
-/// No emoji art, keyword databases, history or downloadable resources are bundled.
-enum WMEmojiCategory: String, CaseIterable {
-    case smileys, people, animals, nature, food, travel, activities, objects, symbols, flags
-
-    var display: (icon: String, label: String, glyphs: String) {
-        switch self {
-        case .smileys: return ("😀", "Caras", "😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 😍 🤩 😘 😋 🤪 🤗 🤭 🤫 🤔 🙄 😬 😌 😴 🤯 🥳 😎 😢 😱 😡 ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💯")
-        case .people: return ("👋", "Personas", "👋 🤚 ✋ 🖖 👌 ✌️ 🤞 🤟 🤘 👍 👎 👏 🙌 🤝 🙏 💪 👀 👶 🧑 👨 👩 🧓 🙋 🧑‍💻 💃 🕺")
-        case .animals: return ("🐵", "Animales", "🐵 🐶 🦊 🐱 🦁 🐯 🐴 🦄 🐮 🐷 🐭 🐹 🐰 🐻 🐨 🐼 🐸 🐢 🐍 🐳 🐬 🐙 🦋 🐝")
-        case .nature: return ("💐", "Naturaleza", "💐 🌸 💮 🌹 🥀 🌺 🌻 🌼 🌷 🌱 🌲 🌴 🌵 🌿 🍀 🍁 🌙 ☀️ ⭐ 🌈 ☂️ ⚡ ❄️ 🔥 🌊")
-        case .food: return ("🍇", "Comida", "🍇 🍈 🍉 🍊 🍋 🍌 🍍 🥭 🍎 🍐 🍑 🍒 🍓 🥝 🥑 🌽 🍞 🧀 🍔 🍟 🍕 🌮 🍰 ☕")
-        case .travel: return ("🌍", "Viajes", "🌍 🌎 🌏 🗺️ 🧭 🏔️ ⛰️ 🌋 🏝️ 🏞️ 🏡 🗼 🗽 🚂 🚌 🚑 🚕 🚗 🚲 ⛵ ✈️ 🛫 🚀 🕰️")
-        case .activities: return ("🎃", "Actividades", "🎃 🎄 🎆 🎇 ✨ 🎈 🎉 🎊 🎁 🏆 🥇 ⚽ ⚾ 🏀 🏐 🏈 🎾 🏓 🎯 🎱 🎮 🎲")
-        case .objects: return ("👓", "Objetos", "👓 🕶️ 🥽 👕 👖 🧥 👗 🎒 👟 🧢 💍 🎧 🎸 📱 💻 ⌨️ 🎬 📷 💡 📚 ✏️ 📝 🔒 🔑 🧰")
-        case .symbols: return ("🏧", "Símbolos", "🏧 🚮 🚰 ♿ 🚻 ⚠️ ⛔ 🚫 ➡️ ⬅️ ➕ ➖ ➗ ♾️ ❓ ❗ ♻️ ✅ ❌")
-        case .flags: return ("🏁", "Banderas", "🏁 🚩 🎌 🏴 🏳️ 🏳️‍🌈 🇦🇷 🇧🇴 🇧🇷 🇨🇦 🇨🇱 🇨🇴 🇨🇷 🇪🇨 🇪🇸 🇬🇧 🇯🇵 🇲🇽 🇵🇦 🇵🇪 🇵🇾 🇺🇸 🇺🇾 🇻🇪")
+/// A lazily recycled grid: only visible cells keep UIKit views or controls.
+final class WMEmojiPanel: UIView, UICollectionViewDataSource, UICollectionViewDelegateFlowLayout {
+    private final class EmojiCell: UICollectionViewCell {
+        var button: UIButton?
+        var tap: (() -> Void)?
+        override func prepareForReuse() {
+            super.prepareForReuse()
+            tap = nil
+            button?.menu = nil
         }
     }
-}
 
-final class WMEmojiPanel: UIView {
+    private let makeButton: MakeButton
+    private let category: WMEmojiCategory
+    private let glyphs: [String]
+    private let insertGlyph: (String) -> Void
+    private let catalog: WMEmojiCatalog
     typealias MakeButton = (String, String, String, @escaping () -> Void) -> UIButton
 
-    init(category: WMEmojiCategory, makeButton: MakeButton,
+    init(category: WMEmojiCategory, makeButton: @escaping MakeButton,
          selectCategory: @escaping (WMEmojiCategory) -> Void,
          insertGlyph: @escaping (String) -> Void) {
+        self.category = category
+        self.makeButton = makeButton
+        self.insertGlyph = insertGlyph
+        let catalog = WMEmojiCatalog.bundled
+        self.catalog = catalog
+        self.glyphs = catalog.bases(in: category)
         super.init(frame: .zero)
         let shell = UIStackView()
         shell.axis = .vertical
@@ -78,40 +79,96 @@ final class WMEmojiPanel: UIView {
             }
         }
 
-        let browse = UIScrollView()
-        browse.delaysContentTouches = false
-        let grid = UIStackView()
-        grid.axis = .vertical
-        grid.spacing = 5
-        grid.translatesAutoresizingMaskIntoConstraints = false
-        browse.addSubview(grid)
-        shell.addArrangedSubview(browse)
-        NSLayoutConstraint.activate([
-            grid.leadingAnchor.constraint(equalTo: browse.contentLayoutGuide.leadingAnchor),
-            grid.trailingAnchor.constraint(equalTo: browse.contentLayoutGuide.trailingAnchor),
-            grid.topAnchor.constraint(equalTo: browse.contentLayoutGuide.topAnchor),
-            grid.bottomAnchor.constraint(equalTo: browse.contentLayoutGuide.bottomAnchor),
-            grid.widthAnchor.constraint(equalTo: browse.frameLayoutGuide.widthAnchor)
-        ])
-        let glyphs = category.display.glyphs.split(separator: " ").map(String.init)
+        let flow = UICollectionViewFlowLayout()
+        flow.minimumLineSpacing = 5
+        flow.minimumInteritemSpacing = 4
+        let grid = UICollectionView(frame: .zero, collectionViewLayout: flow)
+        grid.accessibilityIdentifier = "wm.k.emoji.grid"
+        grid.backgroundColor = .clear
+        grid.delaysContentTouches = false
+        grid.alwaysBounceVertical = true
+        grid.dataSource = self
+        grid.delegate = self
+        grid.register(EmojiCell.self, forCellWithReuseIdentifier: "emoji")
+        shell.addArrangedSubview(grid)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
+        glyphs.count
+    }
+
+    func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout,
+                        sizeForItemAt indexPath: IndexPath) -> CGSize {
         let columns = 7
-        for start in stride(from: 0, to: glyphs.count, by: columns) {
-            let row = UIStackView()
-            row.distribution = .fillEqually
-            row.spacing = 4
-            grid.addArrangedSubview(row)
-            row.heightAnchor.constraint(equalToConstant: 44).isActive = true
-            for index in start..<(start + columns) {
-                if index < glyphs.count {
-                    let glyph = glyphs[index]
-                    row.addArrangedSubview(makeButton(glyph, glyph, "wm.k.emoji." + category.rawValue + "." + String(index)) {
-                        insertGlyph(glyph)
-                    })
-                } else {
-                    row.addArrangedSubview(UIView())
-                }
-            }
+        let width = collectionView.bounds.width
+        guard width >= 31 else { return .zero }
+        let face = max(1, floor((width - 4 * CGFloat(columns - 1)) / CGFloat(columns)))
+        return CGSize(width: face, height: 44)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
+        guard let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "emoji", for: indexPath) as? EmojiCell else {
+            assertionFailure("Emoji collection registered the wrong cell type")
+            return UICollectionViewCell()
         }
+        let glyph = glyphs[indexPath.item]
+        let identifier = "wm.k.emoji." + category.rawValue + "." + String(indexPath.item)
+        let button: UIButton
+        if let existing = cell.button {
+            button = existing
+        } else {
+            button = makeButton(glyph, glyph, identifier) { [weak cell] in cell?.tap?() }
+            button.translatesAutoresizingMaskIntoConstraints = false
+            cell.isAccessibilityElement = false
+            cell.contentView.addSubview(button)
+            NSLayoutConstraint.activate([
+                button.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor),
+                button.trailingAnchor.constraint(equalTo: cell.contentView.trailingAnchor),
+                button.topAnchor.constraint(equalTo: cell.contentView.topAnchor),
+                button.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor),
+            ])
+            cell.button = button
+        }
+        cell.tap = { [weak self] in self?.insertGlyph(glyph) }
+        button.setTitle(glyph, for: .normal)
+        button.accessibilityLabel = glyph
+        button.accessibilityIdentifier = identifier
+        let related = catalog.forms(for: glyph)
+        let tones = catalog.tones(for: glyph)
+        if related.isEmpty && tones.isEmpty {
+            button.menu = nil
+            button.accessibilityHint = nil
+        } else {
+            // Build the large variant trees only when the user opens the menu.
+            let options = UIDeferredMenuElement.uncached { [weak self] reply in
+                guard let self else { reply([]); return }
+                var variants: [UIMenuElement] = [self.action(glyph)]
+                variants.append(contentsOf: self.toneOptions(tones))
+                for form in related {
+                    let formTones = self.catalog.tones(for: form)
+                    variants.append(formTones.isEmpty ? self.action(form) :
+                        UIMenu(title: form, children: [self.action(form)] + self.toneOptions(formTones)))
+                }
+                reply(variants)
+            }
+            button.menu = UIMenu(title: "Variantes", children: [options])
+            button.showsMenuAsPrimaryAction = false
+            button.accessibilityHint = "Mantén pulsado para elegir una variante."
+        }
+        return cell
+    }
+
+    private func action(_ glyph: String) -> UIAction {
+        UIAction(title: glyph) { [weak self] _ in self?.insertGlyph(glyph) }
+    }
+
+    private func toneOptions(_ tones: [WMEmojiCatalog.Tone]) -> [UIMenuElement] {
+        var choices: [UIMenuElement] = tones.filter { !$0.code.contains(",") }.map { action($0.glyph) }
+        let mixed = tones.filter { $0.code.contains(",") }
+        if !mixed.isEmpty {
+            choices.append(UIMenu(title: "Tonos combinados", children: mixed.map { action($0.glyph) }))
+        }
+        return choices
     }
 
     @available(*, unavailable)

@@ -125,7 +125,7 @@ private enum WMSettingsRoute: String, Hashable {
         case .rows: return "Fila numérica y orden de la barra de herramientas"
         case .emoji: return "Categorías del teclado original"
         case .tools: return "Calculadora e inspector Unicode"
-        case .accessibility: return "Tamaño de letra, contraste y VoiceOver"
+        case .accessibility: return "Contraste, escala de grises y VoiceOver"
         case .privacy: return "Acceso del teclado y escritura local"
         case .about: return "Versión, licencias y avisos"
         }
@@ -172,6 +172,7 @@ private enum WMSettingsRoute: String, Hashable {
 
     @ViewBuilder var destination: some View {
         switch self {
+        case .accessibility: WMSettingsAccessibilityView()
         case .privacy: WMPrivacyView()
         case .about: WMAboutView()
         case .tools: WMSettingsToolsView()
@@ -201,9 +202,6 @@ private enum WMSettingsRoute: String, Hashable {
                     ("Barra de herramientas", "En «Personalizar barra» puedes fijar y reordenar herramientas compatibles.")]
         case .emoji:
             return [("Panel de emojis", "Abre la cara sonriente en la barra del teclado y elige una categoría.")]
-        case .accessibility:
-            return [("Legibilidad", "Abre el editor de tema del teclado para activar letras grandes y contraste reforzado."),
-                    ("VoiceOver", "El teclado conserva nombres accesibles en sus controles; VoiceOver se gestiona en Ajustes de iOS.")]
         default: return []
         }
     }
@@ -295,6 +293,8 @@ enum WMSettingsPalette {
     static let blue = adaptive(0x2d4a82, 0xb4c7ff)
     static let amber = adaptive(0x775746, 0xffc1a2)
     static let green = adaptive(0x256049, 0x9adcc0)
+    static let strongInk = adaptive(0x000000, 0xffffff)
+    static let strongOutline = adaptive(0x40384f, 0xd8d0ee)
 
     private static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
@@ -428,6 +428,8 @@ private struct WMSettingsCardShape: Shape {
 
 struct WMSettingsCard<Content: View>: View {
     @Environment(\.wmSettingsDisplayMode) private var displayMode
+    @Environment(\.wmSettingsHighContrast) private var appHighContrast
+    @Environment(\.colorSchemeContrast) private var systemContrast
     let position: WMSettingsCardPosition
     let content: Content
 
@@ -441,6 +443,15 @@ struct WMSettingsCard<Content: View>: View {
             .background(displayMode == .amoled ? Color(red: 20 / 255, green: 18 / 255, blue: 26 / 255) : WMSettingsPalette.card,
                         in: WMSettingsCardShape(position: position))
             .clipShape(WMSettingsCardShape(position: position))
+            .overlay {
+                if appHighContrast || systemContrast == .increased {
+                    WMSettingsCardShape(position: position)
+                        .stroke(WMSettingsPalette.strongOutline, lineWidth: 2)
+                        .clipShape(WMSettingsCardShape(position: position))
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
     }
 }
 
@@ -471,18 +482,22 @@ private struct WMSettingsIcon: View {
 }
 
 struct WMSettingsRow: View {
+    @Environment(\.wmSettingsHighContrast) private var appHighContrast
+    @Environment(\.colorSchemeContrast) private var systemContrast
     let title: String
     let subtitle: String
     let symbol: String?
     let accent: Color
     var navigates = false
 
+    private var strongerContrast: Bool { appHighContrast || systemContrast == .increased }
+
     var body: some View {
         HStack(spacing: 14) {
             if let symbol { WMSettingsIcon(symbol: symbol, accent: accent) }
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(WMSettingsText.row).foregroundStyle(WMSettingsPalette.ink)
-                Text(subtitle).font(WMSettingsText.subtitle).foregroundStyle(WMSettingsPalette.muted)
+                Text(title).font(WMSettingsText.row).foregroundStyle(strongerContrast ? WMSettingsPalette.strongInk : WMSettingsPalette.ink)
+                Text(subtitle).font(WMSettingsText.subtitle).foregroundStyle(strongerContrast ? WMSettingsPalette.strongInk : WMSettingsPalette.muted)
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
@@ -621,6 +636,69 @@ private struct WMSettingsActivationView: View {
             }
         }
         .navigationTitle("Configurar WM-Aless")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+
+/// App-only adaptations of Visión in Android AccessibilitySettings.
+/// Keyboard contrast and sizes still belong to the real extension editor.
+enum WMSettingsVision {
+    static let contrastKey = "wm.app.settingsHighContrast"
+    static let grayscaleKey = "wm.app.settingsGrayscale"
+}
+
+private struct WMSettingsHighContrastKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var wmSettingsHighContrast: Bool {
+        get { self[WMSettingsHighContrastKey.self] }
+        set { self[WMSettingsHighContrastKey.self] = newValue }
+    }
+}
+
+private struct WMSettingsAccessibilityView: View {
+    @AppStorage(WMSettingsVision.contrastKey) private var strongerContrast = false
+    @AppStorage(WMSettingsVision.grayscaleKey) private var grayscale = false
+    @Environment(\.colorSchemeContrast) private var systemContrast
+
+    var body: some View {
+        WMSettingsPage {
+            WMSettingsHeading(title: "Accesibilidad", subtitle: "Distingue los ajustes por texto, forma y color.",
+                              symbol: "accessibility", accent: WMSettingsPalette.green)
+            WMSettingsGroup("Visión en esta app") {
+                WMSettingsCard(position: .first) {
+                    Toggle(isOn: $strongerContrast) {
+                        WMSettingsRow(title: "Contraste reforzado",
+                                      subtitle: systemContrast == .increased
+                                          ? "iOS ya aplica contraste reforzado; este ajuste lo mantiene cuando desactives el del sistema."
+                                          : "Marca el borde de cada tarjeta y refuerza la legibilidad del texto.",
+                                      symbol: "circle.lefthalf.filled", accent: WMSettingsPalette.green)
+                    }
+                    .padding(.trailing, 16)
+                    .accessibilityIdentifier("wm.app-a11y.contrast")
+                }
+                WMSettingsCard(position: .last) {
+                    Toggle(isOn: $grayscale) {
+                        WMSettingsRow(title: "Escala de grises", subtitle: "Quita el color de las pantallas de esta app, no del teclado.",
+                                      symbol: "circle.dotted", accent: WMSettingsPalette.green)
+                    }
+                    .padding(.trailing, 16)
+                    .accessibilityIdentifier("wm.app-a11y.grayscale")
+                }
+            }
+            WMSettingsGroup("En el teclado") {
+                WMSettingsCard(position: .first) {
+                    WMSettingsRow(title: "Legibilidad de teclas",
+                                  subtitle: "En Ajustes → Editor de tema activa letras grandes o contraste reforzado. Los ajustes de esta app no cambian el teclado.",
+                                  symbol: "textformat.size", accent: WMSettingsPalette.accent)
+                }
+                WMSettingsGroupRow(position: .last) { WMTestLink() }
+            }
+        }
+        .navigationTitle("Accesibilidad")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

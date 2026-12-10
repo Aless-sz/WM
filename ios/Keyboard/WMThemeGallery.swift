@@ -247,3 +247,62 @@ extension WMThemePalette {
         return sample
     }
 }
+
+/// Tiny resizable UIColor images let UIControl handle highlight lifetime without
+/// adding another touch recognizer or changing long-press/glide cancellation.
+@MainActor
+enum WMThemePressedArtwork {
+    private static var cache: [WMThemeSwatch: UIImage] = [:]
+
+    static func fill(_ swatch: WMThemeSwatch) -> UIImage? {
+        if let cached = cache[swatch] { return cached }
+        guard let colors = swatch.colors else { return nil }
+        let size = CGSize(width: 1, height: 1)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            context.cgContext.setFillColor(colors.fill.cgColor)
+            context.cgContext.fill(CGRect(origin: .zero, size: size))
+        }.resizableImage(withCapInsets: .zero, resizingMode: .stretch)
+        cache[swatch] = image
+        return image
+    }
+}
+
+extension WMThemePalette {
+    func pressedEditorPreview(overrides: WMThemeOverrides, pressed: WMThemePressedOverrides,
+                              shapes: WMThemeShapeOverrides, baseKeyRadius: Double,
+                              dark: Bool, strongerContrast: Bool) -> UIView {
+        let sample = UIStackView()
+        sample.spacing = 4
+        sample.distribution = .fillEqually
+        sample.isLayoutMarginsRelativeArrangement = true
+        sample.layoutMargins = UIEdgeInsets(top: 6, left: 6, bottom: 6, right: 6)
+        sample.backgroundColor = overrides[.board].colors?.fill ?? board
+        sample.layer.cornerRadius = 8
+        sample.isAccessibilityElement = true
+        sample.accessibilityLabel = "Vista previa al pulsar letras, modificadores e Intro"
+        sample.accessibilityIdentifier = "wm.k.editor.preview.pressed"
+        let regular: (fill: UIColor, ink: UIColor) = strongerContrast
+            ? (dark ? .black : .white, dark ? .white : .black)
+            : (pressed[.key].colors ?? overrides[.letters].colors ?? (key, text))
+        let modifierStyle = pressed[.modifier].colors ?? overrides[.modifiers].colors ?? (modifier, modifierText)
+        let enterStyle = pressed[.enter].colors ?? overrides[.enter].colors ?? (enter, enterText)
+        let samples: [(String, (fill: UIColor, ink: UIColor), WMThemeShapeRole)] = [
+            ("A", regular, .key), ("⇧", modifierStyle, .modifier), ("↵", enterStyle, .action)
+        ]
+        for (title, colors, role) in samples {
+            let label = UILabel()
+            label.text = title
+            label.textAlignment = .center
+            label.backgroundColor = colors.fill
+            label.textColor = colors.ink
+            label.layer.cornerRadius = CGFloat(min(shapes.radius(for: role, baseKeyRadius: baseKeyRadius), 14))
+            label.layer.masksToBounds = true
+            label.heightAnchor.constraint(equalToConstant: 28).isActive = true
+            sample.addArrangedSubview(label)
+        }
+        return sample
+    }
+}

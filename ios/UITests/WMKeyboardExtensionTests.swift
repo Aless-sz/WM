@@ -129,6 +129,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         snapshot("LETTERS", activity: "WM letter layout before opening the emoji panel")
         let openEmoji = button("wm.k.emoji.open", in: app)
         openEmoji.tap()
+        XCTAssertTrue(app.collectionViews["wm.k.emoji.grid"].waitForExistence(timeout: 5))
         let grin = button("wm.k.emoji.smileys.0", in: app)
         XCTAssertTrue(grin.waitForExistence(timeout: 5))
         grin.tap()

@@ -31,7 +31,11 @@ targets:
       Release: Engine/KeyboardBridge.xcconfig
     sources:
       - path: Keyboard
-        excludes: [Info.plist, WMIcons-NOTICE.txt]
+        excludes: [Info.plist, WMIcons-NOTICE.txt, WMEmojiData.tsv, WMEmojiData-NOTICE.txt]
+      - path: Keyboard/WMEmojiData.tsv
+        buildPhase: resources
+      - path: Keyboard/WMEmojiData-NOTICE.txt
+        buildPhase: resources
       - path: App/WMQuickCalc.swift
         buildPhase: sources
       - path: Keyboard/WMIcons-NOTICE.txt

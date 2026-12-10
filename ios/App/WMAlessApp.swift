@@ -4,12 +4,17 @@ import SwiftUI
 struct WMAlessApp: App {
     @AppStorage(WMSettingsDisplayMode.storageKey) private var settingsDisplayMode = WMSettingsDisplayMode.system
 
+    @AppStorage(WMSettingsVision.contrastKey) private var strongerContrast = false
+    @AppStorage(WMSettingsVision.grayscaleKey) private var grayscale = false
+
     var body: some Scene {
         WindowGroup {
             NavigationStack {
                 WMSettingsHome()
             }
             .environment(\.wmSettingsDisplayMode, settingsDisplayMode)
+            .environment(\.wmSettingsHighContrast, strongerContrast)
+            .saturation(grayscale ? 0 : 1)
             .preferredColorScheme(settingsDisplayMode.colorScheme)
         }
     }
