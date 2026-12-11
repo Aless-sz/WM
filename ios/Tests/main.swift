@@ -102,6 +102,53 @@ check("appearance import rejects new schema, unknown theme and oversized documen
       && (try? WMAppearanceTransfer.decode(Data(#"{"version":1,"theme":"unknown","strongerContrast":false,"grayscale":false}"#.utf8))) == nil
       && (try? WMAppearanceTransfer.decode(Data(repeating: 32, count: WMAppearanceTransfer.maxBytes + 1))) == nil)
 
+
+let appearanceValid = #"{"version":1,"theme":"amoled","strongerContrast":true,"grayscale":false}"#
+func appearanceDecode(_ source: String) -> WMAppearanceTransfer? {
+    try? WMAppearanceTransfer.decode(Data(source.utf8))
+}
+check("appearance import rejects duplicate keys including escaped spelling",
+      [#"{"version":2,"version":1,"theme":"amoled","strongerContrast":true,"grayscale":false}"#,
+       #"{"version":1,"theme":"light","th\u0065me":"amoled","strongerContrast":true,"grayscale":false}"#,
+       #"{"version":1,"theme":"amoled","strongerContrast":true,"grayscale":false,"grayscale":true}"#]
+      .allSatisfy { appearanceDecode($0) == nil })
+check("appearance import accepts valid escapes, whitespace and field order",
+      appearanceDecode(" \t\r\n" + #"{"grayscale":false,"th\u0065me":"amol\u0065d","strongerContrast":true,"version":1}"# + "\n") == appearanceSample)
+check("appearance import rejects malformed JSON, bad escapes and trailing objects",
+      [String(appearanceValid.dropLast()), appearanceValid + "{}",
+       String(appearanceValid.dropLast()) + ",}",
+       appearanceValid.replacingOccurrences(of: "amoled", with: #"amol\ued"#),
+       appearanceValid.replacingOccurrences(of: "amoled", with: #"amol\qed"#),
+       appearanceValid.replacingOccurrences(of: "amoled", with: #"amol\ud800ed"#),
+       appearanceValid.replacingOccurrences(of: "amoled", with: "amol\ned"),
+       appearanceValid + "\u{00a0}"].allSatisfy { appearanceDecode($0) == nil }
+      && (try? WMAppearanceTransfer.decode(Data([255]))) == nil)
+check("appearance import rejects loose scalar types and noninteger versions",
+      ["1.0", "1e0", "01", "+1", "\"1\"", "null"].allSatisfy {
+          appearanceDecode(appearanceValid.replacingOccurrences(of: #""version":1"#, with: #""version":"# + $0)) == nil
+      }
+      && ["0", "null", "[]", "\"true\""].allSatisfy {
+          appearanceDecode(appearanceValid.replacingOccurrences(of: ":true", with: ":" + $0)) == nil
+      })
+let exactlyAppearanceLimit = appearanceValid + String(repeating: " ", count: WMAppearanceTransfer.maxBytes - appearanceValid.utf8.count)
+check("appearance byte limit accepts exactly 2048, rejects one byte more",
+      appearanceDecode(exactlyAppearanceLimit) == appearanceSample
+      && appearanceDecode(exactlyAppearanceLimit + " ") == nil)
+func readAppearanceFixture(_ contents: String) -> WMAppearanceTransfer? {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: url) }
+    do {
+        try Data(contents.utf8).write(to: url, options: .atomic)
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        return try WMAppearanceTransfer.read(from: handle)
+    } catch { return nil }
+}
+check("appearance bounded file reader keeps the same byte limit",
+      readAppearanceFixture(exactlyAppearanceLimit) == appearanceSample
+      && readAppearanceFixture(exactlyAppearanceLimit + " ") == nil
+      && readAppearanceFixture("") == nil)
+
 check("system theme is default", WMThemeMode.restore(nil, legacyDark: nil) == .system)
 check("migrate explicit light and dark", WMThemeMode.restore(nil, legacyDark: false) == .light && WMThemeMode.restore(nil, legacyDark: true) == .dark)
 check("stored mode takes priority", WMThemeMode.restore("system", legacyDark: true) == .system)

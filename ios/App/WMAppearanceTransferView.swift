@@ -26,7 +26,7 @@ struct WMAppearanceTransferView: View {
     var body: some View {
         Form {
             Section {
-                Text("El archivo solo incluye el tema de esta app, el contraste y la escala de grises. No incluye la paleta RGB ni los ajustes de la extensión, el diccionario, atajos o texto escrito. Para guardarlo solo aquí, elige «En mi iPhone» en Archivos.")
+                Text("El archivo solo incluye el tema de esta app, el contraste y la escala de grises. No incluye la paleta RGB ni los ajustes de la extensión, el diccionario, atajos o texto escrito. Si quieres evitar la nube, elige «En mi iPhone» en Archivos. El selector puede mostrar iCloud u otros proveedores; WM no puede verificar que un archivo esté guardado solo en este dispositivo.")
             }
             Section("Archivo JSON") {
                 Button("Importar para revisar") {
@@ -64,8 +64,8 @@ struct WMAppearanceTransferView: View {
                 else { throw WMAppearanceTransfer.Failure.invalid }
                 let handle = try FileHandle(forReadingFrom: url)
                 defer { try? handle.close() }
-                let bytes = try handle.read(upToCount: WMAppearanceTransfer.maxBytes + 1) ?? Data()
-                pending = try WMAppearanceTransfer.decode(bytes)
+                // The iCloud flag is only a best-effort filter, not proof of local storage.
+                pending = try WMAppearanceTransfer.read(from: handle)
             } catch {
                 pending = nil
                 status = "No se pudo leer un archivo compatible. Prueba con una copia en «En mi iPhone»."
