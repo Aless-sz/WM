@@ -1,15 +1,15 @@
 # Matriz inicial de paridad Android → iOS
 
-## Estado vigente · 10 de diciembre de 2026
+## Estado vigente · 11 de diciembre de 2026
 
-[CI Linux 48669957631](https://github.com/Aless-sz/WM/actions/runs/48669957631/job/149593057587): **156/156 Swift**, más control estático de permisos. Simulador omitido. Las tres ramas Android se verificaron intactas en `8fec6306`; no se ejecutaron pruebas de iOS ni se cambió el runner macOS.
+[Swift Linux: **179/179**](https://github.com/Aless-sz/WM/actions/runs/48744202392/job/149843632406) y control estático de permisos. [Rust Linux: **12/12 con diccionarios**](https://github.com/Aless-sz/WM/actions/runs/48744202414/job/149843632759), paridad de glide y puentes C/Swift. Simulador omitido; el piloto Apple Silicon no se ejecutó y no se cambió de runner. Ramas Android intactas en `8fec6306`.
 
 La matriz inicial más abajo conserva el historial, no el estado actual. **Simulador histórico** significa que una revisión anterior produjo evidencia real; no certifica el HEAD. **Linux** verifica lógica o fuentes, no UIKit ni una compilación firmada.
 
 | Área | Qué existe y qué se comprobó | Próxima comprobación |
 | --- | --- | --- |
 | Activación y escritura | Dos inserciones con reapertura en [SE 3](https://github.com/Aless-sz/WM/actions/runs/48471983141) y [14 Pro](https://github.com/Aless-sz/WM/actions/runs/48475831686/job/148911036774), en revisiones anteriores. | Captura mínima del HEAD, primero un SE 3. |
-| Visual y temas | Material, círculos, editor RGB y radios, fila numérica y alternativos. Galería y oscuro tuvieron evidencia histórica; corrección del dibujo de iconos y AMOLED siguen sin foto nueva. | Sondeo AMOLED independiente, solo Debug/simulador; verificar iconos, fila y alternativos visualmente. No certifica la galería. |
+| Visual y temas | Material, círculos, editor RGB del teclado, radios, fila numérica y pulsación larga configurable. La transferencia JSON solo incluye la apariencia de la app, no el RGB ni los ajustes de la extensión. Galería y oscuro tuvieron evidencia histórica; los iconos corregidos y AMOLED siguen sin foto nueva. | Sondeo AMOLED independiente, solo Debug/simulador; verificar iconos, fila y alternativos visualmente. No certifica la galería. |
 | Sugerencias, idiomas y glide | Corpus ES/EN/FR locales; [completado y glide confirmados en una revisión previa](https://github.com/Aless-sz/WM/actions/runs/48420316466/job/148719472819); [inglés y búsqueda emoji](https://github.com/Aless-sz/WM/actions/runs/48482020643/job/148931673032). | No asumir autocorrección positiva: iOS devolvió contexto derecho `nil` y se mantuvo lo escrito. Probar francés y límites del gesto en UIKit. |
 | Herramientas locales y emojis | Calculadora y cursor acotados, catálogo de 3.963 secuencias, búsqueda local sin historial. | Validar los nuevos controles y la memoria del proceso de la extensión en iOS; sin extrapolar desde Linux. |
 | Privacidad | Sin Full Access ni permisos nuevos; auditoría de código y manifiestos distinta de prueba en ejecución. | Contraseña, URL y correo por separado; sin usar texto real ni debilitar las lecturas de contexto. |
