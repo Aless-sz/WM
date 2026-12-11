@@ -117,6 +117,17 @@ struct WMThemeRGB: Equatable {
     }
 }
 
+extension WMThemeRGB {
+    /// Opaque custom-color presets, in the Android picker's visible order:
+    /// ThemeSpec.SeedSwatches followed by ColorPicker.NeutralSwatches.
+    static let androidEditorPresets: [WMThemeRGB] = [
+        0x4C8DF6, 0x3B82C4, 0x00897B, 0x3E8E5A, 0x7CB342,
+        0xF9A825, 0xE07B39, 0xCE4257, 0xB84A8E, 0x8E5AC8,
+        0x5C6BC0, 0x7A8699, 0x6D4C41, 0x546E7A, 0x37393F,
+        0xFFFFFF, 0xDDDDE2, 0x9A9AA2, 0x505057, 0x202024, 0x000000
+    ].map { WMThemeRGB(packed: $0) }
+}
+
 struct WMThemeOverrides {
     private var choices: [WMThemeColorRole: WMThemeSwatch] = [:]
     private var custom: [WMThemeColorRole: WMThemeRGB] = [:]

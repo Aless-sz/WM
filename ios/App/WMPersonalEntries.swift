@@ -21,6 +21,12 @@ struct WMPersonalEntries {
 
     private(set) var entries: [Entry] = []
 
+    /// Ask for selection only for a known nonsecure, ordinary field. Never reads context.
+    static func allowsExplicitUse(normal: Bool, secure: Bool?, selected: @autoclosure () -> String?) -> Bool {
+        guard normal, secure == false else { return false }
+        return selected()?.isEmpty != false
+    }
+
     private static func fold(_ text: String) -> String {
         text.precomposedStringWithCanonicalMapping
             .lowercased(with: Locale(identifier: "en_US_POSIX"))
@@ -94,13 +100,16 @@ struct WMPersonalEntries {
     }
 }
 
-/// This object belongs to the containing app only; it is not an extension source.
+/// Each caller supplies its own sandbox root; scope separates its feature storage even in tests.
 struct WMPersonalEntryStore {
     private let directory: URL
     private var file: URL { directory.appendingPathComponent("entries.json") }
 
-    init(applicationSupport: URL) {
-        directory = applicationSupport.appendingPathComponent("WM-PersonalEntries", isDirectory: true)
+    enum Scope { case app, keyboardExtension }
+
+    init(applicationSupport: URL, scope: Scope = .app) {
+        let name = scope == .app ? "WM-PersonalEntries" : "WM-KeyboardPersonalEntries"
+        directory = applicationSupport.appendingPathComponent(name, isDirectory: true)
     }
 
     /// Missing file means consent was never given or was revoked.

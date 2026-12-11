@@ -344,6 +344,7 @@ final class WMThemeRGBEditor: UIStackView {
     private let sample = UILabel()
     private let picker = UIButton(type: .system)
     private let channels = [UISlider(), UISlider(), UISlider()]
+    private var presetButtons: [UIButton] = []
 
     init(valueForRole: @escaping (WMThemeColorRole) -> WMThemeRGB,
          setValue: @escaping (WMThemeColorRole, WMThemeRGB?) -> Void) {
@@ -400,11 +401,52 @@ final class WMThemeRGBEditor: UIStackView {
             self.refreshRole()
         }, for: .touchUpInside)
         addArrangedSubview(reset)
+        buildPresetPalette()
         refreshRole()
     }
 
     @available(*, unavailable)
     required init(coder: NSCoder) { fatalError("init(coder:) no disponible") }
+
+    private func buildPresetPalette() {
+        let label = UILabel()
+        label.text = "Colores predefinidos"
+        label.font = .preferredFont(forTextStyle: .footnote)
+        label.adjustsFontForContentSizeCategory = true
+        label.accessibilityTraits.insert(.header)
+        addArrangedSubview(label)
+
+        let palette = WMThemeRGB.androidEditorPresets
+        let columns = 5
+        for start in stride(from: 0, to: palette.count, by: columns) {
+            let row = UIStackView()
+            row.distribution = .fillEqually
+            row.spacing = 4
+            addArrangedSubview(row)
+            for index in start..<(start + columns) {
+                guard palette.indices.contains(index) else {
+                    row.addArrangedSubview(UIView())
+                    continue
+                }
+
+                let rgb = palette[index]
+                let button = UIButton(type: .system)
+                let colors = rgb.colors
+                button.backgroundColor = colors.fill
+                button.setTitleColor(colors.ink, for: .normal)
+                button.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
+                button.layer.cornerRadius = 8
+                button.layer.borderWidth = 1
+                button.layer.borderColor = colors.ink.withAlphaComponent(0.5).cgColor
+                button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+                button.accessibilityLabel = "Color " + rgb.hex
+                button.accessibilityIdentifier = "wm.k.editor.rgb.preset." + String(rgb.hex.dropFirst())
+                button.addAction(UIAction { [weak self] _ in self?.apply(rgb) }, for: .touchUpInside)
+                row.addArrangedSubview(button)
+                presetButtons.append(button)
+            }
+        }
+    }
 
     private func refreshRole() {
         picker.setTitle("Color RGB · " + role.label, for: .normal)
@@ -419,7 +461,10 @@ final class WMThemeRGBEditor: UIStackView {
 
     private func changed() {
         let bytes = channels.map { UInt8(clamping: Int($0.value.rounded())) }
-        let rgb = WMThemeRGB(red: bytes[0], green: bytes[1], blue: bytes[2])
+        apply(WMThemeRGB(red: bytes[0], green: bytes[1], blue: bytes[2]))
+    }
+
+    private func apply(_ rgb: WMThemeRGB) {
         show(rgb)
         setValue(role, rgb)
     }
@@ -430,6 +475,12 @@ final class WMThemeRGBEditor: UIStackView {
         sample.accessibilityLabel = role.label + " " + rgb.hex
         sample.backgroundColor = colors.fill
         sample.textColor = colors.ink
+        for (button, preset) in zip(presetButtons, WMThemeRGB.androidEditorPresets) {
+            let selected = rgb == preset
+            button.setTitle(selected ? "✓" : nil, for: .normal)
+            if selected { button.accessibilityTraits.insert(.selected) }
+            else { button.accessibilityTraits.remove(.selected) }
+        }
         for (slider, component) in zip(channels, [rgb.red, rgb.green, rgb.blue]) {
             slider.value = Float(component)
             slider.accessibilityValue = "\(component) de 255"

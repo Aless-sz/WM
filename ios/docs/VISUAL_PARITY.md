@@ -52,3 +52,9 @@ El [caso AMOLED en iPhone 14 Pro/iOS 26.2](https://github.com/Aless-sz/WM/action
 ### 10 de diciembre · Resultado del control individual
 
 [El control SE 3](https://github.com/Aless-sz/WM/actions/runs/48597270952) se canceló sin runner macOS y no generó imágenes. Siguen pendientes la captura mínima del teclado actual y la captura AMOLED con fila numérica, iconos y alternativos. El preset de prueba no verifica la galería ni se usa en producción.
+
+### 11 de diciembre · Editor RGB del teclado: colores originales
+
+El selector local de un rol muestra los 15 [colores base de ThemeSpec](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/core/theme/src/main/java/com/wasimaster/wmkeyboard/core/theme/ThemeSpec.kt#L2270-L2274) y seis [neutros de ColorPicker](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/app/src/main/java/com/wasimaster/wmkeyboard/app/ColorPicker.kt#L109-L112), en orden del original. Se cotejaron los 21 RGB opacos. Los controles de contraste y el indicador de selección son de iOS; conserva deslizadores, vista previa y persistencia por rol. No equivale a portar la rueda HSVA, transparencia, Material You ni todas las animaciones.
+
+Validación pendiente: con el iPhone 14 Pro comprobar el desplazamiento, contraste, VoiceOver, selección y efecto sobre una sola superficie; probar tanto claro como AMOLED, y comparar capturas de letras y símbolos con fila numérica, caracteres secundarios e iconos. No hay nuevas capturas ni ejecución macOS de esta revisión. La [transferencia visual entre procesos](ISOLATED_VISUAL_TRANSFER.md) solo es un diseño.

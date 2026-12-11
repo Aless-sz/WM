@@ -71,29 +71,37 @@ fn query_with<B: AsRef<[u8]>>(
         return Ok(key);
     }
     let words = select().ok_or(NO_CORPUS)?;
-    if mode == 1 {
-        return Ok(words.complete(&key, limit).into_iter()
-            .map(|hit| hit.word).collect::<Vec<_>>().join("\n"));
-    }
-    // A known spelling always wins. Refuse auto-insertion: only a user of
-    // the bridge can choose to apply any of these candidate spellings.
-    if key.chars().count() < 3 || words.contains(&key) {
-        return Ok(String::new());
-    }
-    let source = WalkSource {
-        walker: words, log_weight: 0.0, tier: Tier::Dictionary, scale: RankScale::RAW,
-    };
     // Query keys passed input_key_for (at most MAX_LETTERS Unicode scalars).
-    // Use stack UTF-16 storage and only materialize the selected candidates.
-    // Workspace remains per-call: no typed input or derived state is cached.
+    // Reuse one stack-encoded key for completion, lookup and fuzzy traversal.
     let mut typed = [0_u16; MAX_LETTERS * 2];
     let mut count = 0;
     for unit in key.encode_utf16() {
         typed[count] = unit;
         count += 1;
     }
+    let typed = &typed[..count];
+    if mode == 1 {
+        // complete_units is the same walker used by complete(). Serialize
+        // directly, without per-word Strings or an intermediate result Vec.
+        let mut result = String::new();
+        for (index, (word, _)) in words.complete_units(typed, limit).into_iter().enumerate() {
+            if index != 0 { result.push('\n'); }
+            for scalar in char::decode_utf16(word) {
+                result.push(scalar.unwrap_or(char::REPLACEMENT_CHARACTER));
+            }
+        }
+        return Ok(result);
+    }
+    // A known spelling always wins. Refuse auto-insertion: only a user of
+    // the bridge can choose to apply any of these candidate spellings.
+    if key.chars().count() < 3 || words.frequency_of_units(typed) > 0 {
+        return Ok(String::new());
+    }
+    let source = WalkSource {
+        walker: words, log_weight: 0.0, tier: Tier::Dictionary, scale: RankScale::RAW,
+    };
     let proximity = KeyProximity::of_rows(language.rows());
-    let hits = fuzzy::search_units(&[source], &typed[..count], &proximity, 8,
+    let hits = fuzzy::search_units(&[source], typed, &proximity, 8,
         &mut Workspace::new(), 1, None, &NO_HABITS, None);
     let mut result = String::new();
     for hit in hits.into_iter().filter(|hit|
@@ -508,6 +516,43 @@ mod tests {
         assert_eq!(query(1, "HO", 3).unwrap(), "hola\nhogar\nhorario");
         assert_eq!(query(1, "man\u{0303}", 1).unwrap(), "mañana");
         assert_eq!(query(1, "zzz", 3).unwrap(), "");
+    }
+
+    #[test]
+    fn stack_completion_matches_legacy_candidate_bytes() {
+        static FIXTURE: OnceLock<Dict> = OnceLock::new();
+        let words = FIXTURE.get_or_init(|| {
+            let trie = PackedTrie::of(&[
+                ("café", 100), ("casa", 100), ("caña", 100), ("cana", 67),
+                ("école", 90), ("cœur", 80), ("cœurs", 80),
+                ("hell", 70), ("hello", 85), ("help", 85), ("held", 85),
+                ("abcdefghijklmnopqrstuvwxyzabcdef", 62),
+            ]);
+            Dict::open(wmdict::write(&trie)).expect("valid fixture")
+        });
+        for (language, inputs) in [
+            (Language::Spanish, ["CA", "CAFE\u{0301}", "CAN\u{0303}", "zz", "abcdefghijklmnopqrstuvwxyzabcdef"]),
+            (Language::English, ["he", "HE", "hell", "zz", "abcdefghijklmnopqrstuvwxyzabcdef"]),
+            (Language::French, ["E\u{0301}C", "cœ", "CŒUR", "zz", "abcdefghijklmnopqrstuvwxyzabcdef"]),
+        ] {
+            for input in inputs {
+                let key = input_key_for(language, input).unwrap();
+                for limit in 1..=MAX_LIMIT {
+                    let expected = words.complete(&key, limit).into_iter()
+                        .map(|hit| hit.word).collect::<Vec<_>>().join("\n");
+                    let mut output = [0x7e; 386];
+                    let size = unsafe {
+                        ffi_query(
+                            |mode, input, limit| query_with(language, mode, input, limit, || Some(words)),
+                            1, input.as_ptr(), input.len(), limit, output.as_mut_ptr(), output.len(),
+                        )
+                    };
+                    assert_eq!(size, expected.len() as i32, "{input} limit={limit}");
+                    assert_eq!(&output[..size as usize], expected.as_bytes(), "{input} limit={limit}");
+                    assert!(output[size as usize..].iter().all(|&byte| byte == 0x7e));
+                }
+            }
+        }
     }
 
     #[test]

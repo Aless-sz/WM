@@ -91,7 +91,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var strongerKeyContrast = false
     private var animateKeys = true
     private var punctuationSpace = true
-    private enum SettingsPanel { case root, toolbox, toolboxOrder, toolboxCalculator, toolboxCursor, toolbar, themes, themeEditor, themeRGB, dimensions, writing, language }
+    private enum SettingsPanel { case root, toolbox, toolboxOrder, toolboxCalculator, toolboxCursor, toolboxPersonal, toolbar, themes, themeEditor, themeRGB, dimensions, writing, language }
     private var settingsPanel = SettingsPanel.root
     private var confirmingToolbarReset = false
     private var showingSettings = false
@@ -281,6 +281,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
+        if cancelPersonalEntriesForHostChange(), isViewLoaded { render(); return }
         guard isViewLoaded, !editingLocally, !draggingSpace else { return }
         alternatesPopup.dismiss()
         invalidateGlide(cancelTouch: true)
@@ -290,6 +291,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     override func selectionDidChange(_ textInput: UITextInput?) {
         super.selectionDidChange(textInput)
+        if cancelPersonalEntriesForHostChange(), isViewLoaded { render(); return }
         guard isViewLoaded, !editingLocally, !draggingSpace else { return }
         alternatesPopup.dismiss()
         invalidateGlide(cancelTouch: true)
@@ -297,12 +299,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
+        if cancelPersonalEntriesForHostChange(), isViewLoaded { render() }
         if isViewLoaded { alternatesPopup.dismiss() }
         invalidateGlide(cancelTouch: true)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        if cancelPersonalEntriesForHostChange() { render() }
         panelReveal.cancel()
         renderedPanel = nil
         alternatesPopup.dismiss()
@@ -661,6 +665,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         case "toolbox": openerID = "wm.k.toolbox"
         case "toolboxCalculator": openerID = "wm.k.toolbox.calculator"
         case "toolboxCursor": openerID = "wm.k.toolbox.cursor"
+        case "toolboxPersonal": openerID = "wm.k.toolbox.personal"
         case "emoji": openerID = previousPanel == "toolbox" ? "wm.k.toolbox.emoji" : "wm.k.emoji.open"
         case "toolbar": openerID = previousPanel == "toolbox" ? "wm.k.toolbox.customize" : "wm.k.settings.toolbar"
         case "themes": openerID = "wm.k.settings.themes"
@@ -712,7 +717,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let backID = nested ? "wm.k.settings.back" : (showingSettings ? "wm.k.done" : "wm.k.settings")
         let settingsControl = button(backTitle, identifier: backID, icon: showingSettings ? nil : "gearshape") { [weak self] in
             guard let self else { return }
-            let fromTool = self.settingsPanel == .toolboxCalculator || self.settingsPanel == .toolboxCursor || self.settingsPanel == .toolboxOrder
+            let fromTool = self.settingsPanel == .toolboxCalculator || self.settingsPanel == .toolboxCursor || self.settingsPanel == .toolboxOrder || self.settingsPanel == .toolboxPersonal
+            if self.settingsPanel == .toolboxPersonal { self.closePersonalEntries() }
             if !nested || self.settingsPanel == .toolbox { self.showingSettings.toggle() }
             self.confirmingToolbarReset = false
             self.settingsScroll = nil
@@ -764,6 +770,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         stack.addArrangedSubview(toolbar)
         toolbar.heightAnchor.constraint(equalToConstant: showingSettings ? 36 : 40).isActive = true
         if showingSettings {
+            if settingsPanel == .toolboxPersonal {
+                renderPersonalEntries(offset: settingsOffset)
+                return
+            }
             if settingsPanel == .toolbox || settingsPanel == .toolboxCalculator || settingsPanel == .toolboxCursor || settingsPanel == .toolboxOrder {
                 renderToolbox(offset: settingsOffset)
                 return
@@ -1107,6 +1117,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 }
             }
         }
+        if allowsPersonalEntries {
+            tools.append(toolboxTile("Entradas personales", icon: "book.closed", id: "personal") { [weak self] in
+                self?.openPersonalEntries()
+            })
+        }
         tools.append(toolboxTile("Editar barra", icon: "slider.horizontal.3", id: "customize") { [weak self] in
             self?.openSettingsPanel(.toolbar)
         })
@@ -1118,6 +1133,303 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             return toolboxRow(slice + (slice.count..<3).map { _ in UIView() })
         }
         addSettingsScroll(rows, offset: offset)
+    }
+
+    // This route does not read surrounding text and never calls deleteBackward.
+    private var personalDocument: UUID?
+    private var personalCatalog: WMPersonalEntries?
+    private var personalPreviewID: String?
+    private var personalDraft: PersonalDraft?
+    private var personalStatus: String?
+    private var personalErasing = false
+    private var personalUnreadable = false
+    private var personalPage = 0
+    private static let personalPageSize = 8
+
+    private struct PersonalDraft {
+        var previous: String?
+        var kind: WMPersonalEntries.Kind = .word
+        var key = ""
+        var phrase = ""
+        var editingPhrase = false
+        var punctuation = false
+        var uppercase = false
+    }
+
+    private var personalStore: WMPersonalEntryStore? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            .map { WMPersonalEntryStore(applicationSupport: $0, scope: .keyboardExtension) }
+    }
+
+    private var allowsPersonalEntries: Bool {
+        let proxy = textDocumentProxy
+        guard proxy.keyboardType == .default, proxy.isSecureTextEntry == false else { return false }
+        let type = proxy.textContentType
+        return type != .password && type != .newPassword && type != .oneTimeCode
+            && type != .emailAddress && type != .URL && type != .username
+    }
+
+    private func closePersonalEntries() {
+        personalDocument = nil
+        personalCatalog = nil
+        personalPreviewID = nil
+        personalDraft = nil
+        personalStatus = nil
+        personalErasing = false
+        personalUnreadable = false
+        personalPage = 0
+    }
+
+    @discardableResult
+    private func cancelPersonalEntriesForHostChange() -> Bool {
+        guard settingsPanel == .toolboxPersonal else { return false }
+        closePersonalEntries()
+        settingsPanel = .toolbox
+        settingsScroll = nil
+        return true
+    }
+
+    private func openPersonalEntries() {
+        guard allowsPersonalEntries, let store = personalStore else { return }
+        closePersonalEntries()
+        personalDocument = textDocumentProxy.documentIdentifier
+        do { personalCatalog = try store.load() }
+        catch {
+            personalUnreadable = true
+            personalStatus = "No se pudieron leer las entradas. Puedes borrarlas."
+        }
+        openSettingsPanel(.toolboxPersonal)
+    }
+
+    private func personalSessionIsCurrent() -> Bool {
+        guard showingSettings, settingsPanel == .toolboxPersonal, view.window != nil,
+              let document = personalDocument, textDocumentProxy.documentIdentifier == document
+        else { return false }
+        return allowsPersonalEntries
+    }
+
+    private func renderPersonalEntries(offset: CGPoint?) {
+        guard personalSessionIsCurrent() else {
+            closePersonalEntries()
+            addSettingsScroll([personalLabel("Este campo no admite entradas personales.")], offset: nil)
+            return
+        }
+        let label = personalLabel
+        var rows: [UIView] = [label("Entradas del teclado · no se sincronizan con la app")]
+        if let personalStatus { rows.append(label(personalStatus)) }
+        if personalErasing {
+            rows.append(label("Se eliminarán las palabras, los atajos y el consentimiento del teclado."))
+            rows.append(personalButton("Confirmar borrado", "erase.confirm") { owner in
+                owner.changePersonalStore { store in
+                    try store.disableAndErase()
+                    owner.personalCatalog = nil
+                    owner.personalErasing = false
+                    owner.personalUnreadable = false
+                    owner.personalStatus = nil
+                }
+            })
+            rows.append(personalButton("Cancelar", "erase.cancel") { $0.personalErasing = false; $0.render() })
+        } else if let draft = personalDraft, personalCatalog != nil {
+            rows += personalEditor(draft)
+        } else if let catalog = personalCatalog {
+            if let id = personalPreviewID, let entry = catalog.entries.first(where: { $0.id == id }) {
+                rows.append(label(entry.phrase ?? entry.key))
+                rows.append(personalButton("Insertar en este campo", "insert") { owner in
+                    guard owner.personalPreviewID == entry.id,
+                          owner.personalCatalog?.entries.contains(entry) == true else { return }
+                    let output = entry.phrase ?? entry.key
+                    // Rechecked by personalButton, and again before the only host mutation.
+                    let proxy = owner.textDocumentProxy
+                    guard proxy.documentIdentifier == owner.personalDocument,
+                          WMPersonalEntries.allowsExplicitUse(normal: owner.allowsPersonalEntries,
+                              secure: proxy.isSecureTextEntry, selected: proxy.selectedText)
+                    else {
+                        owner.personalPreviewID = nil
+                        owner.personalStatus = "No se puede insertar en el campo o la selección actual."
+                        owner.render()
+                        return
+                    }
+                    owner.closePersonalEntries()
+                    owner.showingSettings = false
+                    owner.settingsPanel = .root
+                    owner.editDocument { proxy.insertText(output) }
+                    owner.render()
+                })
+                rows.append(personalButton("Cancelar vista previa", "preview.cancel") { $0.personalPreviewID = nil; $0.render() })
+            } else {
+                rows.append(personalButton("Añadir palabra o atajo", "add") {
+                    $0.personalStatus = nil
+                    $0.personalDraft = PersonalDraft()
+                    $0.settingsScroll = nil
+                    $0.render()
+                })
+                let pageSize = Self.personalPageSize
+                let pageCount = max(1, (catalog.entries.count + pageSize - 1) / pageSize)
+                personalPage = min(personalPage, pageCount - 1)
+                let start = personalPage * pageSize
+                let end = min(start + pageSize, catalog.entries.count)
+                if pageCount > 1 {
+                    rows.append(label("Página \(personalPage + 1) de \(pageCount)"))
+                    var paging: [UIView] = []
+                    if personalPage > 0 {
+                        paging.append(personalButton("Anterior", "page.previous") {
+                            $0.personalPage -= 1; $0.settingsScroll = nil; $0.render()
+                        })
+                    }
+                    if personalPage + 1 < pageCount {
+                        paging.append(personalButton("Siguiente", "page.next") {
+                            $0.personalPage += 1; $0.settingsScroll = nil; $0.render()
+                        })
+                    }
+                    rows.append(toolboxRow(paging))
+                }
+                for index in start..<end {
+                    let entry = catalog.entries[index]
+                    let open = personalButton(entry.key, "entry.\(index)") {
+                        $0.personalPreviewID = entry.id
+                        $0.settingsScroll = nil
+                        $0.render()
+                    }
+                    let edit = personalButton("Editar", "edit.\(index)", accessibilityLabel: "Editar " + entry.key) {
+                        $0.personalDraft = PersonalDraft(previous: entry.id, kind: entry.kind, key: entry.key, phrase: entry.phrase ?? "")
+                        $0.settingsScroll = nil
+                        $0.render()
+                    }
+                    rows.append(toolboxRow([open, edit]))
+                }
+                rows.append(personalButton("Desactivar y borrar todo", "erase") { $0.personalErasing = true; $0.settingsScroll = nil; $0.render() })
+            }
+        } else if !personalUnreadable {
+            rows.append(label("Guarda solo lo que agregues aquí. No guardes contraseñas. No aprende de lo que escribes."))
+            rows.append(personalButton("Aceptar y guardar en este teclado", "enable") { owner in
+                owner.changePersonalStore { owner.personalCatalog = try $0.enable() }
+            })
+        } else {
+            rows.append(personalButton("Borrar entradas ilegibles", "erase") { $0.personalErasing = true; $0.settingsScroll = nil; $0.render() })
+        }
+        addSettingsScroll(rows, offset: offset)
+    }
+
+    private func personalLabel(_ content: String) -> UILabel {
+        let label = UILabel()
+        label.text = content
+        label.numberOfLines = 0
+        label.font = .preferredFont(forTextStyle: .footnote)
+        label.textColor = palette?.text ?? (dark ? .white : .black)
+        return label
+    }
+
+    private func personalButton(_ title: String, _ id: String, accessibilityLabel: String? = nil,
+                                _ action: @escaping (KeyboardViewController) -> Void) -> UIButton {
+        button(title, accessibilityLabel: accessibilityLabel, identifier: "wm.k.personal." + id) { [weak self] in
+            guard let self, self.personalSessionIsCurrent() else { return }
+            action(self)
+        }
+    }
+
+    private func changePersonalStore(_ action: (WMPersonalEntryStore) throws -> Void) {
+        guard personalSessionIsCurrent(), let store = personalStore else { return }
+        do {
+            try action(store)
+            personalStatus = nil
+        } catch let failure as WMPersonalEntries.Failure {
+            switch failure {
+            case .invalid: personalStatus = "Entrada inválida. Revisa el tipo, los caracteres y la longitud."
+            case .duplicate: personalStatus = "Ya existe una entrada con ese nombre."
+            case .full: personalStatus = "Alcanzaste el límite de entradas."
+            default: personalStatus = "No se pudo cambiar el almacén del teclado."
+            }
+        } catch {
+            personalStatus = "No se pudo cambiar el almacén del teclado."
+        }
+        render()
+    }
+
+    /// The editable strings live in the panel, not in a system UITextField. No host writes while editing.
+    private func personalEditor(_ draft: PersonalDraft) -> [UIView] {
+        let kind = personalButton(draft.kind == .word ? "Tipo: palabra" : "Tipo: atajo", "draft.kind") { owner in
+            guard var current = owner.personalDraft else { return }
+            current.kind = current.kind == .word ? .shortcut : .word
+            current.editingPhrase = false
+            owner.personalDraft = current
+            owner.render()
+        }
+        var rows: [UIView] = [kind]
+        rows.append(personalButton((draft.editingPhrase ? "Nombre: " : "Editando nombre: ") + draft.key, "draft.key") {
+            $0.personalDraft?.editingPhrase = false; $0.render()
+        })
+        if draft.kind == .shortcut {
+            rows.append(personalButton((draft.editingPhrase ? "Editando texto: " : "Texto: ") + draft.phrase, "draft.phrase") {
+                $0.personalDraft?.editingPhrase = true; $0.render()
+            })
+        }
+        rows.append(toolboxRow([
+            personalButton(draft.punctuation ? "Letras" : "123", "draft.layout") {
+                $0.personalDraft?.punctuation.toggle(); $0.render()
+            },
+            personalButton(draft.uppercase ? "Minúsculas" : "Mayúsculas", "draft.case") {
+                $0.personalDraft?.uppercase.toggle(); $0.render()
+            },
+            personalButton("Borrar", "draft.backspace") { $0.changePersonalDraft(nil) }
+        ]))
+        let keyRows = draft.punctuation
+            ? ["1234567890", "_-.,!?¿¡", "'’():;@/"]
+            : ["qwertyuiop", "asdfghjklñ", "zxcvbnmç", "áéíóúüàèì", "òùâêîôûëïö"]
+        for (rowIndex, letters) in keyRows.enumerated() {
+            rows.append(toolboxRow(letters.enumerated().map { column, letter in
+                let glyph = draft.uppercase ? String(letter).uppercased() : String(letter)
+                return personalButton(glyph, "draft.glyph.\(rowIndex).\(column)") { $0.changePersonalDraft(glyph) }
+            }))
+        }
+        if draft.editingPhrase {
+            rows.append(personalButton("Espacio", "draft.space") { $0.changePersonalDraft(" ") })
+        }
+        rows.append(personalButton("Guardar entrada", "save") { owner in
+            owner.changePersonalStore { store in
+                guard let current = owner.personalDraft, var revised = owner.personalCatalog else { return }
+                if let id = current.previous { revised.delete(id: id) }
+                try revised.add(current.kind, key: current.key, phrase: current.kind == .shortcut ? current.phrase : nil)
+                try store.save(revised)
+                owner.personalCatalog = revised
+                owner.personalDraft = nil
+                owner.settingsScroll = nil
+            }
+        })
+        if draft.previous != nil {
+            rows.append(personalButton("Eliminar entrada", "remove") { owner in
+                owner.changePersonalStore { store in
+                    guard let id = owner.personalDraft?.previous, var revised = owner.personalCatalog else { return }
+                    revised.delete(id: id)
+                    try store.save(revised)
+                    owner.personalCatalog = revised
+                    owner.personalDraft = nil
+                    owner.settingsScroll = nil
+                }
+            })
+        }
+        rows.append(personalButton("Cancelar edición", "draft.cancel") {
+            $0.personalDraft = nil
+            $0.personalStatus = nil
+            $0.settingsScroll = nil
+            $0.render()
+        })
+        return rows
+    }
+
+    private func changePersonalDraft(_ glyph: String?) {
+        guard var draft = personalDraft else { return }
+        let phrase = draft.editingPhrase && draft.kind == .shortcut
+        var buffer = phrase ? draft.phrase : draft.key
+        if let glyph {
+            let limit = phrase ? 256 : (draft.kind == .shortcut ? 24 : 192)
+            guard buffer.utf8.count + glyph.utf8.count <= limit else { return }
+            buffer += glyph
+        } else if !buffer.isEmpty {
+            buffer.removeLast()
+        }
+        if phrase { draft.phrase = buffer } else { draft.key = buffer }
+        personalDraft = draft
+        render()
     }
 
     private func renderToolboxOrder(offset: CGPoint?) {

@@ -40,6 +40,8 @@ targets:
         buildPhase: resources
       - path: App/WMQuickCalc.swift
         buildPhase: sources
+      - path: App/WMPersonalEntries.swift
+        buildPhase: sources
       - path: Keyboard/WMIcons-NOTICE.txt
         buildPhase: resources
       - path: Engine/WM-MIT-NOTICE.txt

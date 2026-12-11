@@ -553,6 +553,15 @@ check("Toolbox movement is bounded and survives restoring saved order",
       !toolboxOrder.canMove(.calculator, earlier: true)
       && WMToolboxOrder(stored: toolboxOrder.stored).items == [.calculator, .emoji, .symbols, .cursor])
 
+let editorPresets = WMThemeRGB.androidEditorPresets.map(\.hex)
+check("RGB editor palette matches the 21 Android swatches in order",
+      editorPresets == [
+        "#4C8DF6", "#3B82C4", "#00897B", "#3E8E5A", "#7CB342",
+        "#F9A825", "#E07B39", "#CE4257", "#B84A8E", "#8E5AC8",
+        "#5C6BC0", "#7A8699", "#6D4C41", "#546E7A", "#37393F",
+        "#FFFFFF", "#DDDDE2", "#9A9AA2", "#505057", "#202024", "#000000"
+      ])
+
 var editedRGB = WMThemeOverrides(stored: ["board": "#0a102f", "letters": "amber", "enter": "#FFFFFF00", "unknown": "#AABBCC"])
 check("RGB imports exactly three opaque channels and serializes canonical uppercase",
       editedRGB.stored == ["board": "#0A102F", "letters": "amber"]
@@ -637,6 +646,48 @@ do {
           && !FileManager.default.fileExists(atPath: file.path) && (try? store.save(catalog)) == nil)
 } catch {
     check("Personal entry filesystem smoke test", false)
+}
+
+
+do {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("wm-lexicon-scopes-" + UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let app = WMPersonalEntryStore(applicationSupport: root)
+    let keyboard = WMPersonalEntryStore(applicationSupport: root, scope: .keyboardExtension)
+    var fromApp = try app.enable()
+    try fromApp.add(.word, key: "ficticio")
+    try app.save(fromApp)
+    let disabled = try keyboard.load()
+    check("Extension opt-in and path are independent from the app", disabled == nil)
+    var fromKeyboard = try keyboard.enable()
+    try fromKeyboard.add(.shortcut, key: "demo1", phrase: "Mensaje de prueba.")
+    try keyboard.save(fromKeyboard)
+    let phrase = try keyboard.load()?.preview(for: "DEMO1")
+    let appKeys = try app.load()?.entries.map(\.key)
+    check("Extension shortcut survives file readback without altering app entries",
+          phrase == "Mensaje de prueba." && appKeys == ["ficticio"])
+    try keyboard.disableAndErase()
+    let revoked = try keyboard.load()
+    let appStillEnabled = try app.load() != nil
+    check("Revocation does not affect app and stale writes cannot restore extension consent",
+          revoked == nil && (try? keyboard.save(fromKeyboard)) == nil && appStillEnabled)
+} catch {
+    check("Extension lexicon persistence smoke test", false)
+}
+
+do {
+    var selectionReads = 0
+    func selection(_ value: String?) -> String? {
+        selectionReads += 1
+        return value
+    }
+    let allowed = WMPersonalEntries.allowsExplicitUse(normal: true, secure: false, selected: selection(nil))
+    let selected = WMPersonalEntries.allowsExplicitUse(normal: true, secure: false, selected: selection("ficticio"))
+    let privateField = WMPersonalEntries.allowsExplicitUse(normal: true, secure: true, selected: selection(nil))
+    let unknownTraits = WMPersonalEntries.allowsExplicitUse(normal: true, secure: nil, selected: selection(nil))
+    let specialField = WMPersonalEntries.allowsExplicitUse(normal: false, secure: false, selected: selection(nil))
+    check("Explicit lexicon insertion fails closed and reads selection only after field traits",
+          allowed && !selected && !privateField && !unknownTraits && !specialField && selectionReads == 2)
 }
 
 let total = cases.count + extraCount
