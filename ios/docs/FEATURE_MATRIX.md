@@ -2,7 +2,7 @@
 
 ## Estado vigente · 11 de diciembre de 2026
 
-[Swift Linux de importación: **185/185**](https://github.com/Aless-sz/WM/actions/runs/48880091097/job/150319043074) en `76bbc29`; ver bitácora para el conjunto posterior. [Rust Linux: **12/12 con diccionarios**](https://github.com/Aless-sz/WM/actions/runs/48744202414/job/149843632759), paridad de glide y puentes C/Swift. Simulador omitido; el piloto Apple Silicon no se ejecutó y no se cambió de runner. Ramas Android intactas en `8fec6306`.
+[Swift Linux: **190/190**](https://github.com/Aless-sz/WM/actions/runs/48880411216/job/150320151671), incluyendo ajuste RGB, importación acotada y consentimiento local del teclado. [Rust Linux: **13/13 con diccionarios**](https://github.com/Aless-sz/WM/actions/runs/48880411178/job/150320151970), puentes C/Swift y paridad de predicción, autocorrección y glide. Código verificado: `e12a5ef`. Simulador omitido; no se ejecutó Apple Silicon ni se cambió el runner. Ramas Android intactas en `8fec6306`.
 
 La matriz inicial más abajo conserva el historial, no el estado actual. **Simulador histórico** significa que una revisión anterior produjo evidencia real; no certifica el HEAD. **Linux** verifica lógica o fuentes, no UIKit ni una compilación firmada.
 
