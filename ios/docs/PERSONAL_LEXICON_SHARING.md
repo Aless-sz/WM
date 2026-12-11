@@ -1,0 +1,18 @@
+# Diccionario y atajos: opciones sin debilitar el aislamiento
+
+## Estado actual
+
+El diccionario personal se guarda por consentimiento, solo en el sandbox de la app; la extensión no puede leer el contenedor privado de la app. `RequestsOpenAccess=false`; el proyecto no declara App Groups ni otras capacidades nuevas. Compartir **código** de validación entre targets no comparte **datos**.
+
+| Ruta | Cómo respeta el alcance | Decisión |
+| --- | --- | --- |
+| Dos almacenes y entrada manual en la extensión | Cada proceso conserva su sandbox; la persona tendría que agregar entradas explícitamente dentro de los ajustes del propio teclado. Puede reusarse el validador sin reusar la ruta de disco. | Mejor primer escalón sin permisos. No equivale a sincronización. Diseñar un formulario con teclado interno y no escribir ni leer el campo del anfitrión mientras se edita. |
+| Sustitución de texto del sistema | El usuario administra sus entradas en Ajustes de iOS; [la API de léxico](https://developer.apple.com/documentation/uikit/uiinputviewcontroller/requestsupplementarylexicon(completion:)) no publica nuestros datos ni escribe en ese diccionario. Apple documenta que el léxico también puede incluir nombres del usuario; su consumo ampliaría el alcance de datos. | No se activa ni se consulta en este cambio. No se ofrece como importación automática de entradas de WM-Aless. |
+| App Group, lectura desde la extensión | [UIKit](https://developer.apple.com/documentation/uikit/configuring-open-access-for-a-custom-keyboard) documenta lectura de contenedores de grupo con el sandbox predeterminado, sin acceso de escritura desde la extensión. [Xcode](https://developer.apple.com/documentation/xcode/configuring-app-groups) exige capacidad y entitlement en los dos targets para que exista ese contenedor. No es acceso al sandbox privado actual. | Posibilidad técnica futura separada de Full Access, no autorizada ahora: no añadir entitlement, código de grupo ni aprovisionamiento. Verificar en iOS firmado antes de considerar su despliegue. No asumir igualdad en runtimes antiguos a partir de la guía archivada. |
+| Portapapeles, archivo leído en segundo plano o rutas privadas | Añadirían un canal de datos no autorizado o dependen de capacidades que el teclado no tiene. | Fuera del diseño. |
+
+## Criterios antes de una primera extensión local
+
+- Opt-in independiente y revocable; 64 entradas/64 KiB como techo inicial, bytes limitados antes de decodificar, claves normalizadas, sin aprendizaje desde escrituras ajenas. No registrar, exportar sin solicitud, sincronizar ni guardar contraseñas.
+- Al seleccionar una palabra o un atajo de manera explícita se ofrece vista previa; no sustituir un token del anfitrión cuando no se puede verificar identidad, selección y contexto. Para no borrar texto ajeno, el primer piloto debe insertar solo por una acción separada y explícita, en campo normal. Cancelar al salir, cambiar campo/documento o ante contexto no permitido. Nada en campos seguros, URL o correo.
+- No usar el mismo archivo para todas las preferencias. Si App Group se aprueba en el futuro, publicar en él solo una copia mínima y borrable de las entradas seleccionadas (cifrado/protección, límites y exclusión de respaldo comprobables). Probar con datos ficticios lectura sin Full Access, ausencia de escritura por la extensión, revocación y borrado con el teclado ya abierto. No es trabajo ejecutado en este tramo.

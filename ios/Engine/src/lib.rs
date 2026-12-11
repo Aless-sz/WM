@@ -252,7 +252,7 @@ pub struct WmIosGlideKey {
 
 fn glide_geometry(
     points: &[WmIosGlidePoint], keys: &[WmIosGlideKey], key_width: f32,
-) -> Result<(Vec<Point>, KeyMap), i32> {
+) -> Result<KeyMap, i32> {
     if !(3..=GLIDE_MAX_POINTS).contains(&points.len())
         || !(3..=GLIDE_MAX_KEYS).contains(&keys.len())
         || !(8.0..=200.0).contains(&key_width)
@@ -290,9 +290,7 @@ fn glide_geometry(
     codes.sort_unstable_by_key(|(cp, _)| *cp);
     if codes.windows(2).any(|pair| pair[0].0 == pair[1].0) { return Err(INVALID); }
     let (code_points, key_of): (Vec<i32>, Vec<i32>) = codes.into_iter().unzip();
-    let map = KeyMap::new(xs, ys, code_points, key_of);
-    let path = points.iter().map(|p| Point { x: p.x, y: p.y, t: i64::from(p.t_ms) }).collect();
-    Ok((path, map))
+    Ok(KeyMap::new(xs, ys, code_points, key_of))
 }
 
 fn glide_with<B: AsRef<[u8]>>(
@@ -300,17 +298,29 @@ fn glide_with<B: AsRef<[u8]>>(
     select: impl FnOnce() -> Option<&'static Dict<B>>,
 ) -> Result<String, i32> where B: 'static {
     if !(1..=MAX_LIMIT).contains(&limit) { return Err(INVALID); }
-    let (path, map) = glide_geometry(points, keys, key_width)?;
+    let map = glide_geometry(points, keys, key_width)?;
     let words = select().ok_or(NO_CORPUS)?;
+    // The validated stroke is capped at 128 samples. This scratch lives
+    // only for this call; the decoder receives exactly the initialized prefix.
+    let mut path = [Point { x: 0.0, y: 0.0, t: 0 }; GLIDE_MAX_POINTS];
+    for (dst, point) in path.iter_mut().zip(points) {
+        *dst = Point { x: point.x, y: point.y, t: i64::from(point.t_ms) };
+    }
     let source = Source { walker: words, log_weight: 0.0, tier: Tier::Dictionary,
                           min_frequency: 0, scale: RankScale::RAW };
     let tuning = Tuning { shape_seeding: false, learned_shape_gain: 0.0, ..Tuning::default() };
     let mut decoder = Decoder::new(tuning);
-    let candidates = decoder.decode(&path, &map, key_width, &[source], limit, None, 0);
-    Ok(candidates.into_iter().filter_map(|candidate| {
+    let candidates = decoder.decode(&path[..points.len()], &map, key_width, &[source], limit, None, 0);
+    let words = candidates.into_iter().filter_map(|candidate| {
         let word = String::from_utf16(&candidate.word).ok()?;
         (input_key(&word).as_deref() == Some(word.as_str())).then_some(word)
-    }).take(limit).collect::<Vec<_>>().join("\n"))
+    }).take(limit);
+    let mut result = String::new();
+    for word in words {
+        if !result.is_empty() { result.push('\n'); }
+        result.push_str(&word);
+    }
+    Ok(result)
 }
 
 /// Decode one completed stroke against the bundled Spanish dictionary only.
@@ -395,12 +405,46 @@ mod tests {
         let keys = glide_grid();
         for word in ["hola", "mañana"] {
             let stroke = glide_stroke(&keys, word);
-            let (_, map) = glide_geometry(&stroke, &keys, 40.0).unwrap();
+            let map = glide_geometry(&stroke, &keys, 40.0).unwrap();
             assert_eq!(map.key_count(), 27);
             assert_eq!(map.key_index('a' as i32), map.key_index('á' as i32));
             assert_ne!(map.key_index('n' as i32), map.key_index('ñ' as i32));
             let candidates = glide_with(&stroke, &keys, 40.0, 3, || Some(demo())).unwrap();
             assert!(candidates.lines().any(|candidate| candidate == word), "{word}: {candidates}");
+        }
+    }
+
+    #[test]
+    fn glide_stack_path_and_output_match_previous_vec_version() {
+        let keys = glide_grid();
+        for word in ["hola", "mañana", "mundo", "café", "árbol"] {
+            let stroke = glide_stroke(&keys, word);
+            for fill_to_capacity in [false, true] {
+                let mut stroke = stroke.clone();
+                if fill_to_capacity {
+                    let final_point = *stroke.last().unwrap();
+                    stroke.resize(GLIDE_MAX_POINTS, final_point);
+                }
+                let map = glide_geometry(&stroke, &keys, 40.0).unwrap();
+                let heap_path: Vec<_> = stroke.iter().map(|p| Point {
+                    x: p.x, y: p.y, t: i64::from(p.t_ms),
+                }).collect();
+                for limit in 1..=MAX_LIMIT {
+                    let source = Source {
+                        walker: demo(), log_weight: 0.0, tier: Tier::Dictionary,
+                        min_frequency: 0, scale: RankScale::RAW,
+                    };
+                    let tuning = Tuning { shape_seeding: false, learned_shape_gain: 0.0, ..Tuning::default() };
+                    let expected = Decoder::new(tuning)
+                        .decode(&heap_path, &map, 40.0, &[source], limit, None, 0)
+                        .into_iter().filter_map(|candidate| {
+                            let word = String::from_utf16(&candidate.word).ok()?;
+                            (input_key(&word).as_deref() == Some(word.as_str())).then_some(word)
+                        }).take(limit).collect::<Vec<_>>().join("\n");
+                    assert_eq!(glide_with(&stroke, &keys, 40.0, limit, || Some(demo())),
+                               Ok(expected), "{word} limit={limit} samples={}", stroke.len());
+                }
+            }
         }
     }
 

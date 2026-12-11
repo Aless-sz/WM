@@ -83,6 +83,25 @@ check("names with capitals stay manual", WMSuggestionPolicy.conservativeCorrecti
 check("append is not a transposition", WMSuggestionPolicy.conservativeCorrection("santiag", candidates: ["santiago"]) == nil)
 check("substitution stays manual", WMSuggestionPolicy.conservativeCorrection("mando", candidates: ["mundo"]) == nil)
 check("two separated differences stay manual", WMSuggestionPolicy.conservativeCorrection("gracias", candidates: ["grasica"]) == nil)
+let appearanceSample = WMAppearanceTransfer(theme: .amoled, strongerContrast: true, grayscale: false)
+let appearanceBytes = try! appearanceSample.encode()
+check("appearance settings JSON round trip preserves only supported data",
+      (try? WMAppearanceTransfer.decode(appearanceBytes)) == appearanceSample)
+let foreignAppearanceInputs = [
+    #"{"version":1,"theme":"dark","strongerContrast":false,"grayscale":false,"personalEntries":["secret"]}"#,
+    #"{"version":1,"theme":"dark","strongerContrast":1,"grayscale":false}"#,
+    #"{"version":true,"theme":"dark","strongerContrast":false,"grayscale":false}"#,
+    #"{"version":1,"theme":{"url":"https://example.invalid"},"strongerContrast":false,"grayscale":false}"#,
+    #"{"version":1,"theme":"dark","strongerContrast":false}"#,
+    #"["dark"]"#
+]
+check("appearance import rejects unknown fields, wrong types and non-object JSON",
+      foreignAppearanceInputs.allSatisfy { (try? WMAppearanceTransfer.decode(Data($0.utf8))) == nil })
+check("appearance import rejects new schema, unknown theme and oversized documents",
+      (try? WMAppearanceTransfer.decode(Data(#"{"version":2,"theme":"dark","strongerContrast":false,"grayscale":false}"#.utf8))) == nil
+      && (try? WMAppearanceTransfer.decode(Data(#"{"version":1,"theme":"unknown","strongerContrast":false,"grayscale":false}"#.utf8))) == nil
+      && (try? WMAppearanceTransfer.decode(Data(repeating: 32, count: WMAppearanceTransfer.maxBytes + 1))) == nil)
+
 check("system theme is default", WMThemeMode.restore(nil, legacyDark: nil) == .system)
 check("migrate explicit light and dark", WMThemeMode.restore(nil, legacyDark: false) == .light && WMThemeMode.restore(nil, legacyDark: true) == .dark)
 check("stored mode takes priority", WMThemeMode.restore("system", legacyDark: true) == .system)
@@ -401,6 +420,17 @@ check("French does not make unknown right context eligible for correction",
 
 let visualBounds = CGRect(x: 0, y: 0, width: 393, height: 270)
 let edgeKey = CGRect(x: 351, y: 112, width: 38, height: 40)
+check("alternate hold timing preserves 300ms default and rejects unknown persisted values",
+      WMAlternateHoldTiming.restore(nil) == .standard && WMAlternateHoldTiming.restore(-1) == .standard
+      && WMAlternateHoldTiming.restore(800) == .standard && WMAlternateHoldTiming.standard.seconds == 0.30)
+check("alternate hold timing round trips only bounded accessible presets",
+      WMAlternateHoldTiming.allCases.allSatisfy { (100...800).contains($0.rawValue)
+          && WMAlternateHoldTiming.restore($0.rawValue) == $0 }
+      && WMAlternateHoldTiming.deliberate.seconds == 0.60
+      && WMAlternateHoldTiming.fast.label == "200 ms")
+check("alternate hold timing cycles before returning to inherited default",
+      WMAlternateHoldTiming.standard.next == .patient && WMAlternateHoldTiming.patient.next == .deliberate
+      && WMAlternateHoldTiming.deliberate.next == .fast && WMAlternateHoldTiming.fast.next == .standard)
 let menuPlacement = WMAlternatePlacement(bounds: visualBounds, anchor: edgeKey, count: 10)
 check("Alternate tray wraps and stays inside the iPhone-width board",
       menuPlacement.map { visualBounds.contains($0.panel) && $0.entries.allSatisfy { visualBounds.contains($0) } } == true)

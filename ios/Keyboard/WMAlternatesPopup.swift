@@ -14,10 +14,10 @@ final class WMAlternatesPopup: NSObject {
 
     private final class Hold: UILongPressGestureRecognizer {
         let glyphs: [String]
-        init(glyphs: [String]) {
+        init(glyphs: [String], timing: WMAlternateHoldTiming) {
             self.glyphs = glyphs
             super.init(target: nil, action: nil)
-            minimumPressDuration = 0.30
+            minimumPressDuration = timing.seconds
             allowableMovement = WMAlternatePlacement.steeringDistance
             numberOfTouchesRequired = 1
             cancelsTouchesInView = true
@@ -62,12 +62,12 @@ final class WMAlternatesPopup: NSObject {
         self.onInsert = onInsert
     }
 
-    func register(_ button: UIButton, glyphs values: [String]) {
+    func register(_ button: UIButton, glyphs values: [String], timing: WMAlternateHoldTiming) {
         var seen = Set<String>()
         let choices = Array(values.filter { !$0.isEmpty && $0.utf8.count <= 32 && seen.insert($0).inserted }
             .prefix(WMAlternatePlacement.maximumEntries))
         guard !choices.isEmpty else { return }
-        let hold = Hold(glyphs: choices)
+        let hold = Hold(glyphs: choices, timing: timing)
         hold.addTarget(self, action: #selector(held(_:)))
         button.addGestureRecognizer(hold)
         // VoiceOver and Switch Control can explicitly open a tap-based chooser.

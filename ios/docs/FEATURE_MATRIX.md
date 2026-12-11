@@ -257,3 +257,7 @@ En [14 Pro simulado](https://github.com/Aless-sz/WM/actions/runs/48550295753/job
 Altura compacta: opción independiente que hereda la general de fábrica. Diccionario y atajos: alta manual, consentimiento expreso, vista previa y borrado en la app; no hay autocaptura ni expansión en otras apps. IA local/online: solo dobles de prueba de Linux; no disponible en producción. Rust: menos materialización intermedia con los mismos límites y sin cambios al motor Android. Todo uso UIKit nuevo sigue pendiente.
 
 [CI Rust/C/Swift del puente](https://github.com/Aless-sz/WM/actions/runs/48674160555/job/149607674656): **9/9** con fixtures básicos y **11/11** con diccionarios, incluido el caso de 54 comparaciones byte a byte con la ruta anterior. Pasaron el ABI C y las llamadas Swift al motor con corpus y glide sintético. Son pruebas Linux: no miden memoria ni latencia en un iPhone.
+
+### 11 de diciembre · Alcance actual de importación y personalización
+
+Transferencia JSON solo de la apariencia de la app; el tema RGB del teclado queda pendiente, sin datos privados en el respaldo. La duración de los caracteres alternativos ahora tiene cuatro valores acotados. Glide reduce memoria temporal sin cambiar el comportamiento esperado; paridad de CI pendiente al preparar este cambio. Los [contratos IA](AI_ROADMAP.md) y el [estudio del diccionario](PERSONAL_LEXICON_SHARING.md) no habilitan funciones de red o de compartición. Las pruebas iOS se conservan sin ejecutar.

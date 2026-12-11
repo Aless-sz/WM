@@ -1,5 +1,27 @@
 import Foundation
 
+/// Bounded presets inside the Android WM 100–800 ms range.
+/// Existing installs retain the original iOS 300 ms behavior by default.
+enum WMAlternateHoldTiming: Int, CaseIterable {
+    case fast = 200, standard = 300, patient = 450, deliberate = 600
+
+    static func restore(_ raw: Int?) -> Self {
+        raw.flatMap(Self.init(rawValue:)) ?? .standard
+    }
+
+    var seconds: TimeInterval { Double(rawValue) / 1_000 }
+    var label: String { "\(rawValue) ms" }
+
+    var next: Self {
+        switch self {
+        case .fast: return .standard
+        case .standard: return .patient
+        case .patient: return .deliberate
+        case .deliberate: return .fast
+        }
+    }
+}
+
 /// Interaction metrics follow Android KeyboardScreen's AlternatesHold. Frames
 /// stay in keyboard coordinates while the presentation animates independently.
 struct WMAlternatePlacement {

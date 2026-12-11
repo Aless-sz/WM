@@ -220,7 +220,7 @@ private struct WMExtensionSettingGuide: View {
             WMSettingsHeading(title: route.title, subtitle: route.subtitle, symbol: route.symbol, accent: route.accent)
             if route == .appearance {
                 WMSettingsGroup("En esta app") {
-                    WMSettingsGroupRow(position: .only) {
+                    WMSettingsGroupRow(position: .first) {
                         NavigationLink {
                             WMSettingsDisplayModeView()
                         } label: {
@@ -229,6 +229,14 @@ private struct WMExtensionSettingGuide: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("wm.open-app-theme")
+                    }
+                    WMSettingsGroupRow(position: .last) {
+                        NavigationLink { WMAppearanceTransferView() } label: {
+                            WMSettingsRow(title: "Transferir apariencia", subtitle: "Importar o exportar ajustes visuales de esta app",
+                                          symbol: "square.and.arrow.up", accent: route.accent, navigates: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("wm.open-appearance-transfer")
                     }
                 }
             }

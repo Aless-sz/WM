@@ -438,3 +438,11 @@ El [control único SE 3](https://github.com/Aless-sz/WM/actions/runs/48597270952
 [CI Swift Linux](https://github.com/Aless-sz/WM/actions/runs/48674160558/job/149607675090): **173/173**; comprobaciones estáticas de permisos y rechazo deliberado de dobles de IA fuera de Debug. Simulador omitido. Las tres ramas Android permanecen en `8fec6306`.
 
 [CI Rust/C/Swift del puente](https://github.com/Aless-sz/WM/actions/runs/48674160555/job/149607674656): **9/9** con fixtures básicos y **11/11** con diccionarios, incluido el caso de 54 comparaciones byte a byte con la ruta anterior. Pasaron el ABI C y las llamadas Swift al motor con corpus y glide sintético. Son pruebas Linux: no miden memoria ni latencia en un iPhone.
+
+### 11 de diciembre · Transferencia visual, pulsación larga y glide desde Linux
+
+- Importar/exportar apariencia de la **app contenedora**: tema (incluido AMOLED), contraste y escala de grises. JSON versionado de hasta 2 KiB, campos autorizados y tipos comprobados; el archivo se elige en Archivos, se previsualiza y no se aplica hasta confirmación. Se rechazan documentos detectados como ubicuos; para uso local elegir «En mi iPhone». No se exportan ajustes ni colores RGB de la extensión, diccionario, atajos, credenciales o texto escrito. Selector del sistema y aplicación visual pendientes en iOS.
+- Duración de alternativos: 200/300/450/600 ms, con 300 ms existente por defecto. Elección local acotada, fallback en preferencias inválidas y sin afectar la ruta de accesibilidad. Gestos reales pendientes.
+- Glide: quita una asignación temporal del trayecto (128 muestras: 2 KiB de pila en ARM64/x64) y el vector intermedio de salida, conserva límites, resultado y política. Añade 30 comparaciones contra la ruta anterior; esto no es una medida de RSS.
+- [IA Android y contrato iOS](AI_ROADMAP.md): inventario fijado de adaptadores y motores, sin conectarlos. [Aislamiento de diccionario y atajos](PERSONAL_LEXICON_SHARING.md): el contenedor privado de la app no se lee desde el teclado; no se añade App Group, Full Access, portapapeles ni canal de transferencia.
+- El piloto Apple Silicon queda como plan ya preparado, sin ejecutarlo ni cambiar el runner. Tampoco se relanzaron AMOLED ni los tres casos de campos privados.

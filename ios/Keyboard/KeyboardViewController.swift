@@ -44,6 +44,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var didLogVisibleBounds = false
     #endif
 
+    private var alternateHoldTiming = WMAlternateHoldTiming.standard
     private let panelReveal = WMPanelReveal()
     private var renderedPanel: String?
 
@@ -115,6 +116,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(swipeToHide, forKey: "wm.swipeToHide")
         prefs.set(numberRow, forKey: "wm.numberRow")
         prefs.set(cursorDrag, forKey: "wm.cursorDrag")
+        prefs.set(alternateHoldTiming.rawValue, forKey: "wm.alternateHoldTiming")
         prefs.set(themePreset.rawValue, forKey: "wm.themePreset")
         prefs.set(themeOverrides.stored, forKey: "wm.themeOverrides")
         prefs.set(shapeOverrides.stored, forKey: "wm.shapeOverrides")
@@ -164,6 +166,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                                   "wm.animation": true, "wm.cornerHints": true, "wm.punctuationSpace": true, "wm.cursorDrag": true, "wm.toolbarCursorArrows": true, "wm.numberRow": false, "wm.swipeToHide": true])
         glideOptIn = prefs.bool(forKey: "wm.glideOptIn")
         cursorDrag = prefs.bool(forKey: "wm.cursorDrag")
+        alternateHoldTiming = WMAlternateHoldTiming.restore(prefs.object(forKey: "wm.alternateHoldTiming") as? Int)
         toolboxOrder = WMToolboxOrder(stored: prefs.stringArray(forKey: "wm.toolboxOrder"))
         toolbarOrder = WMToolbarOrder(order: prefs.stringArray(forKey: "wm.toolbarOrder"),
                                       enabled: prefs.stringArray(forKey: "wm.toolbarEnabled"),
@@ -991,7 +994,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                     glideLetters.append((b, item.label, item.longPress ?? []))
                 }
                 if let values = item.longPress, !values.isEmpty {
-                    alternatesPopup.register(b, glyphs: values)
+                    alternatesPopup.register(b, glyphs: values, timing: alternateHoldTiming)
                     if cornerHints, let hint = values.first, hint.count <= 2 {
                         let label = UILabel()
                         label.text = hint
@@ -1270,6 +1273,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                     ("Corregir al pulsar espacio: " + (correctionEnabled ? "sí" : "no"), "correction", { $0.correctionEnabled.toggle() })
                 ]
             }
+            settings.append(("Pulsación para alternativos: " + alternateHoldTiming.label, "alternate.timing",
+                             { $0.alternateHoldTiming = $0.alternateHoldTiming.next }))
         default: return
         }
         if panel == .themeEditor {
@@ -1300,6 +1305,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             }
             if entry.id.hasPrefix("shape."), entry.id != "shape.reset" {
                 row.accessibilityHint = "Cambia el radio y actualiza la vista previa."
+            } else if entry.id == "alternate.timing" {
+                row.accessibilityHint = "Cambia el tiempo para mostrar el menú de caracteres alternativos."
             } else if entry.id == "size.compact" {
                 row.accessibilityHint = "Cambia la altura solo cuando iOS asigna una vista compacta, como al girar algunos iPhone."
             } else if entry.id.hasPrefix("press."), entry.id != "press.reset" {
