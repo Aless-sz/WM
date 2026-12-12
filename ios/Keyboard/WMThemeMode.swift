@@ -117,6 +117,90 @@ struct WMThemeRGB: Equatable {
     }
 }
 
+
+/// Editor-only color math. RGBA can be previewed, never silently serialized as RGB.
+struct WMThemeEditorRGBA: Equatable {
+    let rgb: WMThemeRGB
+    let alpha: UInt8
+
+    var opaqueRGB: WMThemeRGB? { alpha == 255 ? rgb : nil }
+
+    enum HexResult: Equatable {
+        case invalid
+        case color(WMThemeEditorRGBA)
+    }
+
+    /// Android uses RGB/RRGGBB/AARRGGBB; alpha is explicit only in AARRGGBB.
+    static func parse(_ text: String, currentAlpha: UInt8 = 255) -> HexResult {
+        let bytes = Array(text.utf8.prefix(10))
+        let digits = bytes.first == 35 ? Array(bytes.dropFirst()) : bytes
+        guard bytes.count <= 9, [3, 6, 8].contains(digits.count) else { return .invalid }
+        func nibble(_ byte: UInt8) -> UInt8? {
+            switch byte {
+            case 48...57: return byte - 48
+            case 65...70: return byte - 55
+            case 97...102: return byte - 87
+            default: return nil
+            }
+        }
+        let nibbles = digits.compactMap(nibble)
+        guard nibbles.count == digits.count else { return .invalid }
+        let parts = nibbles.count == 3 ? nibbles.map { $0 * 17 }
+            : stride(from: 0, to: nibbles.count, by: 2).map { nibbles[$0] * 16 + nibbles[$0 + 1] }
+        let start = parts.count == 4 ? 1 : 0
+        let rgb = WMThemeRGB(red: parts[start], green: parts[start + 1], blue: parts[start + 2])
+        return .color(Self(rgb: rgb, alpha: start == 1 ? parts[0] : currentAlpha))
+    }
+
+    var hex: String {
+        alpha == 255 ? rgb.hex : String(format: "#%02X", Int(alpha)) + String(rgb.hex.dropFirst())
+    }
+}
+
+struct WMThemeEditorHSV {
+    var hue: Double
+    var saturation: Double
+    var value: Double
+
+    init(rgb: WMThemeRGB) {
+        let r = Double(rgb.red) / 255, g = Double(rgb.green) / 255, b = Double(rgb.blue) / 255
+        let hi = max(r, g, b), lo = min(r, g, b), d = hi - lo
+        value = hi
+        saturation = hi == 0 ? 0 : d / hi
+        if d == 0 { hue = 0 }
+        else if hi == r { hue = (g - b) / d / 6 }
+        else if hi == g { hue = ((b - r) / d + 2) / 6 }
+        else { hue = ((r - g) / d + 4) / 6 }
+        if hue < 0 { hue += 1 }
+    }
+
+    mutating func chooseWheel(x: Double, y: Double) {
+        guard x.isFinite, y.isFinite else { return }
+        let distance = hypot(x, y)
+        saturation = min(1, distance)
+        if distance > 0.0001 {
+            let turn = atan2(y, x) / (2 * .pi)
+            hue = turn < 0 ? turn + 1 : turn
+        }
+    }
+
+    var rgb: WMThemeRGB {
+        let c = value * saturation, h = hue * 6
+        let x = c * (1 - abs(h.truncatingRemainder(dividingBy: 2) - 1)), m = value - c
+        let (r, g, b): (Double, Double, Double)
+        switch h {
+        case ..<1: (r, g, b) = (c, x, 0)
+        case ..<2: (r, g, b) = (x, c, 0)
+        case ..<3: (r, g, b) = (0, c, x)
+        case ..<4: (r, g, b) = (0, x, c)
+        case ..<5: (r, g, b) = (x, 0, c)
+        default: (r, g, b) = (c, 0, x)
+        }
+        func byte(_ n: Double) -> UInt8 { UInt8(clamping: Int(((n + m) * 255).rounded())) }
+        return WMThemeRGB(red: byte(r), green: byte(g), blue: byte(b))
+    }
+}
+
 extension WMThemeRGB {
     /// Opaque custom-color presets, in the Android picker's visible order:
     /// ThemeSpec.SeedSwatches followed by ColorPicker.NeutralSwatches.
@@ -275,6 +359,17 @@ struct WMThemePressedOverrides {
 /// Flat theme families also available to the UIKit-free visual wire codec.
 enum WMThemePreset: String, CaseIterable {
     case automatic, ocean, snow, forest, sunset, berry, mint, rose, sand, pitchBlack, allBlack
+}
+
+extension WMThemePreset {
+    // Android ThemeSpec's Pitch black / All black independent surfaces.
+    var amoledSuggestionsRGB: UInt32? {
+        self == .pitchBlack || self == .allBlack ? 0x15171B : nil
+    }
+
+    var amoledPopupRGB: UInt32? {
+        self == .pitchBlack || self == .allBlack ? 0x24262C : nil
+    }
 }
 
 /// Wire v1 only permits an existing visual preset, six optional opaque RGBs,

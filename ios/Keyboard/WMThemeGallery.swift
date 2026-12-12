@@ -53,7 +53,9 @@ extension WMThemePreset {
                          enter: self == .allBlack ? modifier : wmRGB(seed),
                          enterText: self == .allBlack ? ink : .black,
                          space: modifier, spaceText: ink, accent: wmRGB(0x82AFF9),
-                         toolFill: wmRGB(0x1E2025))
+                         toolFill: wmRGB(0x1E2025),
+                         suggestionFill: amoledSuggestionsRGB.map(wmRGB),
+                         popupFill: amoledPopupRGB.map(wmRGB))
         }
         let text = wmRGB(dark ? 0xE9E9EE : 0x1B1C20)
         let key = dark ? wmBlend(0x2B2D34, seed, 0.12) : .white
@@ -81,16 +83,21 @@ struct WMThemePalette {
     let space: UIColor
     let spaceText: UIColor
     let accent: UIColor
+    let suggestionFill: UIColor?
+    private let explicitPopupFill: UIColor?
+    var popupFill: UIColor { explicitPopupFill ?? key }
     private let explicitToolFill: UIColor?
     var toolFill: UIColor { explicitToolFill ?? modifier }
 
     init(board: UIColor, key: UIColor, text: UIColor, modifier: UIColor, modifierText: UIColor,
          enter: UIColor, enterText: UIColor, space: UIColor, spaceText: UIColor,
-         accent: UIColor, toolFill: UIColor? = nil) {
+         accent: UIColor, toolFill: UIColor? = nil, suggestionFill: UIColor? = nil, popupFill: UIColor? = nil) {
         self.board = board; self.key = key; self.text = text
         self.modifier = modifier; self.modifierText = modifierText
         self.enter = enter; self.enterText = enterText; self.space = space
         self.spaceText = spaceText; self.accent = accent; explicitToolFill = toolFill
+        self.suggestionFill = suggestionFill
+        explicitPopupFill = popupFill
     }
 }
 
@@ -229,7 +236,7 @@ extension WMThemePalette {
         let tools = overrides.colors(for: .toolbar) ?? (toolFill, text)
         let samples: [(String, (fill: UIColor, ink: UIColor), WMThemeShapeRole)] = [
             ("⇧", modifierStyle, .modifier), ("A", regular, .key), ("⎵", spaceStyle, .action),
-            ("↵", enterStyle, .action), ("⚙", tools, .tool), ("á", (key, text), .popup)
+            ("↵", enterStyle, .action), ("⚙", tools, .tool), ("á", (popupFill, text), .popup)
         ]
         for (title, colors, role) in samples {
             let radius = shapes.radius(for: role, baseKeyRadius: baseKeyRadius)
@@ -333,6 +340,86 @@ extension WMThemeOverrides {
     }
 }
 
+
+private final class WMThemeColorWheel: UIControl {
+    private static let artwork = UIGraphicsImageRenderer(size: CGSize(width: 120, height: 120)).image { context in
+        var hsv = WMThemeEditorHSV(rgb: WMThemeRGB(red: 255, green: 0, blue: 0))
+        for y in stride(from: 0, to: 120, by: 2) {
+            for x in stride(from: 0, to: 120, by: 2) {
+                let dx = Double(x - 59) / 60, dy = Double(y - 59) / 60
+                guard hypot(dx, dy) <= 1 else { continue }
+                hsv.chooseWheel(x: dx, y: dy)
+                context.cgContext.setFillColor(hsv.rgb.colors.fill.cgColor)
+                context.cgContext.fill(CGRect(x: x, y: y, width: 2, height: 2))
+            }
+        }
+    }
+
+    var onMove: ((Double, Double) -> Void)?
+    var marker: (hue: Double, saturation: Double) = (0, 0) { didSet { setNeedsDisplay() } }
+
+    private var wheelRect: CGRect {
+        let edge = min(bounds.width, bounds.height) - 10
+        guard edge > 0 else { return .zero }
+        return CGRect(x: bounds.midX - edge / 2, y: bounds.midY - edge / 2, width: edge, height: edge)
+    }
+
+    override func draw(_ rect: CGRect) {
+        let wheel = wheelRect
+        guard wheel.width > 0 else { return }
+        Self.artwork.draw(in: wheel)
+        let angle = marker.hue * 2 * .pi
+        let r = CGFloat(marker.saturation) * wheel.width / 2
+        let point = CGPoint(x: wheel.midX + CGFloat(cos(angle)) * r,
+                            y: wheel.midY + CGFloat(sin(angle)) * r)
+        let cursor = UIBezierPath(ovalIn: CGRect(x: point.x - 5, y: point.y - 5, width: 10, height: 10))
+        UIColor.white.setStroke()
+        cursor.lineWidth = 4
+        cursor.stroke()
+        UIColor.black.setStroke()
+        cursor.lineWidth = 2
+        cursor.stroke()
+    }
+
+    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        let p = touch.location(in: self), wheel = wheelRect
+        guard wheel.width > 0,
+              hypot(p.x - wheel.midX, p.y - wheel.midY) <= wheel.width / 2 else { return false }
+        emit(p)
+        return true
+    }
+
+    override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        emit(touch.location(in: self))
+        return true
+    }
+
+    private func emit(_ point: CGPoint) {
+        let wheel = wheelRect
+        guard wheel.width > 0 else { return }
+        let r = wheel.width / 2
+        onMove?(Double((point.x - wheel.midX) / r), Double((point.y - wheel.midY) / r))
+    }
+}
+
+private final class WMThemeAlphaSample: UIView {
+    var fill: UIColor = .clear { didSet { setNeedsDisplay() } }
+
+    override func draw(_ rect: CGRect) {
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+        let step = 8
+        for y in stride(from: 0, to: Int(bounds.height.rounded(.up)), by: step) {
+            for x in stride(from: 0, to: Int(bounds.width.rounded(.up)), by: step) {
+                context.setFillColor(((x / step + y / step).isMultiple(of: 2) ? UIColor.white
+                    : UIColor(white: 0.69, alpha: 1)).cgColor)
+                context.fill(CGRect(x: x, y: y, width: step, height: step))
+            }
+        }
+        context.setFillColor(fill.cgColor)
+        context.fill(bounds)
+    }
+}
+
 /// Exact channel controls stay inside the keyboard's settings scroll and never open
 /// an external picker. Each contrast sample updates during a drag, not just on release.
 final class WMThemeRGBEditor: UIStackView {
@@ -343,6 +430,16 @@ final class WMThemeRGBEditor: UIStackView {
     private let picker = UIButton(type: .system)
     private let channels = [UISlider(), UISlider(), UISlider()]
     private var presetButtons: [UIButton] = []
+    private let draftTools = UIStackView()
+    private let wheel = WMThemeColorWheel()
+    private let brightness = UISlider()
+    private let opacity = UISlider()
+    private let alphaSample = WMThemeAlphaSample()
+    private let hexReadout = UILabel()
+    private let commitColor = UIButton(type: .system)
+    private var hsv = WMThemeEditorHSV(rgb: .init(red: 0, green: 0, blue: 0))
+    private var draftAlpha: UInt8 = 255
+    private var hexDraft = ""
 
     init(valueForRole: @escaping (WMThemeColorRole) -> WMThemeRGB,
          setValue: @escaping (WMThemeColorRole, WMThemeRGB?) -> Void) {
@@ -399,12 +496,138 @@ final class WMThemeRGBEditor: UIStackView {
             self.refreshRole()
         }, for: .touchUpInside)
         addArrangedSubview(reset)
+        buildColorDraft()
         buildPresetPalette()
         refreshRole()
     }
 
     @available(*, unavailable)
     required init(coder: NSCoder) { fatalError("init(coder:) no disponible") }
+
+
+    private func buildColorDraft() {
+        let toggle = actionButton("Rueda HSV y hexadecimal", id: "advanced") { [weak self] in
+            guard let self else { return }
+            let opening = self.draftTools.isHidden
+            self.draftTools.isHidden = !opening
+            if opening { self.resetDraft(self.valueForRole(self.role)) }
+        }
+        addArrangedSubview(toggle)
+        draftTools.axis = .vertical
+        draftTools.spacing = 3
+        draftTools.isHidden = true
+        addArrangedSubview(draftTools)
+
+        wheel.backgroundColor = .clear
+        // RGB sliders and hex keys are accessible exact-channel alternatives.
+        wheel.isAccessibilityElement = false
+        wheel.heightAnchor.constraint(equalToConstant: 138).isActive = true
+        wheel.onMove = { [weak self] x, y in
+            guard let self else { return }
+            self.hsv.chooseWheel(x: x, y: y)
+            self.refreshDraft(rewriteHex: true)
+        }
+        draftTools.addArrangedSubview(wheel)
+
+        for (slider, title) in [(brightness, "Brillo HSV"), (opacity, "Opacidad · solo vista previa")] {
+            slider.accessibilityLabel = title
+            slider.addAction(UIAction { [weak self] _ in
+                guard let self else { return }
+                self.hsv.value = Double(self.brightness.value)
+                self.draftAlpha = UInt8(clamping: Int((self.opacity.value * 255).rounded()))
+                self.refreshDraft(rewriteHex: true)
+            }, for: .valueChanged)
+            draftTools.addArrangedSubview(slider)
+        }
+
+        alphaSample.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        alphaSample.clipsToBounds = true
+        alphaSample.layer.cornerRadius = 6
+        draftTools.addArrangedSubview(alphaSample)
+
+        hexReadout.font = .monospacedDigitSystemFont(ofSize: 15, weight: .semibold)
+        hexReadout.textAlignment = .center
+        hexReadout.accessibilityIdentifier = "wm.k.editor.rgb.hex.draft"
+        draftTools.addArrangedSubview(hexReadout)
+        for keys in ["0123", "4567", "89AB", "CDEF"] {
+            let row = UIStackView()
+            row.distribution = .fillEqually
+            for char in keys {
+                row.addArrangedSubview(actionButton(String(char), id: "hex." + String(char)) { [weak self] in
+                    guard let self, self.hexDraft.utf8.count < 8 else { return }
+                    self.hexDraft.append(char)
+                    self.parseDraft()
+                })
+            }
+            draftTools.addArrangedSubview(row)
+        }
+        let editing = UIStackView()
+        editing.distribution = .fillEqually
+        editing.addArrangedSubview(actionButton("Limpiar", id: "hex.clear") { [weak self] in
+            self?.hexDraft = ""
+            self?.parseDraft()
+        })
+        editing.addArrangedSubview(actionButton("Borrar último", id: "hex.erase") { [weak self] in
+            guard let self, !self.hexDraft.isEmpty else { return }
+            self.hexDraft.removeLast()
+            self.parseDraft()
+        })
+        draftTools.addArrangedSubview(editing)
+
+        commitColor.setTitle("Aplicar color opaco", for: .normal)
+        commitColor.accessibilityIdentifier = "wm.k.editor.rgb.advanced.apply"
+        commitColor.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        commitColor.addAction(UIAction { [weak self] _ in
+            guard let self, case .color(let selected) = WMThemeEditorRGBA.parse(self.hexDraft, currentAlpha: self.draftAlpha),
+                  let rgb = selected.opaqueRGB else { return }
+            self.apply(rgb)
+        }, for: .touchUpInside)
+        draftTools.addArrangedSubview(commitColor)
+    }
+
+    private func actionButton(_ title: String, id: String, action: @escaping () -> Void) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setTitle(title, for: .normal)
+        button.accessibilityIdentifier = "wm.k.editor.rgb." + id
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        return button
+    }
+
+    private func resetDraft(_ rgb: WMThemeRGB) {
+        hsv = WMThemeEditorHSV(rgb: rgb)
+        draftAlpha = 255
+        refreshDraft(rewriteHex: true)
+    }
+
+    private func parseDraft() {
+        if case .color(let parsed) = WMThemeEditorRGBA.parse(hexDraft, currentAlpha: draftAlpha) {
+            hsv = WMThemeEditorHSV(rgb: parsed.rgb)
+            draftAlpha = parsed.alpha
+        }
+        refreshDraft(rewriteHex: false)
+    }
+
+    private func refreshDraft(rewriteHex: Bool) {
+        let color = WMThemeEditorRGBA(rgb: hsv.rgb, alpha: draftAlpha)
+        if rewriteHex { hexDraft = String(color.hex.dropFirst()) }
+        wheel.marker = (hsv.hue, hsv.saturation)
+        brightness.value = Float(hsv.value)
+        opacity.value = Float(draftAlpha) / 255
+        brightness.accessibilityValue = "\(Int((hsv.value * 100).rounded())) %"
+        opacity.accessibilityValue = "\(Int((Double(draftAlpha) * 100 / 255).rounded())) %"
+        alphaSample.fill = color.rgb.colors.fill.withAlphaComponent(CGFloat(color.alpha) / 255)
+        let parsed = WMThemeEditorRGBA.parse(hexDraft, currentAlpha: draftAlpha)
+        let notice: String
+        if case .color(let selected) = parsed {
+            commitColor.isEnabled = selected.opaqueRGB != nil
+            notice = commitColor.isEnabled ? "" : " · transparencia no guardada"
+        } else {
+            notice = " · introduce 3, 6 u 8 dígitos"
+            commitColor.isEnabled = false
+        }
+        hexReadout.text = "#" + hexDraft + notice
+    }
 
     private func buildPresetPalette() {
         let label = UILabel()
@@ -454,7 +677,9 @@ final class WMThemeRGBEditor: UIStackView {
                 self?.refreshRole()
             }
         })
-        show(valueForRole(role))
+        let rgb = valueForRole(role)
+        show(rgb)
+        resetDraft(rgb)
     }
 
     private func changed() {
@@ -464,6 +689,7 @@ final class WMThemeRGBEditor: UIStackView {
 
     private func apply(_ rgb: WMThemeRGB) {
         show(rgb)
+        resetDraft(rgb)
         setValue(role, rgb)
     }
 

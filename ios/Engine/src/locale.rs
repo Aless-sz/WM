@@ -1,3 +1,6 @@
+use std::sync::OnceLock;
+use wm_engine::proximity::KeyProximity;
+
 #[derive(Clone, Copy)]
 pub enum Language { Spanish, English, French }
 
@@ -14,6 +17,19 @@ impl Language {
             Self::English => false,
             Self::French => "àâæçéèêëîïôœùûüÿ".contains(c),
         }
+    }
+
+    /// Reuse static layout geometry only; no text, scores or per-call traversal.
+    pub fn proximity(self) -> &'static KeyProximity {
+        static ES: OnceLock<KeyProximity> = OnceLock::new();
+        static EN: OnceLock<KeyProximity> = OnceLock::new();
+        static FR: OnceLock<KeyProximity> = OnceLock::new();
+        let slot = match self {
+            Self::Spanish => &ES,
+            Self::English => &EN,
+            Self::French => &FR,
+        };
+        slot.get_or_init(|| KeyProximity::of_rows(self.rows()))
     }
 
     pub fn rows(self) -> &'static [&'static str] {

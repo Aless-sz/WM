@@ -93,6 +93,12 @@ enum WMPanelRevealGeometry {
     struct Start {
         let pivot: CGPoint
         let scale: CGFloat
+        let maskStart: CGRect?
+
+        var maskCorner: CGFloat {
+            guard let maskStart else { return 0 }
+            return min(16, min(maskStart.width, maskStart.height) / 2)
+        }
     }
 
     static func start(in bounds: CGRect, opener: CGRect?) -> Start? {
@@ -103,7 +109,7 @@ enum WMPanelRevealGeometry {
         guard let opener, !opener.isEmpty, !opener.isNull, !opener.isInfinite,
               opener.minX.isFinite, opener.maxX.isFinite,
               opener.minY.isFinite, opener.maxY.isFinite else {
-            return Start(pivot: CGPoint(x: bounds.midX, y: bounds.minY), scale: 0.96)
+            return Start(pivot: CGPoint(x: bounds.midX, y: bounds.minY), scale: 0.96, maskStart: nil)
         }
 
         func clamp(_ edge: CGFloat, _ lo: CGFloat, _ hi: CGFloat) -> CGFloat {
@@ -114,6 +120,7 @@ enum WMPanelRevealGeometry {
         let top = clamp(opener.minY, bounds.minY, bounds.maxY)
         let bottom = clamp(opener.maxY, bounds.minY, bounds.maxY)
         return Start(pivot: CGPoint(x: left + (right - left) / 2, y: top + (bottom - top) / 2),
-                     scale: 0.85)
+                     scale: 0.85,
+                     maskStart: CGRect(x: left, y: top, width: right - left, height: bottom - top))
     }
 }

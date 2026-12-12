@@ -36,12 +36,13 @@ struct WMPersonalEntries {
 
     private(set) var entries: [Entry] = []
 
-    /// Ask for selection only for a known nonsecure, ordinary field. A nil
-    /// selection reports no selected text; surrounding context is never read
-    /// or inferred to be empty. The caller must hold a current session fence.
+    /// Insertion needs an explicitly empty selection. UIKit's optional
+    /// selectedText does not prove absence when nil, so an undisclosed
+    /// selection fails closed. No surrounding context is inspected, and
+    /// the caller must hold a current session fence.
     static func allowsExplicitUse(normal: Bool, secure: Bool?, selected: @autoclosure () -> String?) -> Bool {
-        guard normal, secure == false else { return false }
-        return selected()?.isEmpty != false
+        guard normal, secure == false, let selection = selected() else { return false }
+        return selection.isEmpty
     }
 
     private static func fold(_ text: String) -> String {

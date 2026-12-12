@@ -26,7 +26,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private lazy var alternatesPopup = WMAlternatesPopup(host: view, theme: { [weak self] in
         guard let self else { return nil }
         return WMAlternatesPopup.Style(
-            surface: self.palette?.key ?? (self.dark ? UIColor(white: 0.19, alpha: 1) : .white),
+            surface: self.palette?.popupFill ?? (self.dark ? UIColor(white: 0.19, alpha: 1) : .white),
             ink: self.palette?.text ?? (self.dark ? .white : .black),
             selected: self.palette?.modifier ?? (self.dark ? UIColor(white: 0.37, alpha: 1) : UIColor(white: 0.80, alpha: 1)),
             selectedInk: self.palette?.modifierText ?? (self.dark ? .white : .black),
@@ -392,7 +392,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                       !candidates.isEmpty, let bar = self.suggestionBar else { return }
                 self.showingGlideCandidates = true
                 for candidate in candidates {
-                    bar.addArrangedSubview(self.button(candidate, accessibilityLabel: "Deslizamiento: " + candidate,
+                    bar.addArrangedSubview(self.suggestionButton(candidate, accessibilityLabel: "Deslizamiento: " + candidate,
                                                         identifier: "wm.k.glide." + candidate) { [weak self] in
                         guard let self, self.glideEpoch == generation, self.glideAllowed,
                               self.textDocumentProxy.documentIdentifier == document else { return }
@@ -462,6 +462,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                                            language: language.suggestionLanguage)
     }
 
+    private func suggestionButton(_ title: String, accessibilityLabel: String, identifier: String,
+                                  action: @escaping () -> Void) -> UIButton {
+        let control = button(title, accessibilityLabel: accessibilityLabel, identifier: identifier, action: action)
+        if let fill = palette?.suggestionFill { control.backgroundColor = fill }
+        return control
+    }
+
     private func clearSuggestions() {
         showingGlideCandidates = false
         guard let bar = suggestionBar else { return }
@@ -479,7 +486,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         bar.isHidden = false
         for candidate in candidates {
             // Only candidates reach the UI; do not retain the document token.
-            bar.addArrangedSubview(button(candidate, accessibilityLabel: "Sugerencia: " + candidate,
+            bar.addArrangedSubview(suggestionButton(candidate, accessibilityLabel: "Sugerencia: " + candidate,
                                                  identifier: "wm.k.suggestion." + candidate) { [weak self] in
                 guard let self, let live = self.currentToken(for: .suggestions),
                       WMNativeSuggestions.candidates(for: live.token, language: self.language.suggestionLanguage).contains(candidate) else { return }

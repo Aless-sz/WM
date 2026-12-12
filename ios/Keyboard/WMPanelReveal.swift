@@ -8,6 +8,7 @@ final class WMPanelReveal {
     static let duration: CFTimeInterval = 0.190
     private static let key = "wm.panel.reveal"
     private weak var layer: CALayer?
+    private weak var revealMask: CALayer?
     private var motionObserver: NSObjectProtocol?
 
     init() {
@@ -27,6 +28,14 @@ final class WMPanelReveal {
 
     func cancel() {
         layer?.removeAnimation(forKey: Self.key)
+        if let layer, let revealMask, layer.mask === revealMask {
+            revealMask.removeAnimation(forKey: Self.key)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.mask = nil
+            CATransaction.commit()
+        }
+        revealMask = nil
         layer = nil
     }
 
@@ -81,7 +90,58 @@ final class WMPanelReveal {
         group.animations = [grow, fade]
         group.duration = Self.duration
         group.timingFunction = CAMediaTimingFunction(controlPoints: 0.05, 0.7, 0.1, 1)
+        // Android reveals through the clamped opener rectangle. A temporary
+        // mask clips only incoming pixels, without changing size or hit areas.
+        // Never replace a mask that the panel already owns.
+        if let clip = geometry.maskStart, panel.layer.mask == nil {
+            addMask(to: panel.layer, from: clip, to: frame, corner: geometry.maskCorner,
+                    timing: group.timingFunction)
+        }
         panel.layer.add(group, forKey: Self.key)
         layer = panel.layer
+    }
+
+    private func addMask(to owner: CALayer, from clip: CGRect, to frame: CGRect, corner: CGFloat,
+                         timing: CAMediaTimingFunction?) {
+        let mask = CALayer()
+        mask.backgroundColor = UIColor.black.cgColor
+        mask.bounds = CGRect(origin: .zero, size: frame.size)
+        mask.position = CGPoint(x: frame.midX, y: frame.midY)
+
+        func animate(_ property: String, from: Any, to: Any) -> CABasicAnimation {
+            let animation = CABasicAnimation(keyPath: property)
+            animation.fromValue = from
+            animation.toValue = to
+            animation.duration = Self.duration
+            return animation
+        }
+
+        let group = CAAnimationGroup()
+        group.animations = [
+            animate("bounds", from: NSValue(cgRect: CGRect(origin: .zero, size: clip.size)),
+                    to: NSValue(cgRect: mask.bounds)),
+            animate("position", from: NSValue(cgPoint: CGPoint(x: clip.midX, y: clip.midY)),
+                    to: NSValue(cgPoint: mask.position)),
+            animate("cornerRadius", from: corner, to: CGFloat.zero)
+        ]
+        group.timingFunction = timing
+        group.duration = Self.duration
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { [weak owner, weak mask] in
+            // A prior completion cannot remove a newer or a panel-owned mask.
+            Task { @MainActor in
+                guard let owner, let mask, owner.mask === mask else { return }
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                owner.mask = nil
+                CATransaction.commit()
+            }
+        }
+        owner.mask = mask
+        mask.add(group, forKey: Self.key)
+        CATransaction.commit()
+        revealMask = mask
     }
 }

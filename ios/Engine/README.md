@@ -57,3 +57,34 @@ generada y no se versiona. Sin archivo local, Xcode compila sin las sugerencias.
 La extensión no descarga ni acepta paquetes externos. No se incluyen el
 corpus OpenSubtitles, Wiktionary ni n-gramas. Al enlazar para iOS, revisar
 atribuciones transitivas y huella de memoria antes de distribuir.
+
+## Medición repetible de corrección (Linux, opcional)
+
+La corrección por proximidad reutiliza como máximo tres mapas inmutables
+(de las filas fijas de cada idioma), inicializados al primer error que
+requiera búsqueda difusa. Cada consulta conserva por separado su texto,
+candidatos y espacio de trabajo; no se cachea ninguno de ellos. El costo de
+mantener la geometría en memoria es independiente del documento y su texto.
+
+Desde `ios/Engine`, para comparar la reconstrucción anterior con la caché:
+
+```sh
+rustc --version
+cargo test --release --locked --lib tests::correction_proximity_benchmark -- \
+  --ignored --exact --test-threads=1 --nocapture
+```
+
+Para repetirlo con diccionarios originales, preparar primero los tres archivos
+con `bash prepare-es.sh`, `bash prepare-extra.sh en` y `bash prepare-extra.sh fr`
+indicando sus archivos de salida; exportar sus rutas absolutas como
+`WM_IOS_ES_DICT`, `WM_IOS_EN_DICT` y `WM_IOS_FR_DICT`. Sin ellos el informe marca
+`corpus=demo`; no comparar ese resultado con `corpus=production`. Debe usarse la
+misma toolchain y máquina al comparar mediciones.
+
+Las dos variantes se ejecutan en el mismo binario, verifican paridad de salida
+antes de medir (lo que también las calienta), y alternan su orden de ejecución
+durante nueve bloques de 4096 consultas por idioma. El resultado informa
+mínimo/mediana/máximo en nanosegundos por consulta: son tiempos de todo el camino
+Rust de corrección, no solo de la tabla, y no incluyen la primera carga,
+Swift/ABI, latencia de pulsación ni consumo de memoria en iOS. No se fija
+un umbral de rendimiento en CI.

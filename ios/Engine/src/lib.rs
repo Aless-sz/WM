@@ -2,6 +2,7 @@
 mod locale;
 use locale::Language;
 use std::{
+    borrow::Borrow,
     panic::{catch_unwind, AssertUnwindSafe},
     slice, str,
     sync::OnceLock,
@@ -60,6 +61,14 @@ fn input_key_for(language: Language, input: &str) -> Option<String> {
 fn query_with<B: AsRef<[u8]>>(
     language: Language, mode: u32, input: &str, limit: usize, select: impl FnOnce() -> Option<&'static Dict<B>>,
 ) -> Result<String, i32> where B: 'static {
+    query_with_proximity(language, mode, input, limit, select, Language::proximity)
+}
+
+fn query_with_proximity<B: AsRef<[u8]> + 'static, P: Borrow<KeyProximity>>(
+    language: Language, mode: u32, input: &str, limit: usize,
+    select: impl FnOnce() -> Option<&'static Dict<B>>,
+    proximity_for: impl FnOnce(Language) -> P,
+) -> Result<String, i32> {
     if !(1..=MAX_LIMIT).contains(&limit) || mode > 2 {
         return Err(INVALID);
     }
@@ -100,8 +109,8 @@ fn query_with<B: AsRef<[u8]>>(
     let source = WalkSource {
         walker: words, log_weight: 0.0, tier: Tier::Dictionary, scale: RankScale::RAW,
     };
-    let proximity = KeyProximity::of_rows(language.rows());
-    let hits = fuzzy::search_units(&[source], typed, &proximity, 8,
+    let proximity = proximity_for(language);
+    let hits = fuzzy::search_units(&[source], typed, proximity.borrow(), 8,
         &mut Workspace::new(), 1, None, &NO_HABITS, None);
     let mut result = String::new();
     for hit in hits.into_iter().filter(|hit|
@@ -739,6 +748,106 @@ mod tests {
                     };
                     assert_eq!(query_with(language, 2, input, limit, || Some(words)), Ok(expected), "{input} limit={limit}");
                 }
+            }
+        }
+    }
+
+    const PROXIMITY_CASES: [(Language, u32, [&str; 8]); 3] = [
+        (Language::Spanish, 0, ["mndo", "gracais", "mundo", "cafe", "CAFE\u{0301}", "ñañ", "mu", "xyz"]),
+        (Language::English, 1, ["helo", "helt", "hello", "thier", "recieve", "wrold", "he", "zzx"]),
+        (Language::French, 2, ["ecole", "écle", "école", "cœu", "tabee", "bonjourr", "bo", "zzx"]),
+    ];
+
+    fn fresh_proximity(language: Language) -> KeyProximity {
+        KeyProximity::of_rows(language.rows())
+    }
+
+    fn compare_proximity<B: AsRef<[u8]> + 'static>(
+        language: Language, words: &'static Dict<B>, inputs: [&str; 8],
+    ) {
+        for input in inputs.into_iter().chain(["", "@hola", &"a".repeat(MAX_LETTERS + 1), &"a".repeat(MAX_BYTES + 1)]) {
+            for limit in 0..=MAX_LIMIT + 1 {
+                let before = query_with_proximity(language, 2, input, limit, || Some(words), fresh_proximity);
+                let after = query_with(language, 2, input, limit, || Some(words));
+                assert_eq!(after, before, "input={input} limit={limit}");
+            }
+        }
+    }
+
+    #[test]
+    fn cached_proximity_matches_fresh_geometry_and_query() {
+        let mut maps = Vec::new();
+        for (language, _, inputs) in PROXIMITY_CASES {
+            let old = fresh_proximity(language);
+            let new = language.proximity();
+            assert!(std::ptr::eq(new, language.proximity()));
+            assert!(maps.iter().all(|&other| !std::ptr::eq(other, new)));
+            maps.push(new);
+            assert_eq!(old, *new);
+            // KeyProximity::PartialEq doesn’t cover hand assignment.
+            for unit in ('a'..='z').chain(['ñ', 'é', 'œ', '@']).map(|ch| ch as u16) {
+                assert_eq!(old.hand_of(unit), new.hand_of(unit));
+            }
+            compare_proximity(language, demo(), inputs);
+            if let Some(words) = corpus_for(language) {
+                compare_proximity(language, words, inputs);
+            }
+        }
+    }
+
+    // Both paths are benchmarked in the same release build, warmed and alternated.
+    // The ignored test is opt-in so regular correctness CI does not time noisy hosts.
+    #[test]
+    #[ignore = "manual release benchmark; no timing threshold"]
+    fn correction_proximity_benchmark() {
+        use std::{hint::black_box, time::Instant};
+
+        fn measure<B: AsRef<[u8]> + 'static>(
+            language: Language, words: &'static Dict<B>, inputs: [&str; 8], count: usize, fresh: bool,
+        ) -> (u128, usize) {
+            let mut sum = 0_usize;
+            let start = Instant::now();
+            for input in inputs.into_iter().cycle().take(count) {
+                let input = black_box(input);
+                let result = if fresh {
+                    query_with_proximity(language, 2, input, 3, || Some(words), fresh_proximity)
+                } else {
+                    query_with(language, 2, input, 3, || Some(words))
+                }.unwrap();
+                sum = sum.wrapping_add(black_box(result).len());
+            }
+            (start.elapsed().as_nanos() / count as u128, sum)
+        }
+
+        fn repeated<B: AsRef<[u8]> + 'static>(
+            language: Language, label: u32, corpus_label: &str, words: &'static Dict<B>, inputs: [&str; 8],
+        ) {
+            compare_proximity(language, words, inputs);
+            let count = 4096;
+            let mut fresh_ns = [0; 9];
+            let mut cached_ns = [0; 9];
+            for sample in 0..9 {
+                let (f, c) = if sample % 2 == 0 {
+                    (measure(language, words, inputs, count, true), measure(language, words, inputs, count, false))
+                } else {
+                    let c = measure(language, words, inputs, count, false);
+                    (measure(language, words, inputs, count, true), c)
+                };
+                assert_eq!(f.1, c.1);
+                fresh_ns[sample] = f.0;
+                cached_ns[sample] = c.0;
+            }
+            fresh_ns.sort_unstable();
+            cached_ns.sort_unstable();
+            println!("locale={label} corpus={corpus_label} samples=9 queries/sample={count} ns/query fresh min/median/max={}/{}/{} cached={}/{}/{}",
+                fresh_ns[0], fresh_ns[4], fresh_ns[8], cached_ns[0], cached_ns[4], cached_ns[8]);
+        }
+
+        for (language, label, inputs) in PROXIMITY_CASES {
+            if let Some(words) = corpus_for(language) {
+                repeated(language, label, "production", words, inputs);
+            } else {
+                repeated(language, label, "demo", demo(), inputs);
             }
         }
     }

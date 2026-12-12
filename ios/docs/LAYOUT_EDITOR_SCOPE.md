@@ -1,0 +1,11 @@
+# Editor de layout: siguiente tramo verificable
+
+Referencia de solo lectura: Android `8fec6306`. El [editor original](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/app/src/main/java/com/wasimaster/wmkeyboard/app/LayoutEditorScreens.kt#L726-L742) abre el duplicado **sin activarlo**: editar un layout incompleto puede dejar sin borrar, retorno o espacio. El [cálculo de movimientos](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/app/src/main/java/com/wasimaster/wmkeyboard/app/LayoutEditorScreens.kt#L2144-L2189) remueve e inserta una sola vez, reajusta el índice en la misma fila y acepta controles para subir/bajar además de arrastrar. El [render de previsualización](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/feature/ime/src/main/java/com/wasimaster/wmkeyboard/app/LayoutEditorBoard.kt#L43-L91) permite elegir por separado tipo de campo y acción de retorno. Esa elección no se guarda en el layout.
+
+Secuencia propuesta, no activada:
+
+1. Editor de copia y vista inerte, con teclas de muestra y IDs estables; mover por flechas accesibles antes de añadir gesto. Una edición con ID o revisión obsoleta no mueve la nueva tecla de ese índice. Rechazar operaciones que dejen una fila sin teclas. Guardado primero solo como borrador.
+2. Validar límites de filas, celdas y ancho, retorno/espacio/borrado y el globo público por separado; nunca permitir convertir teclas de sistema, privacidad, URL/correo o globo en acciones arbitrarias. Mantener un botón explícito de volver al layout original aun si la vista previa falla. Sin ejecución de plugins, acciones de red, macros multiapp ni importación de texto desde el host. No incorporar layouts/gestos al código visual v1.
+3. Vista previa 390 pt, también en pantalla baja y rotada, con controles que no escriban. Aceptación: pruebas de movimiento de misma fila al primer/último hueco, fila más corta, duplicados, última tecla y restauración; en UIKit comparar con Original Android antes de habilitar un layout. Gestos y toolbar se agregan como perfiles de acciones locales cerradas, no como libre acceso al documento.
+
+No sustituye las pruebas reales del teclado. No cambia las ramas Android ni permisos.

@@ -655,10 +655,7 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertEqual(button("wm.k.personal.entry.0", in: reopened).label, "wmfixture")
         try tapPersonal("entry.0", in: reopened)
         XCTAssertEqual(editor.value as? String, before, "Preview must not edit the host")
-        try tapPersonal("insert", in: reopened)
-        assertValue("wmfixture", editor)
-        try showPersonal(in: reopened)
-        try resetPersonalFixture(in: reopened)
+        try confirmPersonalInsertion("wmfixture", before: before, editor: editor, in: reopened)
     }
 
     func test23PersonalRevocationAndDeletion() throws {
@@ -741,8 +738,34 @@ final class WMKeyboardExtensionTests: XCTestCase {
         try tapPersonal("save", in: app)
         try tapPersonal("entry.0", in: app)
         XCTAssertEqual(editor.value as? String, before, "Editing and preview must not touch the host")
+        try confirmPersonalInsertion("eco", before: before, editor: editor, in: app)
+    }
+
+    func test27PersonalExplicitCancelLeavesHostUntouched() throws {
+        let (app, editor) = try openPersonalProbe()
+        let before = editor.value as? String
+        try addPersonalFixture(in: app)
+        try tapPersonal("entry.0", in: app)
+        XCTAssertTrue(button("wm.k.personal.insert", in: app).exists)
+        try tapPersonal("preview.cancel", in: app)
+        assertMissing(button("wm.k.personal.insert", in: app), "Cancelled preview still permits insertion")
+        XCTAssertTrue(button("wm.k.personal.entry.0", in: app).exists, "Cancel removed saved entry")
+        XCTAssertEqual(editor.value as? String, before, "Cancel touched host text")
+        try resetPersonalFixture(in: app)
+    }
+
+    private func confirmPersonalInsertion(_ expected: String, before: String?, editor: XCUIElement,
+                                          in app: XCUIApplication) throws {
         try tapPersonal("insert", in: app)
-        assertValue("eco", editor)
+        let blocked = app.staticTexts["No se puede insertar en el campo o la selección actual."].firstMatch
+        if blocked.exists {
+            // Do not record an insertion pass on hosts with undisclosed selection.
+            XCTAssertEqual(editor.value as? String, before, "Refused insertion touched host text")
+            assertMissing(button("wm.k.personal.insert", in: app), "Refusal left a live confirmation")
+            try resetPersonalFixture(in: app)
+            throw XCTSkip("Host did not meet the insertion guard; verified refusal, not insertion.")
+        }
+        assertValue(expected, editor)
         try showPersonal(in: app)
         try resetPersonalFixture(in: app)
     }

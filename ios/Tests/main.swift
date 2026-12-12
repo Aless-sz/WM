@@ -149,6 +149,15 @@ check("appearance bounded file reader keeps the same byte limit",
       && readAppearanceFixture(exactlyAppearanceLimit + " ") == nil
       && readAppearanceFixture("") == nil)
 
+check("AMOLED variants retain distinct Android suggestion and popup colors",
+      [WMThemePreset.pitchBlack, .allBlack].allSatisfy {
+          $0.amoledSuggestionsRGB == 0x15171B && $0.amoledPopupRGB == 0x24262C
+      })
+check("non-AMOLED presets keep their prior suggestion and popup fills",
+      WMThemePreset.allCases.filter { $0 != .pitchBlack && $0 != .allBlack }.allSatisfy {
+          $0.amoledSuggestionsRGB == nil && $0.amoledPopupRGB == nil
+      })
+
 check("system theme is default", WMThemeMode.restore(nil, legacyDark: nil) == .system)
 check("migrate explicit light and dark", WMThemeMode.restore(nil, legacyDark: false) == .light && WMThemeMode.restore(nil, legacyDark: true) == .dark)
 check("stored mode takes priority", WMThemeMode.restore("system", legacyDark: true) == .system)
@@ -330,6 +339,14 @@ let fallbackPanelStart = WMPanelRevealGeometry.start(in: panelBounds, opener: .n
 check("panel reveal uses centered fallback for missing opener and rejects tiny bounds",
       fallbackPanelStart?.pivot == CGPoint(x: 195, y: 0) && fallbackPanelStart?.scale == 0.96
       && WMPanelRevealGeometry.start(in: CGRect(x: 0, y: 0, width: 19, height: 220), opener: nil) == nil)
+check("opener above a panel reveals from a zero-height top-edge mask",
+      toolbarPanelStart?.maskStart == CGRect(x: 114, y: 0, width: 48, height: 0)
+      && toolbarPanelStart?.maskCorner == 0)
+check("inside opener starts a rounded mask and offset bounds retain local coordinates",
+      WMPanelRevealGeometry.start(in: CGRect(x: 5, y: 10, width: 390, height: 220),
+                                  opener: CGRect(x: 20, y: 30, width: 80, height: 40))?.maskCorner == 16
+      && clippedPanelStart?.maskStart == CGRect(x: 385, y: 12, width: 10, height: 36)
+      && clippedPanelStart?.maskCorner == 5 && fallbackPanelStart?.maskStart == nil)
 check("theme corner editor cycles bounded styles", WMKeyCorners.standard.radius == 8 && WMKeyCorners.square.next.radius == 15)
 check("French chooses a separate dictionary", WMKeyboardLanguage.french.suggestionLanguage == .french && WMKeyboardLanguage.esLatam.suggestionLanguage == .spanish)
 check("French AZERTY letter rows match original", WMKeyboardLanguage.frenchRows == ["azertyuiop", "qsdfghjklm", "wxcvbn'"])
@@ -616,6 +633,33 @@ check("manual visual code detects every single glyph error in its reference pack
           }
       })
 
+
+let editorRed = WMThemeRGB(red: 255, green: 0, blue: 0)
+let editorTransparent = WMThemeEditorRGBA(rgb: editorRed, alpha: 128)
+check("Android hex lengths and alpha are parsed without dropping transparency",
+      WMThemeEditorRGBA.parse("#80FF0000") == .color(editorTransparent)
+      && WMThemeEditorRGBA.parse("f00", currentAlpha: 128) == .color(editorTransparent)
+      && WMThemeEditorRGBA.parse("ff0000", currentAlpha: 128) == .color(editorTransparent)
+      && editorTransparent.opaqueRGB == nil
+      && WMThemeEditorRGBA.parse("FFFF0000") == .color(.init(rgb: editorRed, alpha: 255)))
+check("editor hex rejects ambiguous and oversized values; v1 storage remains opaque",
+      ["FFFF", "  F00", "ＦＦＦ", "ffff00z0", "0000000000000", "##f00"].allSatisfy {
+          WMThemeEditorRGBA.parse($0) == .invalid
+      } && WMThemeRGB(hex: "#80FF0000") == nil && editorTransparent.hex == "#80FF0000")
+check("HSV round trip preserves eight-bit channels for representative colors",
+      WMThemeRGB.androidEditorPresets.allSatisfy { WMThemeEditorHSV(rgb: $0).rgb == $0 }
+      && WMThemeEditorHSV(rgb: WMThemeRGB(red: 64, green: 64, blue: 64)).rgb
+          == WMThemeRGB(red: 64, green: 64, blue: 64))
+var editorWheel = WMThemeEditorHSV(rgb: editorRed)
+editorWheel.chooseWheel(x: 1, y: 0)
+let editorWheelRed = editorWheel.rgb
+editorWheel.chooseWheel(x: -2, y: 0)
+let editorWheelCyan = editorWheel.rgb
+editorWheel.chooseWheel(x: 0, y: 0)
+check("wheel preserves brightness and clamps coordinates to the circle",
+      editorWheelRed == editorRed && editorWheelCyan == WMThemeRGB(red: 0, green: 255, blue: 255)
+      && editorWheel.rgb == WMThemeRGB(red: 255, green: 255, blue: 255))
+
 let editorPresets = WMThemeRGB.androidEditorPresets.map(\.hex)
 check("RGB editor palette matches the 21 Android swatches in order",
       editorPresets == [
@@ -744,13 +788,16 @@ do {
         selectionReads += 1
         return value
     }
-    let allowed = WMPersonalEntries.allowsExplicitUse(normal: true, secure: false, selected: selection(nil))
+    let allowed = WMPersonalEntries.allowsExplicitUse(normal: true, secure: false, selected: selection(""))
+    let unknown = WMPersonalEntries.allowsExplicitUse(normal: true, secure: false, selected: selection(nil))
     let selected = WMPersonalEntries.allowsExplicitUse(normal: true, secure: false, selected: selection("ficticio"))
-    let privateField = WMPersonalEntries.allowsExplicitUse(normal: true, secure: true, selected: selection(nil))
-    let unknownTraits = WMPersonalEntries.allowsExplicitUse(normal: true, secure: nil, selected: selection(nil))
-    let specialField = WMPersonalEntries.allowsExplicitUse(normal: false, secure: false, selected: selection(nil))
-    check("Explicit lexicon insertion fails closed and reads selection only after field traits",
-          allowed && !selected && !privateField && !unknownTraits && !specialField && selectionReads == 2)
+    check("Explicit lexicon insertion requires a reported empty selection",
+          allowed && !unknown && !selected && selectionReads == 3)
+    let privateField = WMPersonalEntries.allowsExplicitUse(normal: true, secure: true, selected: selection(""))
+    let unknownTraits = WMPersonalEntries.allowsExplicitUse(normal: true, secure: nil, selected: selection(""))
+    let specialField = WMPersonalEntries.allowsExplicitUse(normal: false, secure: false, selected: selection(""))
+    check("Restricted or unknown field traits deny insertion without querying selection",
+          !privateField && !unknownTraits && !specialField && selectionReads == 3)
 }
 
 do {
