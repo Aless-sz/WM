@@ -520,3 +520,10 @@ Una segunda tanda de 21 procesos (con carga local concurrente, sin afinidad) dio
 [Swift 6.4.3 Linux en `4f63581`](https://github.com/Aless-sz/WM/actions/runs/48960412604/job/150588080495): 230/230 política, 26/26 borradores, 17/17 gestos/herramientas, 11/11 visual v2, 12/12 sesiones IA, 6/6 conversor, 48/48 precomposición separada; sin fallos. Comprobaciones independientes, no equivalen a render o ejecución en iOS. Simulador omitido. Android Main-WM/WM-Aless/WM-Testing verificadas en `8fec6306` tras publicar; no se cambió runner, permisos o piloto. Próximo: fuente generada de símbolos, estimación de contraste RGBA y pruebas reales del gesto y el 14 Pro.
 
 [Rust/ABI en Linux](https://github.com/Aless-sz/WM/actions/runs/48960412626/job/150588080534): 14/14 con fixtures y 16/16 con corpus, puentes C/Swift y glide sintético; dos benchmarks de comparación excluidos de CI a propósito. La sonda fría se corrió de manera manual. No se cambió el motor de producción en este checkpoint.
+
+### 12 de diciembre · Capas generadas, carpeta local y límites IA
+
+- Borrador de símbolos: panel app-only con números, símbolos principales/extendidos del generador LatAm, alternativos reversibles solo en memoria. No modifica ni carga la extensión; persistencia de las capas y acción de teclas muertas quedan fuera.
+- Carpeta del panel de herramientas: de dos a cuatro herramientas existentes, posición de la primera, expansión local y controles accesibles. Sin barra secundaria, carpeta fijada ni acceso a texto nuevo.
+- Conversor offline ampliado a ocho categorías con factores Android, incluidas área, volumen, velocidad, tiempo y combustible (recíproco con cero inválido). Sin historial ni lectura del anfitrión.
+- Configuración IA: contadores de bytes/tokens/fragmentos y deadline lógico; el acuse de la sesión libera su reserva aun tras cancelación. Sin motores, modelos, inferencia, red o proveedores. Precomposición intacta.

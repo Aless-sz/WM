@@ -40,5 +40,31 @@ check("old session cannot deliver, cancel or complete a new generation", next !=
 check("matching ordinary completion is accepted once", lifecycle.finish(next) == .accepted
       && lifecycle.finish(next) == .stale && lifecycle.state == .idle)
 
+let limits = WMAIExecutionLimits(maxElapsedMs: 10, maxBytes: 3, maxChunks: 2)!
+check("rejects unbounded execution settings", WMAIExecutionLimits(maxElapsedMs: Int.max, maxBytes: 3, maxChunks: 2) == nil
+      && WMAIExecutionLimits(maxElapsedMs: 10, maxBytes: 0, maxChunks: 2) == nil)
+let budgeted = lifecycle.start(good, limits: limits)!
+check("reserves memory while the owner can run", lifecycle.reservedBytes == good.memory.estimatedBytes)
+check("matching chunk metadata can use the last token and byte exactly",
+      lifecycle.admitChunk(for: budgeted, bytes: 1, tokens: 14, elapsedMs: 1)
+      && lifecycle.admitChunk(for: budgeted, bytes: 2, tokens: 2, elapsedMs: 2))
+check("excess chunks trigger drain, do not release resources early",
+      !lifecycle.admitChunk(for: budgeted, bytes: 1, tokens: 0, elapsedMs: 3)
+      && lifecycle.reservedBytes == good.memory.estimatedBytes && lifecycle.state == .draining(budgeted))
+check("matching acknowledgement finally releases the reservation",
+      lifecycle.finish(budgeted) == .cancelled && lifecycle.reservedBytes == 0)
+let expiring = lifecycle.start(good, limits: limits)!
+check("silent worker reaches deadline without a callback", lifecycle.checkDeadline(for: expiring, elapsedMs: 9)
+      && !lifecycle.checkDeadline(for: expiring, elapsedMs: 10) && lifecycle.state == .draining(expiring))
+_ = lifecycle.finish(expiring)
+let bounded = lifecycle.start(good, limits: limits)!
+check("stale counters cannot revoke a newer lease", !lifecycle.admitChunk(for: expiring, bytes: Int.max, tokens: Int.max, elapsedMs: -1)
+      && lifecycle.acceptsResult(for: bounded))
+check("oversized counters cannot overflow", !lifecycle.admitChunk(for: bounded, bytes: Int.max, tokens: Int.max, elapsedMs: 1)
+      && lifecycle.state == .draining(bounded))
+_ = lifecycle.finish(bounded)
+let reversed = lifecycle.start(good, limits: limits)!
+check("invalid monotonic time cannot extend a lease", lifecycle.checkDeadline(for: reversed, elapsedMs: 3)
+      && !lifecycle.admitChunk(for: reversed, bytes: 1, tokens: 1, elapsedMs: 2))
 print("App AI session policy: \(total - failures)/\(total) passed; \(failures) failed")
 if failures > 0 { exit(1) }

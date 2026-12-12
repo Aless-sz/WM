@@ -85,6 +85,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var draggingSpace = false
     private var cursorDrag = true
     private var toolbarOrder = WMToolbarOrder()
+    private var toolboxFolder = WMToolboxFolder()
+    private enum ToolboxFolderPanel { case collapsed, expanded, editing }
+    private var toolboxFolderPanel: ToolboxFolderPanel = .collapsed
+    private var toolboxFolderDraft: Set<WMToolboxOrder.Item> = []
     private var toolboxOrder = WMToolboxOrder()
     private var swipeToHide = true
     private var toolbarSwipeAction = WMToolbarSwipeAction.hide
@@ -125,6 +129,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(language.rawValue, forKey: "wm.keyboardLanguage")
         prefs.set(toolbarOrder.order.map { $0.rawValue }, forKey: "wm.toolbarOrder")
         prefs.set(toolboxOrder.stored, forKey: "wm.toolboxOrder")
+        prefs.set(toolboxFolder.stored, forKey: "wm.toolboxFolder")
         prefs.set(toolbarOrder.active.map { $0.rawValue }, forKey: "wm.toolbarEnabled")
         prefs.set(swipeToHide, forKey: "wm.swipeToHide")
         prefs.set(toolbarSwipeAction.rawValue, forKey: "wm.toolbarSwipeDown")
@@ -235,6 +240,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         cursorDrag = prefs.bool(forKey: "wm.cursorDrag")
         alternateHoldTiming = WMAlternateHoldTiming.restore(prefs.object(forKey: "wm.alternateHoldTiming") as? Int)
         toolboxOrder = WMToolboxOrder(stored: prefs.stringArray(forKey: "wm.toolboxOrder"))
+        toolboxFolder = WMToolboxFolder(stored: prefs.stringArray(forKey: "wm.toolboxFolder"))
         toolbarOrder = WMToolbarOrder(order: prefs.stringArray(forKey: "wm.toolbarOrder"),
                                       enabled: prefs.stringArray(forKey: "wm.toolbarEnabled"),
                                       legacyCursor: prefs.bool(forKey: "wm.toolbarCursorArrows"))
@@ -398,6 +404,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         cancelPersonalEntriesForHostChange()
         super.viewWillDisappear(animated)
         toolbarSwipe?.isEnabled = false
+        resetToolboxFolderPanel()
         clearVisualCode()
         panelReveal.cancel()
         renderedPanel = nil
@@ -885,6 +892,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             let fromTool = self.settingsPanel == .toolboxCalculator || self.settingsPanel == .toolboxCursor || self.settingsPanel == .toolboxOrder || self.settingsPanel == .toolboxPersonal
             if self.settingsPanel == .toolboxPersonal { self.closePersonalEntries() }
             if self.settingsPanel == .visualCode { self.clearVisualCode() }
+            if self.settingsPanel == .toolbox { self.resetToolboxFolderPanel() }
             if !nested || self.settingsPanel == .toolbox { self.showingSettings.toggle() }
             self.confirmingToolbarReset = false
             self.settingsScroll = nil
@@ -1255,11 +1263,19 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             addSettingsScroll([toolboxRow([left, right]), toolboxRow([wordLeft, wordRight])], offset: offset)
             return
         }
-        var tools: [UIView] = toolboxOrder.visible(ordinaryField: allowsEmoji).map { item in
+        let ordinary = allowsEmoji
+        let visible = toolboxOrder.visible(ordinaryField: ordinary)
+        if !ordinary { resetToolboxFolderPanel() }
+        if settingsPanel == .toolbox, ordinary, toolboxFolderPanel == .editing {
+            renderToolboxFolderEditor(offset: offset)
+            return
+        }
+        func tile(_ item: WMToolboxOrder.Item) -> UIView {
             switch item {
             case .emoji:
                 return toolboxTile(item.title, icon: "face.smiling", id: item.rawValue) { [weak self] in
                     guard let self, self.allowsEmoji else { return }
+                    self.resetToolboxFolderPanel()
                     self.settingsPanel = .root
                     self.showingSettings = false
                     self.showingEmoji = true
@@ -1279,6 +1295,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             case .symbols:
                 return toolboxTile(item.title, icon: "number", id: item.rawValue) { [weak self] in
                     guard let self else { return }
+                    self.resetToolboxFolderPanel()
                     self.settingsPanel = .root
                     self.showingSettings = false
                     self.symbols = true
@@ -1286,6 +1303,30 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                     self.render()
                 }
             }
+        }
+        var tools: [UIView] = []
+        for cell in toolboxFolder.cells(visible: visible, ordinaryField: ordinary) {
+            switch cell {
+            case let .tool(item):
+                tools.append(tile(item))
+            case let .folder(members):
+                let expanded = toolboxFolderPanel == .expanded
+                tools.append(toolboxTile(expanded ? "Cerrar carpeta" : "Abrir carpeta", icon: "folder", id: "folder.open") { [weak self] in
+                    guard let self, self.settingsPanel == .toolbox, self.allowsEmoji else { return }
+                    self.toolboxFolderPanel = self.toolboxFolderPanel == .expanded ? .collapsed : .expanded
+                    self.render()
+                })
+                if expanded { tools += members.map(tile) }
+            }
+        }
+        if settingsPanel == .toolbox, ordinary {
+            tools.append(toolboxTile("Editar carpeta", icon: "folder.badge.plus", id: "folder.edit") { [weak self] in
+                guard let self, self.settingsPanel == .toolbox, self.allowsEmoji else { return }
+                self.toolboxFolderDraft = Set(self.toolboxFolder.members)
+                self.toolboxFolderPanel = .editing
+                self.settingsScroll = nil
+                self.render()
+            })
         }
         if allowsPersonalEntries {
             tools.append(toolboxTile("Entradas personales", icon: "book.closed", id: "personal") { [weak self] in
@@ -1302,6 +1343,57 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             let slice = Array(tools[index..<min(index + 3, tools.count)])
             return toolboxRow(slice + (slice.count..<3).map { _ in UIView() })
         }
+        addSettingsScroll(rows, offset: offset)
+    }
+
+    private func resetToolboxFolderPanel() {
+        toolboxFolderPanel = .collapsed
+        toolboxFolderDraft = []
+    }
+
+    private func renderToolboxFolderEditor(offset: CGPoint?) {
+        func action(_ title: String, _ id: String, _ work: @escaping (KeyboardViewController) -> Void) -> UIButton {
+            button(title, identifier: "wm.k.toolbox.folder." + id) { [weak self] in
+                guard let self, self.settingsPanel == .toolbox, self.toolboxFolderPanel == .editing,
+                      self.allowsEmoji, self.view.window != nil else { return }
+                work(self)
+            }
+        }
+        let members = toolboxOrder.items
+        var rows: [UIView] = members.map { item in
+            let included = toolboxFolderDraft.contains(item)
+            let control = action((included ? "Quitar " : "Añadir ") + item.title, "member." + item.rawValue) { keyboard in
+                if !keyboard.toolboxFolderDraft.insert(item).inserted { keyboard.toolboxFolderDraft.remove(item) }
+                keyboard.render()
+            }
+            if included { control.accessibilityTraits.insert(.selected) }
+            return control
+        }
+        let save = action("Guardar carpeta", "save") { keyboard in
+            let selected = members.filter { keyboard.toolboxFolderDraft.contains($0) }
+            guard selected.count >= 2 else { return }
+            keyboard.toolboxFolder = WMToolboxFolder(stored: selected.map(\.rawValue))
+            keyboard.persist()
+            keyboard.resetToolboxFolderPanel()
+            keyboard.settingsScroll = nil
+            keyboard.render()
+        }
+        save.isEnabled = toolboxFolderDraft.count >= 2
+        rows.append(save)
+        if !toolboxFolder.members.isEmpty {
+            rows.append(action("Disolver carpeta", "dissolve") { keyboard in
+                keyboard.toolboxFolder = WMToolboxFolder()
+                keyboard.persist()
+                keyboard.resetToolboxFolderPanel()
+                keyboard.settingsScroll = nil
+                keyboard.render()
+            })
+        }
+        rows.append(action("Cancelar", "cancel") { keyboard in
+            keyboard.resetToolboxFolderPanel()
+            keyboard.settingsScroll = nil
+            keyboard.render()
+        })
         addSettingsScroll(rows, offset: offset)
     }
 
@@ -1750,6 +1842,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     private func openSettingsPanel(_ panel: SettingsPanel) {
         settingsScroll = nil
+        if panel != .toolbox { resetToolboxFolderPanel() }
         settingsPanel = panel
         render()
     }

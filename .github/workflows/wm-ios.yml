@@ -43,11 +43,15 @@ jobs:
             exit 1
           fi
           grep -Fq 'AI test doubles are restricted to the Linux Debug policy suite.' "$ai_fence_log"
-          swiftc -frontend -parse Keyboard/KeyboardViewController.swift Keyboard/WMEmojiPanel.swift Keyboard/WMThemeGallery.swift Keyboard/WMNativeGlide.swift Keyboard/WMGlideGesture.swift Keyboard/WMAlternatesPopup.swift Keyboard/WMPanelReveal.swift Keyboard/WMToolbarSwipeGesture.swift Keyboard/WMKeyboardCalculatorView.swift App/WMAlessApp.swift App/WMSettingsHome.swift App/WMDraftLayoutView.swift App/WMLocalUnitConverterView.swift App/WMInformationViews.swift App/WMQuickCalcView.swift App/WMUnicodeInspectorView.swift App/WMPersonalEntriesView.swift App/WMAppearanceTransferView.swift UITests/WMKeyboardExtensionTests.swift UITests/WMKeyboardTestPanelTests.swift
+          swiftc -frontend -parse Keyboard/KeyboardViewController.swift Keyboard/WMEmojiPanel.swift Keyboard/WMThemeGallery.swift Keyboard/WMNativeGlide.swift Keyboard/WMGlideGesture.swift Keyboard/WMAlternatesPopup.swift Keyboard/WMPanelReveal.swift Keyboard/WMToolbarSwipeGesture.swift Keyboard/WMKeyboardCalculatorView.swift App/WMAlessApp.swift App/WMSettingsHome.swift App/WMDraftLayoutView.swift App/WMDraftSymbolsView.swift App/WMLocalUnitConverterView.swift App/WMInformationViews.swift App/WMQuickCalcView.swift App/WMUnicodeInspectorView.swift App/WMPersonalEntriesView.swift App/WMAppearanceTransferView.swift UITests/WMKeyboardExtensionTests.swift UITests/WMKeyboardTestPanelTests.swift
           swiftc -swift-version 5 -D DEBUG -D WM_AI_TEST_DOUBLES Keyboard/WMEditingPolicy.swift Keyboard/WMSuggestionPolicy.swift Keyboard/WMThemeMode.swift Keyboard/WMVisualCodeStore.swift Keyboard/WMSpaceCursor.swift Keyboard/WMToolbarOrder.swift Keyboard/WMKeyboardDimensions.swift Keyboard/WMKeyboardLanguage.swift Keyboard/WMGlideSession.swift Keyboard/WMAlternatePlacement.swift Keyboard/WMToolboxWordCursor.swift Keyboard/WMEmojiCatalog.swift Keyboard/WMEmojiSearch.swift Keyboard/WMToolboxOrder.swift App/WMAIPrototype.swift App/WMAIMemoryBudget.swift App/WMQuickCalc.swift App/WMUnicodeInspector.swift App/WMPersonalEntries.swift App/WMAppearanceTransfer.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
           "$RUNNER_TEMP/wm-policy-tests"
           swiftc -swift-version 5 App/WMDraftLayout.swift Tests/LayoutDraft/main.swift -o "$RUNNER_TEMP/wm-layout-draft-tests"
           "$RUNNER_TEMP/wm-layout-draft-tests" ../app/src/main/assets/layouts/es_latam.wmlayout.json
+          swiftc -swift-version 5 Keyboard/WMSuggestionPolicy.swift Keyboard/WMKeyboardLanguage.swift App/WMDraftSymbols.swift Tests/DraftSymbols/main.swift -o "$RUNNER_TEMP/wm-draft-symbol-tests"
+          "$RUNNER_TEMP/wm-draft-symbol-tests"
+          swiftc -swift-version 5 Keyboard/WMToolboxOrder.swift Keyboard/WMToolboxFolder.swift Tests/ToolboxFolder/main.swift -o "$RUNNER_TEMP/wm-toolbox-folder-tests"
+          "$RUNNER_TEMP/wm-toolbox-folder-tests"
           swiftc -swift-version 5 App/WMLocalUnitConverter.swift Tests/UnitConverter/main.swift -o "$RUNNER_TEMP/wm-unit-converter-tests"
           "$RUNNER_TEMP/wm-unit-converter-tests"
           swiftc -swift-version 5 App/WMAIMemoryBudget.swift App/WMAISessionPlanning.swift Tests/AISession/main.swift -o "$RUNNER_TEMP/wm-ai-session-tests"

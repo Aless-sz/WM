@@ -1,0 +1,45 @@
+import Foundation
+
+var total = 0
+var failed = 0
+func check(_ name: String, _ condition: @autoclosure () -> Bool) {
+    total += 1
+    if condition() { print("PASS: \(name)") }
+    else { failed += 1; print("FAIL: \(name)") }
+}
+
+var draft = WMDraftSymbols()
+let leading = WMDraftSymbols.Address(layer: .numbers, row: 0, column: 0)
+let firstSymbol = WMDraftSymbols.Address(layer: .symbols, row: 0, column: 0)
+check("numbers preserve pinned labels and alternate characters",
+      draft.rows(for: .numbers) == [WMKeyboardLanguage.digitRow]
+      && draft.key(at: leading)?.holds == ["!", "¹", "₁"])
+check("primary page preserves hidden filler holds",
+      draft.rows(for: .symbols) == WMKeyboardLanguage.esLatam.symbolGrid(extended: false, numberRow: false)
+      && draft.key(at: firstSymbol)?.holds.first == "=")
+check("extended page follows the Android-derived LatAm rows, including euro and arrows",
+      draft.rows(for: .special) == WMKeyboardLanguage.esLatam.symbolGrid(extended: true, numberRow: false)
+      && draft.rows(for: .special).flatMap { $0 }.contains { $0.title == "€" }
+      && draft.rows(for: .special).flatMap { $0.holds }.contains("←"))
+let before = draft.revision
+try! draft.setAlternates(["ñ", "e\u{0301}"], at: leading, expecting: before)
+check("only the selected layer is edited and graphemes are normalized",
+      draft.key(at: leading)?.holds == ["ñ", "é"]
+      && draft.key(at: leading)?.holds.last?.utf8.count == 2
+      && draft.key(at: firstSymbol)?.holds.first == "=")
+let edited = draft.revision
+check("rejects stale edits without mutation",
+      (try? draft.setAlternates([], at: leading, expecting: before)) == nil && draft.revision == edited)
+let invalid = WMDraftSymbols.Address(layer: .numbers, row: 1, column: 0)
+check("rejects invalid addresses and malformed or duplicate alternates",
+      (try? draft.setAlternates(["@"], at: invalid, expecting: edited)) == nil
+      && [[" "], ["x\n"], ["é", "e\u{0301}"], ["1"], ["ab"], Array(repeating: "a", count: 13)].allSatisfy {
+          (try? draft.setAlternates($0, at: leading, expecting: edited)) == nil
+      } && draft.revision == edited)
+draft.reset(.numbers)
+check("restore returns the original without changing another layer",
+      draft.key(at: leading)?.holds == ["!", "¹", "₁"]
+      && draft.key(at: firstSymbol)?.holds.first == "="
+      && draft.revision != edited)
+print("Draft symbol layers: \(total - failed)/\(total) passed; \(failed) failed")
+if failed > 0 { exit(1) }

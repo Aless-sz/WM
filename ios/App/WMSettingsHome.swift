@@ -282,7 +282,7 @@ private struct WMSettingsToolsView: View {
                 }
                 WMSettingsGroupRow(position: .middle) {
                     NavigationLink { WMLocalUnitConverterView() } label: {
-                        WMSettingsRow(title: "Convertir unidades", subtitle: "Longitud, masa y temperatura sin conexión",
+                        WMSettingsRow(title: "Convertir unidades", subtitle: "Ocho categorías sin conexión",
                                       symbol: "ruler", accent: WMSettingsPalette.green, navigates: true)
                     }
                     .buttonStyle(.plain)

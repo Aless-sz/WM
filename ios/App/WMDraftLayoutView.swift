@@ -89,6 +89,7 @@ struct WMDraftLayoutView: View {
                         .accessibilityIdentifier("wm.layout-draft.original")
                 }
             }
+            WMDraftSymbolsView()
         }
         .navigationTitle("Editor de layout")
         .navigationBarTitleDisplayMode(.inline)

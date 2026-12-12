@@ -16,6 +16,8 @@ targets:
         excludes: [Info.plist, Fonts]
       - path: App/Fonts
         buildPhase: resources
+      - path: Keyboard/WMKeyboardLanguage.swift
+      - path: Keyboard/WMSuggestionPolicy.swift
       - path: ../app/src/main/assets/layouts/es_latam.wmlayout.json
         buildPhase: resources
     settings:
