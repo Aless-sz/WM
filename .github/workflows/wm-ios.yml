@@ -43,6 +43,20 @@ jobs:
           swiftc -frontend -parse Keyboard/KeyboardViewController.swift Keyboard/WMEmojiPanel.swift Keyboard/WMThemeGallery.swift Keyboard/WMNativeGlide.swift Keyboard/WMGlideGesture.swift Keyboard/WMAlternatesPopup.swift Keyboard/WMPanelReveal.swift Keyboard/WMKeyboardCalculatorView.swift App/WMAlessApp.swift App/WMSettingsHome.swift App/WMInformationViews.swift App/WMQuickCalcView.swift App/WMUnicodeInspectorView.swift App/WMPersonalEntriesView.swift App/WMAppearanceTransferView.swift UITests/WMKeyboardExtensionTests.swift UITests/WMKeyboardTestPanelTests.swift
           swiftc -swift-version 5 -D DEBUG -D WM_AI_TEST_DOUBLES Keyboard/WMEditingPolicy.swift Keyboard/WMSuggestionPolicy.swift Keyboard/WMThemeMode.swift Keyboard/WMSpaceCursor.swift Keyboard/WMToolbarOrder.swift Keyboard/WMKeyboardDimensions.swift Keyboard/WMKeyboardLanguage.swift Keyboard/WMGlideSession.swift Keyboard/WMAlternatePlacement.swift Keyboard/WMToolboxWordCursor.swift Keyboard/WMEmojiCatalog.swift Keyboard/WMEmojiSearch.swift Keyboard/WMToolboxOrder.swift App/WMAIPrototype.swift App/WMQuickCalc.swift App/WMUnicodeInspector.swift App/WMPersonalEntries.swift App/WMAppearanceTransfer.swift Tests/main.swift -o "$RUNNER_TEMP/wm-policy-tests"
           "$RUNNER_TEMP/wm-policy-tests"
+          precomposition=Tests/Precomposition/TransientPrecompositionTests.swift
+          precomposition_fence_log="$RUNNER_TEMP/wm-precomposition-fence.log"
+          if swiftc -typecheck -parse-as-library -D WM_PRECOMPOSITION_TESTS "$precomposition" >"$precomposition_fence_log" 2>&1; then
+            echo "::error::Precomposition fixture compiled outside Debug"
+            exit 1
+          fi
+          grep -Fq 'The transient precomposition fixture is restricted to the Linux Debug tests.' "$precomposition_fence_log"
+          if swiftc -typecheck -parse-as-library -D DEBUG "$precomposition" >"$precomposition_fence_log" 2>&1; then
+            echo "::error::Precomposition fixture compiled without its explicit flag"
+            exit 1
+          fi
+          grep -Fq 'The transient precomposition fixture is restricted to the Linux Debug tests.' "$precomposition_fence_log"
+          swiftc -swift-version 5 -parse-as-library -D DEBUG -D WM_PRECOMPOSITION_TESTS "$precomposition" -o "$RUNNER_TEMP/wm-precomposition-tests"
+          "$RUNNER_TEMP/wm-precomposition-tests"
 
   simulator:
     if: ${{ !contains(github.event.head_commit.message, '[wm-writing-only]') && !contains(github.event.head_commit.message, '[wm-toolbar-check]') && !contains(github.event.head_commit.message, '[wm-capture-retest]') }}

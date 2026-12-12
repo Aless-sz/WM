@@ -240,6 +240,7 @@ unsafe fn ffi_query(
 
 const GLIDE_MAX_POINTS: usize = 128;
 const GLIDE_MAX_KEYS: usize = 40;
+const GLIDE_MAX_CENTERS: usize = 27;
 const GLIDE_MAX_MS: u32 = 8_000;
 
 #[repr(C)]
@@ -274,30 +275,38 @@ fn glide_geometry(
     {
         return Err(INVALID);
     }
-    let mut xs = Vec::<f32>::new();
-    let mut ys = Vec::<f32>::new();
-    let mut codes = Vec::<(i32, i32)>::with_capacity(keys.len());
-    for key in keys {
+    // Reject malformed geometry before allocating the decoder's owned map.
+    // Preserve first-seen centres and alias tolerance when assigning key IDs.
+    let mut centers = [(0.0_f32, 0.0_f32); GLIDE_MAX_CENTERS];
+    let mut center_count = 0;
+    let mut codes = [(0_i32, 0_i32); GLIDE_MAX_KEYS];
+    for (key, slot) in keys.iter().zip(&mut codes) {
         if !matches!(char::from_u32(key.code_point), Some('a'..='z' | 'á' | 'é' | 'í' | 'ó' | 'ú' | 'ü' | 'ñ'))
             || !is_coord(key.x) || !is_coord(key.y)
         {
             return Err(INVALID);
         }
         let (x, y) = (key.x / key_width, key.y / key_width);
-        let index = xs.iter().zip(&ys).position(|(&old_x, &old_y)| {
+        let index = match centers[..center_count].iter().position(|&(old_x, old_y)| {
             (old_x - x).abs() <= 1e-3 && (old_y - y).abs() <= 1e-3
-        }).unwrap_or_else(|| {
-            let index = xs.len();
-            xs.push(x);
-            ys.push(y);
-            index
-        });
-        codes.push((key.code_point as i32, index as i32));
+        }) {
+            Some(index) => index,
+            None => {
+                if center_count == GLIDE_MAX_CENTERS { return Err(INVALID); }
+                let index = center_count;
+                centers[index] = (x, y);
+                center_count += 1;
+                index
+            }
+        };
+        *slot = (key.code_point as i32, index as i32);
     }
-    if !(3..=27).contains(&xs.len()) { return Err(INVALID); }
+    if center_count < 3 { return Err(INVALID); }
+    let codes = &mut codes[..keys.len()];
     codes.sort_unstable_by_key(|(cp, _)| *cp);
     if codes.windows(2).any(|pair| pair[0].0 == pair[1].0) { return Err(INVALID); }
-    let (code_points, key_of): (Vec<i32>, Vec<i32>) = codes.into_iter().unzip();
+    let (xs, ys): (Vec<f32>, Vec<f32>) = centers[..center_count].iter().copied().unzip();
+    let (code_points, key_of): (Vec<i32>, Vec<i32>) = codes.iter().copied().unzip();
     Ok(KeyMap::new(xs, ys, code_points, key_of))
 }
 
@@ -422,6 +431,97 @@ mod tests {
         }
     }
 
+    fn legacy_glide_geometry(
+        points: &[WmIosGlidePoint], keys: &[WmIosGlideKey], key_width: f32,
+    ) -> Result<KeyMap, i32> {
+        if !(3..=GLIDE_MAX_POINTS).contains(&points.len())
+            || !(3..=GLIDE_MAX_KEYS).contains(&keys.len())
+            || !(8.0..=200.0).contains(&key_width)
+        {
+            return Err(INVALID);
+        }
+        let is_coord = |n: f32| n.is_finite() && n.abs() <= 64.0 * key_width;
+        if points[0].t_ms != 0 || points[points.len() - 1].t_ms > GLIDE_MAX_MS
+            || points.iter().any(|p| !is_coord(p.x) || !is_coord(p.y))
+            || points.windows(2).any(|p| p[0].t_ms > p[1].t_ms)
+        {
+            return Err(INVALID);
+        }
+        let mut xs = Vec::<f32>::new();
+        let mut ys = Vec::<f32>::new();
+        let mut codes = Vec::<(i32, i32)>::with_capacity(keys.len());
+        for key in keys {
+            if !matches!(char::from_u32(key.code_point), Some('a'..='z' | 'á' | 'é' | 'í' | 'ó' | 'ú' | 'ü' | 'ñ'))
+                || !is_coord(key.x) || !is_coord(key.y)
+            {
+                return Err(INVALID);
+            }
+            let (x, y) = (key.x / key_width, key.y / key_width);
+            let index = xs.iter().zip(&ys).position(|(&old_x, &old_y)| {
+                (old_x - x).abs() <= 1e-3 && (old_y - y).abs() <= 1e-3
+            }).unwrap_or_else(|| {
+                let index = xs.len();
+                xs.push(x);
+                ys.push(y);
+                index
+            });
+            codes.push((key.code_point as i32, index as i32));
+        }
+        if !(3..=27).contains(&xs.len()) { return Err(INVALID); }
+        codes.sort_unstable_by_key(|(cp, _)| *cp);
+        if codes.windows(2).any(|pair| pair[0].0 == pair[1].0) { return Err(INVALID); }
+        let (code_points, key_of): (Vec<i32>, Vec<i32>) = codes.into_iter().unzip();
+        Ok(KeyMap::new(xs, ys, code_points, key_of))
+    }
+
+    #[test]
+    fn glide_geometry_stack_staging_matches_legacy_map() {
+        let default = glide_grid();
+        let stroke = glide_stroke(&default, "mañana");
+        let mut reversed = default.clone();
+        reversed.reverse();
+        let mut reordered = default.clone();
+        reordered.rotate_left(14);
+        let mut near_alias = default.clone();
+        near_alias[27].x += 0.02; // 0.0005 key widths, still an alias
+        let mut far_alias = default.clone();
+        far_alias[27].x += 0.08; // 0.002 key widths, a 28th centre is rejected
+        let mut duplicate = default.clone();
+        duplicate[27].code_point = duplicate[0].code_point;
+        let mut duplicate_at_capacity = default.clone();
+        duplicate_at_capacity.resize(GLIDE_MAX_KEYS, default[0]);
+        for (name, keys, valid) in [
+            ("default", default, true), ("reversed", reversed, true),
+            ("reordered", reordered, true), ("near alias", near_alias, true),
+            ("far alias", far_alias, false), ("duplicate", duplicate, false),
+            ("at input capacity", duplicate_at_capacity, false),
+        ] {
+            let old = legacy_glide_geometry(&stroke, &keys, 40.0);
+            let new = glide_geometry(&stroke, &keys, 40.0);
+            assert_eq!(old.is_ok(), valid, "{name}");
+            match (old, new) {
+                (Err(a), Err(b)) => assert_eq!(a, b, "{name}"),
+                (Ok(a), Ok(b)) => {
+                    let bits = |xs: &[f32]| xs.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+                    assert_eq!(bits(&a.key_x), bits(&b.key_x), "{name}");
+                    assert_eq!(bits(&a.key_y), bits(&b.key_y), "{name}");
+                    for cp in 'a'..='z' {
+                        assert_eq!(a.key_index(cp as i32), b.key_index(cp as i32), "{name}");
+                    }
+                    for cp in ['á', 'é', 'í', 'ó', 'ú', 'ü', 'ñ', 'Á', 'Ñ', '0'] {
+                        assert_eq!(a.key_index(cp as i32), b.key_index(cp as i32), "{name}");
+                    }
+                    for from in 0..a.key_count() {
+                        for to in 0..a.key_count() {
+                            assert_eq!(a.distance(from, to).to_bits(), b.distance(from, to).to_bits(), "{name}");
+                        }
+                    }
+                }
+                _ => panic!("mismatched validation: {name}"),
+            }
+        }
+    }
+
     #[test]
     fn glide_stack_path_and_output_match_previous_vec_version() {
         let keys = glide_grid();
@@ -433,7 +533,7 @@ mod tests {
                     let final_point = *stroke.last().unwrap();
                     stroke.resize(GLIDE_MAX_POINTS, final_point);
                 }
-                let map = glide_geometry(&stroke, &keys, 40.0).unwrap();
+                let map = legacy_glide_geometry(&stroke, &keys, 40.0).unwrap();
                 let heap_path: Vec<_> = stroke.iter().map(|p| Point {
                     x: p.x, y: p.y, t: i64::from(p.t_ms),
                 }).collect();
