@@ -271,3 +271,141 @@ struct WMThemePressedOverrides {
         choices[role] = next == .preset ? nil : next
     }
 }
+
+/// Flat theme families also available to the UIKit-free visual wire codec.
+enum WMThemePreset: String, CaseIterable {
+    case automatic, ocean, snow, forest, sunset, berry, mint, rose, sand, pitchBlack, allBlack
+}
+
+/// Wire v1 only permits an existing visual preset, six optional opaque RGBs,
+/// and five optional corner radii. It has no persistence or application API.
+struct WMVisualPresetCode: Equatable {
+    static let characterCount = 40
+
+    // Wire ordering is fixed; do not infer it from CaseIterable or UI ordering.
+    private static let families: [WMThemePreset] = [
+        .automatic, .ocean, .snow, .forest, .sunset, .berry, .mint, .rose, .sand, .pitchBlack, .allBlack
+    ]
+    private static let colorRoles: [WMThemeColorRole] = [.board, .letters, .modifiers, .space, .enter, .toolbar]
+    private static let shapeRoles: [WMThemeShapeRole] = [.key, .modifier, .action, .tool, .popup]
+    private static let radiusSteps = [0, 4, 8, 12, 16, 18]
+    private static let alphabet = Array("23456789ABCDEFGHJKLMNPQRSTUVWXYZ".utf8)
+    private static let version: UInt8 = 1
+
+    let family: WMThemePreset
+    let colors: [WMThemeColorRole: WMThemeRGB]
+    let radii: [WMThemeShapeRole: Int]
+
+    init?(family: WMThemePreset, colors: [WMThemeColorRole: WMThemeRGB],
+          radii: [WMThemeShapeRole: Int]) {
+        guard Self.families.contains(family),
+              colors.keys.allSatisfy(Self.colorRoles.contains),
+              radii.allSatisfy({ Self.shapeRoles.contains($0.key) && Self.radiusSteps.contains($0.value)
+                  && WMThemeShapeOverrides.steps.contains($0.value) }) else { return nil }
+        self.family = family
+        self.colors = colors
+        self.radii = radii
+    }
+
+    /// Construct only a preview model on decode. A later, independent UI must
+    /// explicitly confirm before applying it in its own sandbox.
+    init?(code: String) {
+        let glyphs = Array(code.utf8.prefix(Self.characterCount + 1))
+        guard glyphs.count == Self.characterCount else { return nil }
+
+        var packet: [UInt8] = []
+        packet.reserveCapacity(25)
+        var pending: UInt16 = 0
+        var bits = 0
+        for glyph in glyphs {
+            guard let symbol = Self.alphabet.firstIndex(of: glyph) else { return nil }
+            pending = (pending << 5) | UInt16(symbol)
+            bits += 5
+            if bits >= 8 {
+                bits -= 8
+                packet.append(UInt8(pending >> bits))
+                pending &= (1 << bits) - 1
+            }
+        }
+
+        guard bits == 0, packet.count == 25,
+              packet[0] == Self.version, Self.families.indices.contains(Int(packet[1])),
+              packet[2] & 0xC0 == 0, packet[21] & 0x80 == 0,
+              Self.checksum(packet.prefix(23)) == (UInt16(packet[23]) << 8 | UInt16(packet[24]))
+        else { return nil }
+
+        var colors: [WMThemeColorRole: WMThemeRGB] = [:]
+        for (index, role) in Self.colorRoles.enumerated() {
+            let start = 3 + index * 3
+            if packet[2] & (1 << index) != 0 {
+                colors[role] = WMThemeRGB(red: packet[start], green: packet[start + 1], blue: packet[start + 2])
+            } else if packet[start...(start + 2)].contains(where: { $0 != 0 }) {
+                return nil // Disallow hidden bytes for inherited color roles.
+            }
+        }
+
+        let shapeBits = UInt16(packet[21]) << 8 | UInt16(packet[22])
+        var radii: [WMThemeShapeRole: Int] = [:]
+        for (index, role) in Self.shapeRoles.enumerated() {
+            let step = Int((shapeBits >> (index * 3)) & 7)
+            if step != 0 {
+                guard Self.radiusSteps.indices.contains(step - 1) else { return nil }
+                radii[role] = Self.radiusSteps[step - 1]
+            }
+        }
+        self.init(family: Self.families[Int(packet[1])], colors: colors, radii: radii)
+    }
+
+    var code: String {
+        // The initializer validates these indices; every emitted code is canonical.
+        var packet: [UInt8] = [Self.version, UInt8(Self.families.firstIndex(of: family)!), 0]
+        for (index, role) in Self.colorRoles.enumerated() {
+            if let rgb = colors[role] {
+                packet[2] |= 1 << index
+                packet += [rgb.red, rgb.green, rgb.blue]
+            } else {
+                packet += [0, 0, 0]
+            }
+        }
+
+        var shapeBits: UInt16 = 0
+        for (index, role) in Self.shapeRoles.enumerated() {
+            if let radius = radii[role] {
+                let step = Self.radiusSteps.firstIndex(of: radius)! + 1
+                shapeBits |= UInt16(step) << (index * 3)
+            }
+        }
+        packet += [UInt8(shapeBits >> 8), UInt8(truncatingIfNeeded: shapeBits)]
+        let crc = Self.checksum(packet[...])
+        packet += [UInt8(crc >> 8), UInt8(truncatingIfNeeded: crc)]
+
+        var glyphs: [UInt8] = []
+        glyphs.reserveCapacity(Self.characterCount)
+        var pending: UInt16 = 0
+        var bits = 0
+        for byte in packet {
+            pending = (pending << 8) | UInt16(byte)
+            bits += 8
+            while bits >= 5 {
+                bits -= 5
+                glyphs.append(Self.alphabet[Int((pending >> bits) & 31)])
+            }
+            pending &= (1 << bits) - 1
+        }
+        return String(decoding: glyphs, as: UTF8.self)
+    }
+
+    /// CRC-16/CCITT-FALSE, for typing mistakes only (not authentication).
+    private static func checksum(_ bytes: ArraySlice<UInt8>) -> UInt16 {
+        var crc: UInt16 = 0xFFFF
+        for byte in bytes {
+            crc ^= UInt16(byte) << 8
+            for _ in 0..<8 {
+                let highBitSet = crc & 0x8000 != 0
+                crc <<= 1
+                if highBitSet { crc ^= 0x1021 }
+            }
+        }
+        return crc
+    }
+}

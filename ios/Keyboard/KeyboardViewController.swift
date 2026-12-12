@@ -266,7 +266,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         glide?.isEnabled = glideAllowed
-        if renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji || showingEmoji {
+        if personalPanelNeedsRefresh || renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji || showingEmoji {
+            personalPanelNeedsRefresh = false
             showingEmoji = false
             render()
         } else { refreshSuggestions() }
@@ -279,9 +280,20 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
     #endif
 
+    override func textWillChange(_ textInput: UITextInput?) {
+        cancelPersonalEntriesForHostChange()
+        super.textWillChange(textInput)
+    }
+
+    override func selectionWillChange(_ textInput: UITextInput?) {
+        cancelPersonalEntriesForHostChange()
+        super.selectionWillChange(textInput)
+    }
+
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
-        if cancelPersonalEntriesForHostChange(), isViewLoaded { render(); return }
+        cancelPersonalEntriesForHostChange()
+        if refreshCancelledPersonalPanel() { return }
         guard isViewLoaded, !editingLocally, !draggingSpace else { return }
         alternatesPopup.dismiss()
         invalidateGlide(cancelTouch: true)
@@ -291,7 +303,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     override func selectionDidChange(_ textInput: UITextInput?) {
         super.selectionDidChange(textInput)
-        if cancelPersonalEntriesForHostChange(), isViewLoaded { render(); return }
+        cancelPersonalEntriesForHostChange()
+        if refreshCancelledPersonalPanel() { return }
         guard isViewLoaded, !editingLocally, !draggingSpace else { return }
         alternatesPopup.dismiss()
         invalidateGlide(cancelTouch: true)
@@ -299,14 +312,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
-        if cancelPersonalEntriesForHostChange(), isViewLoaded { render() }
+        cancelPersonalEntriesForHostChange()
+        _ = refreshCancelledPersonalPanel()
         if isViewLoaded { alternatesPopup.dismiss() }
         invalidateGlide(cancelTouch: true)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
+        cancelPersonalEntriesForHostChange()
         super.viewWillDisappear(animated)
-        if cancelPersonalEntriesForHostChange() { render() }
         panelReveal.cancel()
         renderedPanel = nil
         alternatesPopup.dismiss()
@@ -316,7 +330,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         clearSuggestions()
     }
 
-    @objc private func hideKeyboard() { dismissKeyboard() }
+    @objc private func hideKeyboard() {
+        cancelPersonalEntriesForHostChange()
+        dismissKeyboard()
+    }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard gestureRecognizer === hideSwipe else { return true }
@@ -766,7 +783,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             configureSwitchKey(switchKey)
             addTool(switchKey)
         }
-        addTool(button("Ocultar", accessibilityLabel: "Ocultar teclado", identifier: "wm.k.hide", icon: "chevron.down") { [weak self] in self?.dismissKeyboard() })
+        addTool(button("Ocultar", accessibilityLabel: "Ocultar teclado", identifier: "wm.k.hide", icon: "chevron.down") { [weak self] in self?.hideKeyboard() })
         stack.addArrangedSubview(toolbar)
         toolbar.heightAnchor.constraint(equalToConstant: showingSettings ? 36 : 40).isActive = true
         if showingSettings {
@@ -1136,7 +1153,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
 
     // This route does not read surrounding text and never calls deleteBackward.
-    private var personalDocument: UUID?
+    private var personalSession: WMPersonalSessionFence?
+    private var personalPanelNeedsRefresh = false
     private var personalCatalog: WMPersonalEntries?
     private var personalPreviewID: String?
     private var personalDraft: PersonalDraft?
@@ -1170,7 +1188,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
 
     private func closePersonalEntries() {
-        personalDocument = nil
+        personalSession = nil
         personalCatalog = nil
         personalPreviewID = nil
         personalDraft = nil
@@ -1185,14 +1203,27 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         guard settingsPanel == .toolboxPersonal else { return false }
         closePersonalEntries()
         settingsPanel = .toolbox
+        // Redact immediately, including the accessibility subtree. Redraw
+        // only in a did-change/appear callback, not during host transition.
+        settingsScroll?.accessibilityElementsHidden = true
+        settingsScroll?.isHidden = true
         settingsScroll = nil
+        personalPanelNeedsRefresh = true
+        return true
+    }
+
+    private func refreshCancelledPersonalPanel() -> Bool {
+        guard personalPanelNeedsRefresh, isViewLoaded, view.window != nil else { return false }
+        personalPanelNeedsRefresh = false
+        render()
         return true
     }
 
     private func openPersonalEntries() {
-        guard allowsPersonalEntries, let store = personalStore else { return }
+        guard view.window != nil, allowsPersonalEntries, let store = personalStore else { return }
         closePersonalEntries()
-        personalDocument = textDocumentProxy.documentIdentifier
+        personalPanelNeedsRefresh = false
+        personalSession = WMPersonalSessionFence(document: textDocumentProxy.documentIdentifier)
         do { personalCatalog = try store.load() }
         catch {
             personalUnreadable = true
@@ -1201,11 +1232,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         openSettingsPanel(.toolboxPersonal)
     }
 
-    private func personalSessionIsCurrent() -> Bool {
-        guard showingSettings, settingsPanel == .toolboxPersonal, view.window != nil,
-              let document = personalDocument, textDocumentProxy.documentIdentifier == document
+    private func personalSessionIsCurrent(action: UUID? = nil) -> Bool {
+        guard showingSettings, settingsPanel == .toolboxPersonal, let session = personalSession
         else { return false }
-        return allowsPersonalEntries
+        return session.accepts(action ?? session.action,
+            document: textDocumentProxy.documentIdentifier,
+            visible: view.window != nil, normal: allowsPersonalEntries)
     }
 
     private func renderPersonalEntries(offset: CGPoint?) {
@@ -1214,6 +1246,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             addSettingsScroll([personalLabel("Este campo no admite entradas personales.")], offset: nil)
             return
         }
+        personalSession?.renewActions()
         let label = personalLabel
         var rows: [UIView] = [label("Entradas del teclado · no se sincronizan con la app")]
         if let personalStatus { rows.append(label(personalStatus)) }
@@ -1240,7 +1273,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                     let output = entry.phrase ?? entry.key
                     // Rechecked by personalButton, and again before the only host mutation.
                     let proxy = owner.textDocumentProxy
-                    guard proxy.documentIdentifier == owner.personalDocument,
+                    guard owner.personalSessionIsCurrent(),
                           WMPersonalEntries.allowsExplicitUse(normal: owner.allowsPersonalEntries,
                               secure: proxy.isSecureTextEntry, selected: proxy.selectedText)
                     else {
@@ -1321,8 +1354,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     private func personalButton(_ title: String, _ id: String, accessibilityLabel: String? = nil,
                                 _ action: @escaping (KeyboardViewController) -> Void) -> UIButton {
-        button(title, accessibilityLabel: accessibilityLabel, identifier: "wm.k.personal." + id) { [weak self] in
-            guard let self, self.personalSessionIsCurrent() else { return }
+        let issued = personalSession?.action
+        return button(title, accessibilityLabel: accessibilityLabel, identifier: "wm.k.personal." + id) { [weak self] in
+            guard let self, let issued else { return }
+            guard self.personalSessionIsCurrent() else {
+                self.cancelPersonalEntriesForHostChange()
+                _ = self.refreshCancelledPersonalPanel()
+                return
+            }
+            guard self.personalSessionIsCurrent(action: issued) else { return }
             action(self)
         }
     }

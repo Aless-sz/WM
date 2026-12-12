@@ -1,4 +1,4 @@
-# Transferencia visual entre sandboxes · propuesta, no implementada
+# Transferencia visual entre sandboxes · códec v1, sin interfaz
 
 La transferencia JSON de producción pertenece a la **app contenedora**. Incluye cuatro claves de un esquema versionado (versión, modo, contraste y escala de grises), no preferencias de la extensión. Requiere elegir el archivo y confirmar la vista previa. WM rechaza los ítems marcados como ubicuos, pero [isUbiquitousItem de Apple](https://developer.apple.com/documentation/foundation/urlresourcevalues/isubiquitousitem) indica iCloud y su valor puede faltar. [El selector de Apple](https://developer.apple.com/documentation/uikit/providing-access-to-directories) también muestra proveedores de terceros. Un archivo no marcado (aunque esté en caché) no garantiza procedencia local ni uso sin conexión. «En mi iPhone» es una recomendación, no una certificación de WM. No se conservan marcadores ni URLs.
 
@@ -11,3 +11,9 @@ Propuesta gradual:
 3. Linux: fixtures de ida y vuelta, entradas arbitrarias acotadas y fallos que no produzcan escrituras parciales. iOS: en un anfitrión ficticio, verificar que mostrar, editar, aprobar y cancelar el panel no insertan caracteres ni leen el contexto; que importar apariencia en la app no cambia el teclado; y que la misma paleta, radios e iconos renderizan como en Android al ancho del iPhone 14 Pro. Preservar las pruebas independientes de AMOLED, autocorrección y campos privados.
 
 Este diseño no activa la transferencia de la extensión, no cambia entitlements y no ejerce permisos nuevos.
+
+## Primer tramo implementado: código manual v1
+
+`WMVisualPresetCode` (en `ios/Keyboard/WMThemeMode.swift`) codifica 25 bytes en 40 caracteres de un alfabeto ASCII fijo, mayúsculo y sin glifos ambiguos. Lista cerrada: 11 familias, seis roles RGB opacos y cinco radios con valores admitidos por el editor. Distingue heredar de elegir negro o radio 0. Rechaza longitud, caracteres, versión y valores desconocidos, bit reservado, bytes ocultos bajo herencia y CRC incorrecto. El CRC detecta errores de copia, no es firma ni confianza. El código no admite tema con transparencia, texto libre, ajustes de escritura ni datos personales. Validación: código dorado, ida/vuelta de familias y roles, entradas inválidas con CRC correcto y todas las sustituciones de un carácter del código dorado.
+
+Es un modelo puro, no un canal ni una sincronización. **No hay panel que genere, introduzca o aplique códigos en esta revisión**, ni migración automática: el siguiente tramo es diseñar el teclado interno, vista previa, aprobación y guardado atómico dentro de la extensión; luego comprobar que el documento anfitrión queda intacto. El selector JSON de la app no cambia.

@@ -316,6 +316,20 @@ let sizedKeyboard = WMKeyboardDimensions(size: .standard, expandedSpacing: true,
 check("narrow keyboard doesn't lose width for side margins", sizedKeyboard.edgeInset(availableWidth: 320) == 4)
 check("invalid viewport stays at base margin", sizedKeyboard.edgeInset(availableWidth: .infinity) == 4)
 check("roomy keyboard applies selected dimensions", sizedKeyboard.edgeInset(availableWidth: 390) == 10 && sizedKeyboard.columnGap == 7 && sizedKeyboard.rowGap == 8)
+
+let panelBounds = CGRect(x: 0, y: 0, width: 390, height: 220)
+let toolbarPanelStart = WMPanelRevealGeometry.start(in: panelBounds,
+                                                     opener: CGRect(x: 114, y: -44, width: 48, height: 36))
+check("panel reveal pins toolbar opener to the top edge",
+      toolbarPanelStart?.pivot == CGPoint(x: 138, y: 0) && toolbarPanelStart?.scale == 0.85)
+let clippedPanelStart = WMPanelRevealGeometry.start(in: CGRect(x: 5, y: 10, width: 390, height: 220),
+                                                     opener: CGRect(x: 385, y: 12, width: 40, height: 36))
+check("panel reveal clamps each opener edge before finding the center",
+      clippedPanelStart?.pivot == CGPoint(x: 390, y: 30) && clippedPanelStart?.scale == 0.85)
+let fallbackPanelStart = WMPanelRevealGeometry.start(in: panelBounds, opener: .null)
+check("panel reveal uses centered fallback for missing opener and rejects tiny bounds",
+      fallbackPanelStart?.pivot == CGPoint(x: 195, y: 0) && fallbackPanelStart?.scale == 0.96
+      && WMPanelRevealGeometry.start(in: CGRect(x: 0, y: 0, width: 19, height: 220), opener: nil) == nil)
 check("theme corner editor cycles bounded styles", WMKeyCorners.standard.radius == 8 && WMKeyCorners.square.next.radius == 15)
 check("French chooses a separate dictionary", WMKeyboardLanguage.french.suggestionLanguage == .french && WMKeyboardLanguage.esLatam.suggestionLanguage == .spanish)
 check("French AZERTY letter rows match original", WMKeyboardLanguage.frenchRows == ["azertyuiop", "qsdfghjklm", "wxcvbn'"])
@@ -553,6 +567,55 @@ check("Toolbox movement is bounded and survives restoring saved order",
       !toolboxOrder.canMove(.calculator, earlier: true)
       && WMToolboxOrder(stored: toolboxOrder.stored).items == [.calculator, .emoji, .symbols, .cursor])
 
+let transferCodeV1Golden = "267442222222222222222222222229K26PJ24X64"
+let transferCodeV1 = WMVisualPresetCode(
+    family: .allBlack,
+    colors: [.board: WMThemeRGB(red: 0, green: 0, blue: 0),
+             .toolbar: WMThemeRGB(red: 30, green: 32, blue: 37)],
+    radii: [.key: 0, .popup: 18]
+)
+check("manual visual code v1 preserves inheritance and exact opaque black and zero corner radius",
+      transferCodeV1?.code == transferCodeV1Golden
+      && WMVisualPresetCode(code: transferCodeV1Golden) == transferCodeV1
+      && transferCodeV1?.colors.count == 2 && transferCodeV1?.radii.count == 2)
+check("manual visual code v1 round trips every local preset and role",
+      WMThemePreset.allCases.allSatisfy { family in
+          let radii = Dictionary(uniqueKeysWithValues: zip(WMThemeShapeRole.allCases, [4, 8, 12, 16, 18]))
+          let rgb = WMThemeRGB(red: 255, green: 128, blue: 2)
+          let colors = Dictionary(uniqueKeysWithValues: WMThemeColorRole.allCases.map { ($0, rgb) })
+          let full = WMVisualPresetCode(family: family, colors: colors, radii: radii)
+          let empty = WMVisualPresetCode(family: family, colors: [:], radii: [:])
+          return full.flatMap { WMVisualPresetCode(code: $0.code) } == full && full != nil
+              && empty.flatMap { WMVisualPresetCode(code: $0.code) } == empty && empty != nil
+      })
+check("manual visual code validates known version and field bits even with a correct checksum",
+      [
+        "2A7442222222222222222222222229K26PJ25QWZ", // unsupported version
+        "267L42222222222222222222222229K26PJ248CU", // unsupported family
+        "267842222222222222222222222229K26PJ24VZN", // reserved role flag
+        "267442222222422222222222222229K26PJ25R78", // unused RGB bytes
+        "267442222222222222222222222229K26PJ2G746", // unsupported radius step
+        "267442222222222222222222222229K26RJ24VSU", // reserved shape bit
+      ].allSatisfy { WMVisualPresetCode(code: $0) == nil }
+      && WMVisualPresetCode(family: .allBlack, colors: [:], radii: [.key: 19]) == nil)
+let transferCodeV1BadGlyphs = [
+    "", String(transferCodeV1Golden.dropLast()), transferCodeV1Golden + "2", transferCodeV1Golden + "\n",
+    transferCodeV1Golden.lowercased(), "１" + String(transferCodeV1Golden.dropFirst(3)),
+    "O" + String(transferCodeV1Golden.dropFirst()), String(repeating: "2", count: 8_192),
+]
+check("manual visual code requires the canonical ASCII alphabet and fixed size",
+      transferCodeV1BadGlyphs.allSatisfy { WMVisualPresetCode(code: $0) == nil })
+let transferCodeV1Glyphs = Array(transferCodeV1Golden)
+check("manual visual code detects every single glyph error in its reference packet",
+      transferCodeV1Glyphs.indices.allSatisfy { position in
+          "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".allSatisfy { glyph in
+              guard glyph != transferCodeV1Glyphs[position] else { return true }
+              var changed = transferCodeV1Glyphs
+              changed[position] = glyph
+              return WMVisualPresetCode(code: String(changed)) == nil
+          }
+      })
+
 let editorPresets = WMThemeRGB.androidEditorPresets.map(\.hex)
 check("RGB editor palette matches the 21 Android swatches in order",
       editorPresets == [
@@ -688,6 +751,25 @@ do {
     let specialField = WMPersonalEntries.allowsExplicitUse(normal: false, secure: false, selected: selection(nil))
     check("Explicit lexicon insertion fails closed and reads selection only after field traits",
           allowed && !selected && !privateField && !unknownTraits && !specialField && selectionReads == 2)
+}
+
+do {
+    let document = UUID()
+    let other = UUID()
+    var fence = WMPersonalSessionFence(document: document)
+    let issued = fence.action
+    check("Personal session requires the same document, visible window, and known ordinary traits",
+          fence.accepts(issued, document: document, visible: true, normal: true)
+          && !fence.accepts(issued, document: other, visible: true, normal: true)
+          && !fence.accepts(issued, document: document, visible: false, normal: true)
+          && !fence.accepts(issued, document: document, visible: true, normal: false))
+    fence.renewActions()
+    check("Re-render revokes every stale personal panel action",
+          !fence.accepts(issued, document: document, visible: true, normal: true)
+          && fence.accepts(fence.action, document: document, visible: true, normal: true))
+    let reopened = WMPersonalSessionFence(document: document)
+    check("Closing and reopening the same document does not revive an old action",
+          !reopened.accepts(fence.action, document: document, visible: true, normal: true))
 }
 
 let total = cases.count + extraCount

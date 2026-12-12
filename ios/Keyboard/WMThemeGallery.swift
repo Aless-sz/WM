@@ -2,9 +2,7 @@ import UIKit
 
 /// Flat colors adapted from Android ThemeSpec.kt's built-in families.
 /// Seeds are exact; adaptive siblings blend in sRGB instead of Compose's color space.
-enum WMThemePreset: String, CaseIterable {
-    case automatic, ocean, snow, forest, sunset, berry, mint, rose, sand, pitchBlack, allBlack
-
+extension WMThemePreset {
     var isAlwaysDark: Bool { self == .pitchBlack || self == .allBlack }
 
     var title: String {

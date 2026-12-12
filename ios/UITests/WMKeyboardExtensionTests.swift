@@ -577,6 +577,176 @@ final class WMKeyboardExtensionTests: XCTestCase {
         print("WM VERIFIED: local emoji query stayed inside WM; explicit tap inserted 🐈.")
     }
 
+    // Directed UIKit cases, intended for a fresh simulator. They never
+    // reset a store containing entries not created by these probes.
+    private func openPersonalProbe() throws -> (XCUIApplication, XCUIElement) {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Personal-entry probes require an isolated simulator.")
+        #else
+        let (app, editor) = try openHost()
+        try showPersonal(in: app)
+        guard button("wm.k.personal.enable", in: app).waitForExistence(timeout: 6) else {
+            throw XCTSkip("Fresh simulator required; no existing personal-entry store was modified.")
+        }
+        return (app, editor)
+        #endif
+    }
+
+    private func showPersonal(in app: XCUIApplication) throws {
+        let personal = button("wm.k.toolbox.personal", in: app)
+        if !personal.exists { try tapVisible(button("wm.k.toolbox", in: app), in: app) }
+        try reveal(personal, in: app, withinKeyboard: true)
+        try tapVisible(personal, in: app)
+    }
+
+    private func tapPersonal(_ id: String, in app: XCUIApplication) throws {
+        let control = button("wm.k.personal." + id, in: app)
+        try reveal(control, in: app, withinKeyboard: true)
+        try tapVisible(control, in: app)
+    }
+
+    private func resetPersonalFixture(in app: XCUIApplication) throws {
+        let enabled = button("wm.k.personal.add", in: app)
+        let consent = button("wm.k.personal.enable", in: app)
+        if consent.exists { return }
+        XCTAssertTrue(enabled.waitForExistence(timeout: 6), "No editable personal-entry store found")
+        let fixtureLabels: Set<String> = ["wmfixture", "wmfixtures"]
+        let elements = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "wm.k.personal.entry.")).allElementsBoundByIndex
+        let remove = button("wm.k.personal.erase", in: app)
+        guard elements.allSatisfy({ fixtureLabels.contains($0.label) }),
+              !button("wm.k.personal.page.next", in: app).exists, remove.exists
+        else { throw XCTSkip("Personal-entry probe found a non-fixture store; fresh simulator required.") }
+        try tapPersonal("erase", in: app)
+        try tapPersonal("erase.confirm", in: app)
+        XCTAssertTrue(consent.waitForExistence(timeout: 6), "Revocation did not return to the opt-in")
+    }
+
+    private func addPersonalFixture(in app: XCUIApplication) throws {
+        try tapPersonal("enable", in: app)
+        try tapPersonal("add", in: app)
+        // wmfixture in the internal QWERTY editor, not in the host.
+        for index in ["0.1", "2.6", "1.3", "0.7", "2.1", "0.4", "0.6", "0.3", "0.2"] {
+            try tapPersonal("draft.glyph." + index, in: app)
+        }
+        try tapPersonal("save", in: app)
+        XCTAssertEqual(button("wm.k.personal.entry.0", in: app).label, "wmfixture")
+    }
+
+    func test21PersonalConsentAndManualEditing() throws {
+        let (app, editor) = try openPersonalProbe()
+        let before = editor.value as? String
+        XCTAssertFalse(button("wm.k.personal.add", in: app).exists, "Consent must precede editing")
+        try addPersonalFixture(in: app)
+        try tapPersonal("edit.0", in: app)
+        try tapPersonal("draft.glyph.1.1", in: app) // s
+        try tapPersonal("save", in: app)
+        XCTAssertEqual(button("wm.k.personal.entry.0", in: app).label, "wmfixtures")
+        XCTAssertEqual(editor.value as? String, before, "Editing panel must not touch host text")
+        try resetPersonalFixture(in: app)
+    }
+
+    func test22PersonalPersistenceAndExplicitInsertion() throws {
+        let (app, _) = try openPersonalProbe()
+        try addPersonalFixture(in: app)
+        app.terminate()
+        let (reopened, editor) = try openHost()
+        let before = editor.value as? String
+        try showPersonal(in: reopened)
+        XCTAssertEqual(button("wm.k.personal.entry.0", in: reopened).label, "wmfixture")
+        try tapPersonal("entry.0", in: reopened)
+        XCTAssertEqual(editor.value as? String, before, "Preview must not edit the host")
+        try tapPersonal("insert", in: reopened)
+        assertValue("wmfixture", editor)
+        try showPersonal(in: reopened)
+        try resetPersonalFixture(in: reopened)
+    }
+
+    func test23PersonalRevocationAndDeletion() throws {
+        let (app, _) = try openPersonalProbe()
+        try addPersonalFixture(in: app)
+        try tapPersonal("erase", in: app)
+        try tapPersonal("erase.cancel", in: app)
+        XCTAssertEqual(button("wm.k.personal.entry.0", in: app).label, "wmfixture")
+        try tapPersonal("erase", in: app)
+        try tapPersonal("erase.confirm", in: app)
+        app.terminate()
+        let (reopened, _) = try openHost()
+        try showPersonal(in: reopened)
+        XCTAssertTrue(button("wm.k.personal.enable", in: reopened).waitForExistence(timeout: 6))
+        XCTAssertFalse(button("wm.k.personal.entry.0", in: reopened).exists)
+        try tapPersonal("enable", in: reopened)
+        XCTAssertFalse(button("wm.k.personal.entry.0", in: reopened).exists, "New opt-in resurrected an erased entry")
+        try resetPersonalFixture(in: reopened)
+    }
+
+    func test24PersonalFocusLossCancelsPreview() throws {
+        let (app, editor) = try openPersonalProbe()
+        let before = editor.value as? String
+        try addPersonalFixture(in: app)
+        try tapPersonal("entry.0", in: app)
+        XCTAssertTrue(button("wm.k.personal.insert", in: app).exists)
+        try tapVisible(button("wm.k.hide", in: app), in: app)
+        assertMissing(button("wm.k.personal.insert", in: app), "Preview survived dismissal")
+        editor.tap()
+        try selectWMAless(in: app, focusedField: editor)
+        XCTAssertFalse(button("wm.k.personal.insert", in: app).exists, "Preview survived reopening")
+        XCTAssertEqual(editor.value as? String, before)
+        if button("wm.k.toolbox.personal", in: app).exists {
+            let personal = button("wm.k.toolbox.personal", in: app)
+            try reveal(personal, in: app, withinKeyboard: true)
+            try tapVisible(personal, in: app)
+        } else {
+            try showPersonal(in: app)
+        }
+        try resetPersonalFixture(in: app)
+    }
+
+    func test25PersonalDocumentChangeCancelsPreview() throws {
+        let (app, editor) = try openPersonalProbe()
+        let before = editor.value as? String
+        try addPersonalFixture(in: app)
+        try tapPersonal("entry.0", in: app)
+        XCTAssertTrue(button("wm.k.personal.insert", in: app).exists)
+        let email = element("wm.test.email", in: app)
+        try tapVisible(email, in: app)
+        assertMissing(button("wm.k.personal.insert", in: app), "Preview crossed into a different field")
+        XCTAssertEqual(editor.value as? String, before)
+        try tapVisible(editor, in: app)
+        try selectWMAless(in: app, focusedField: editor)
+        XCTAssertFalse(button("wm.k.personal.insert", in: app).exists, "Returning to the original field restored an old preview")
+        if button("wm.k.toolbox.personal", in: app).exists {
+            let personal = button("wm.k.toolbox.personal", in: app)
+            try reveal(personal, in: app, withinKeyboard: true)
+            try tapVisible(personal, in: app)
+        } else {
+            try showPersonal(in: app)
+        }
+        try resetPersonalFixture(in: app)
+    }
+
+    func test26PersonalShortcutInsertsPhraseOnlyAfterConfirmation() throws {
+        let (app, editor) = try openPersonalProbe()
+        let before = editor.value as? String
+        try tapPersonal("enable", in: app)
+        try tapPersonal("add", in: app)
+        try tapPersonal("draft.kind", in: app)
+        // Use the same synthetic key as the word probe, but keep a separate fixture.
+        for index in ["0.1", "2.6", "1.3", "0.7", "2.1", "0.4", "0.6", "0.3", "0.2"] {
+            try tapPersonal("draft.glyph." + index, in: app)
+        }
+        try tapPersonal("draft.phrase", in: app)
+        for index in ["0.2", "2.2", "0.8"] { // eco
+            try tapPersonal("draft.glyph." + index, in: app)
+        }
+        try tapPersonal("save", in: app)
+        try tapPersonal("entry.0", in: app)
+        XCTAssertEqual(editor.value as? String, before, "Editing and preview must not touch the host")
+        try tapPersonal("insert", in: app)
+        assertValue("eco", editor)
+        try showPersonal(in: app)
+        try resetPersonalFixture(in: app)
+    }
+
     private func button(_ id: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons[id].firstMatch
     }

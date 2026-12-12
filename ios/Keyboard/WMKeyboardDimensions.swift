@@ -1,3 +1,5 @@
+import Foundation
+
 /// Bounded UIKit sizing presets. iOS may negotiate a smaller height.
 enum WMKeyboardSize: String, CaseIterable {
     case compact, standard, tall
@@ -81,5 +83,37 @@ struct WMKeyboardDimensions {
         // Never narrow an already small extension; keep the row accessible.
         guard availableWidth.isFinite, availableWidth >= 350 else { return 4 }
         return insetSides ? 10 : 4
+    }
+}
+
+
+/// Pure geometry of Android PanelSlotState.toLocal: pin each opener edge
+/// to the slot, then take the resulting center. No view or snapshot retained.
+enum WMPanelRevealGeometry {
+    struct Start {
+        let pivot: CGPoint
+        let scale: CGFloat
+    }
+
+    static func start(in bounds: CGRect, opener: CGRect?) -> Start? {
+        guard bounds.width >= 20, bounds.height >= 20,
+              bounds.minX.isFinite, bounds.maxX.isFinite,
+              bounds.minY.isFinite, bounds.maxY.isFinite,
+              bounds.midX.isFinite, bounds.midY.isFinite else { return nil }
+        guard let opener, !opener.isEmpty, !opener.isNull, !opener.isInfinite,
+              opener.minX.isFinite, opener.maxX.isFinite,
+              opener.minY.isFinite, opener.maxY.isFinite else {
+            return Start(pivot: CGPoint(x: bounds.midX, y: bounds.minY), scale: 0.96)
+        }
+
+        func clamp(_ edge: CGFloat, _ lo: CGFloat, _ hi: CGFloat) -> CGFloat {
+            max(lo, min(edge, hi))
+        }
+        let left = clamp(opener.minX, bounds.minX, bounds.maxX)
+        let right = clamp(opener.maxX, bounds.minX, bounds.maxX)
+        let top = clamp(opener.minY, bounds.minY, bounds.maxY)
+        let bottom = clamp(opener.maxY, bounds.minY, bounds.maxY)
+        return Start(pivot: CGPoint(x: left + (right - left) / 2, y: top + (bottom - top) / 2),
+                     scale: 0.85)
     }
 }

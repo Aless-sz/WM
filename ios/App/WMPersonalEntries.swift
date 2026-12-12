@@ -1,5 +1,20 @@
 import Foundation
 
+/// Identity for a single rendering of an in-panel action. No host text,
+/// selection, or document context is stored. A new session uses a fresh token.
+struct WMPersonalSessionFence {
+    private let document: UUID
+    private(set) var action = UUID()
+
+    init(document: UUID) { self.document = document }
+
+    mutating func renewActions() { action = UUID() }
+
+    func accepts(_ pending: UUID, document: UUID, visible: Bool, normal: Bool) -> Bool {
+        visible && normal && self.document == document && action == pending
+    }
+}
+
 /// Manually maintained entries. There is no input-proxy, learning, or export path.
 struct WMPersonalEntries {
     static let entryLimit = 64
@@ -21,7 +36,9 @@ struct WMPersonalEntries {
 
     private(set) var entries: [Entry] = []
 
-    /// Ask for selection only for a known nonsecure, ordinary field. Never reads context.
+    /// Ask for selection only for a known nonsecure, ordinary field. A nil
+    /// selection reports no selected text; surrounding context is never read
+    /// or inferred to be empty. The caller must hold a current session fence.
     static func allowsExplicitUse(normal: Bool, secure: Bool?, selected: @autoclosure () -> String?) -> Bool {
         guard normal, secure == false else { return false }
         return selected()?.isEmpty != false

@@ -31,8 +31,8 @@ final class WMPanelReveal {
     }
 
     /// The origin is an actual owned control, looked up before its old panel is
-    /// detached. Keep only its point for the short reveal, not its content.
-    static func origin(for identifier: String, in keyboard: UIView, among root: UIView) -> CGPoint? {
+    /// detached. Keep only its rectangle for the short reveal, not its content.
+    static func origin(for identifier: String, in keyboard: UIView, among root: UIView) -> CGRect? {
         let bounds = keyboard.bounds
         guard keyboard.window != nil, !bounds.isEmpty else { return nil }
         var candidates = [root]
@@ -44,7 +44,7 @@ final class WMPanelReveal {
             if next.accessibilityIdentifier == identifier {
                 let frame = next.convert(next.bounds, to: keyboard).intersection(bounds)
                 if !frame.isEmpty, !frame.isNull, !frame.isInfinite {
-                    return CGPoint(x: frame.midX, y: frame.midY)
+                    return frame
                 }
             }
             // Known keyboard descendants only; avoid crawling content under an
@@ -56,18 +56,16 @@ final class WMPanelReveal {
         return nil
     }
 
-    func reveal(_ panel: UIView, from origin: CGPoint?, in keyboard: UIView, enabled: Bool) {
+    func reveal(_ panel: UIView, from origin: CGRect?, in keyboard: UIView, enabled: Bool) {
         cancel()
         guard enabled, !UIAccessibility.isReduceMotionEnabled, let window = keyboard.window,
               panel.window === window else { return }
         let frame = panel.bounds
-        guard frame.width >= 20, frame.height >= 20, frame.width.isFinite, frame.height.isFinite else { return }
-        let scale: CGFloat = origin == nil ? 0.96 : 0.85
-        let pivot = origin.map { panel.convert($0, from: keyboard) }
-            ?? CGPoint(x: frame.midX, y: frame.minY)
-        guard pivot.x.isFinite, pivot.y.isFinite else { return }
-        let dx = (pivot.x - frame.midX) * (1 - scale)
-        let dy = (pivot.y - frame.midY) * (1 - scale)
+        let localOpener = origin.map { panel.convert($0, from: keyboard) }
+        guard let geometry = WMPanelRevealGeometry.start(in: frame, opener: localOpener) else { return }
+        let scale = geometry.scale
+        let dx = (geometry.pivot.x - frame.midX) * (1 - scale)
+        let dy = (geometry.pivot.y - frame.midY) * (1 - scale)
         let start = CGAffineTransform(translationX: dx, y: dy).scaledBy(x: scale, y: scale)
         let grow = CABasicAnimation(keyPath: "transform")
         grow.fromValue = NSValue(caTransform3D: CATransform3DMakeAffineTransform(start))
