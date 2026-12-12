@@ -45,6 +45,18 @@ struct WMToolboxOrder {
         return true
     }
 
+    /// An explicit drop addresses the last rendered visible slot. Refill only
+    /// those slots and never reinterpret a stale order or a missing target.
+    @discardableResult
+    mutating func drop(_ item: Item, onto target: Item, expecting visible: [Item]) -> Bool {
+        guard let from = visible.firstIndex(of: item), let to = visible.firstIndex(of: target),
+              from != to else { return false }
+        var arranged = visible
+        arranged.remove(at: from)
+        arranged.insert(item, at: to)
+        return rearrange(visible: visible, arranged: arranged)
+    }
+
     func canMove(_ item: Item, earlier: Bool) -> Bool {
         guard let index = items.firstIndex(of: item) else { return false }
         return items.indices.contains(index + (earlier ? -1 : 1))

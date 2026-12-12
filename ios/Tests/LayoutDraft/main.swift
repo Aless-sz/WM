@@ -67,6 +67,17 @@ do {
     check("incompatible assets and missing required actions are rejected",
           rejected { _ = try WMDraftLayout(asset: Data(synthetic.replacingOccurrences(of: "\"type\":\"enter\"", with: "\"type\":\"shift\"").utf8)) }
           && rejected { _ = try WMDraftLayout(asset: Data(count: WMDraftLayout.maxAssetBytes + 1)) })
+    let frames = Dictionary(uniqueKeysWithValues: baseline.rows[0].enumerated().map { index, key in
+        (key.id, CGRect(x: index * 30, y: 0, width: 28, height: 44))
+    })
+    check("draft preview drop resolves first, middle and final gap",
+          baseline.dropSlot(at: CGPoint(x: 3, y: 24), frames: frames) == .init(row: 0, column: 0)
+          && baseline.dropSlot(at: CGPoint(x: 30, y: 24), frames: frames) == .init(row: 0, column: 1)
+          && baseline.dropSlot(at: CGPoint(x: 86, y: 24), frames: frames) == .init(row: 0, column: 3))
+    check("draft preview refuses incomplete or outside geometry",
+          baseline.dropSlot(at: CGPoint(x: 3, y: 24), frames: [:]) == nil
+          && baseline.dropSlot(at: CGPoint(x: 12, y: 60), frames: frames) == nil)
+
     let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: temp) }
     let store = WMLayoutDraftStore(directory: temp)

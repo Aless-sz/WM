@@ -88,3 +88,5 @@ El [código visual v2](VISUAL_FORMAT_V2.md) queda como diseño paralelo, sin cam
 ### 12 de diciembre · Diámetro del toolbar a 393 pt
 
 La cara decorativa usa 38 pt preferidos, siguiendo el botón de 38 dp del [original fijado](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/feature/ime/src/main/java/com/wasimaster/wmkeyboard/ime/ui/KeyboardScreen.kt#L16258-L16267). Se queda detrás del área pulsable y se reduce si la celda no la admite; el radio propio se conserva, incluido 0. En el cálculo nominal de 393 pt caben ocho controles con los márgenes extendidos; comprobar las dimensiones reales con iOS, no igualar automáticamente dp y pt. Tipografía, iconos y áreas de pulsación no se cambian en este tramo.
+
+El nuevo agarre de herramientas y el arrastre de letras son puertos del comportamiento, con alternativas por botones. El gesto descendente del toolbar se valida por intención antes de actuar (8 pt de reconocimiento y más de 48 pt para completar); no se toca el gesto de espacio. Probar con barra real a 393 pt, giro, alto compacto y Reduce Motion. No hay evidencia nueva de captura ni se aplicaron colores v2.

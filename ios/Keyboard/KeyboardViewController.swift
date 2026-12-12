@@ -87,6 +87,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var toolbarOrder = WMToolbarOrder()
     private var toolboxOrder = WMToolboxOrder()
     private var swipeToHide = true
+    private var toolbarSwipeAction = WMToolbarSwipeAction.hide
+    private var toolbarSwipe: WMToolbarSwipeGesture?
     private var numberRow = false
     private var hideSwipe: UISwipeGestureRecognizer?
     private weak var settingsScroll: UIScrollView?
@@ -125,6 +127,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(toolboxOrder.stored, forKey: "wm.toolboxOrder")
         prefs.set(toolbarOrder.active.map { $0.rawValue }, forKey: "wm.toolbarEnabled")
         prefs.set(swipeToHide, forKey: "wm.swipeToHide")
+        prefs.set(toolbarSwipeAction.rawValue, forKey: "wm.toolbarSwipeDown")
         prefs.set(numberRow, forKey: "wm.numberRow")
         prefs.set(cursorDrag, forKey: "wm.cursorDrag")
         prefs.set(alternateHoldTiming.rawValue, forKey: "wm.alternateHoldTiming")
@@ -236,6 +239,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                                       enabled: prefs.stringArray(forKey: "wm.toolbarEnabled"),
                                       legacyCursor: prefs.bool(forKey: "wm.toolbarCursorArrows"))
         swipeToHide = prefs.bool(forKey: "wm.swipeToHide")
+        toolbarSwipeAction = .restore(prefs.string(forKey: "wm.toolbarSwipeDown"), legacyHide: swipeToHide)
         numberRow = prefs.bool(forKey: "wm.numberRow")
         dark = themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
         accent = max(0, min(3, prefs.integer(forKey: "wm.accent")))
@@ -277,6 +281,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         swipe.delegate = self
         view.addGestureRecognizer(swipe)
         hideSwipe = swipe
+        let toolbarSwipe = WMToolbarSwipeGesture(target: self, action: #selector(toolbarSwiped(_:)))
+        toolbarSwipe.cancelsTouchesInView = true
+        toolbarSwipe.delaysTouchesBegan = false
+        toolbarSwipe.delaysTouchesEnded = false
+        toolbarSwipe.delegate = self
+        view.addGestureRecognizer(toolbarSwipe)
+        self.toolbarSwipe = toolbarSwipe
         let glide = WMGlideGesture(target: self, action: #selector(finishedGlide(_:)))
         glide.cancelsTouchesInView = true
         glide.delaysTouchesBegan = false
@@ -329,6 +340,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        toolbarSwipe?.isEnabled = allowsToolbarSwipe
         glide?.isEnabled = glideAllowed
         if settingsPanel == .visualCode || personalPanelNeedsRefresh || renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji || showingEmoji {
             personalPanelNeedsRefresh = false
@@ -385,6 +397,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     override func viewWillDisappear(_ animated: Bool) {
         cancelPersonalEntriesForHostChange()
         super.viewWillDisappear(animated)
+        toolbarSwipe?.isEnabled = false
         clearVisualCode()
         panelReveal.cancel()
         renderedPanel = nil
@@ -401,11 +414,40 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         dismissKeyboard()
     }
 
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard gestureRecognizer === hideSwipe else { return true }
-        return [toolbarView, spaceKeyView].compactMap { $0 }.contains {
-            $0.bounds.contains(touch.location(in: $0))
+    private var allowsToolbarSwipe: Bool {
+        toolbarSwipeAction.accepts(ordinarySurface: !showingSettings && !showingEmoji)
+    }
+
+    @objc private func toolbarSwiped(_ recognizer: WMToolbarSwipeGesture) {
+        guard recognizer.state == .ended, allowsToolbarSwipe, view.window != nil else { return }
+        switch toolbarSwipeAction {
+        case .hide:
+            hideKeyboard()
+        case .toolbox:
+            showingSettings = true
+            openSettingsPanel(.toolbox)
+        case .off: break
         }
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gestureRecognizer === toolbarSwipe {
+            guard allowsToolbarSwipe, let toolbarView, toolbarView.window === view.window else { return false }
+            return toolbarView.bounds.contains(touch.location(in: toolbarView))
+        }
+        if gestureRecognizer === hideSwipe {
+            guard let spaceKeyView else { return false }
+            return spaceKeyView.bounds.contains(touch.location(in: spaceKeyView))
+        }
+        return true
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRequireFailureOf otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        // A tool/scroll recognizer inside the toolbar gets first refusal.
+        guard gestureRecognizer === toolbarSwipe, let toolbarView, let owner = otherGestureRecognizer.view
+        else { return false }
+        return owner === toolbarView || owner.isDescendant(of: toolbarView)
     }
 
     private var glideAllowed: Bool {
@@ -792,6 +834,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         settingsScroll = nil
         suggestionBar = nil
         hideSwipe?.isEnabled = swipeToHide && !showingSettings && !showingEmoji
+        toolbarSwipe?.isEnabled = false // Discard intent tied to the outgoing toolbar.
+        toolbarSwipe?.isEnabled = allowsToolbarSwipe
         stack.removeFromSuperview()
         stack = UIStackView()
         stack.axis = .vertical
@@ -951,7 +995,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 // The previous four-color override is retained for Original.
                 settings.removeAll { $0.0.hasPrefix("Acento:") }
             }
-            settings.append(("Ocultar al deslizar: " + (swipeToHide ? "sí" : "no"), { [weak self] in self?.swipeToHide.toggle() }))
+            settings.append(("Ocultar desde espacio: " + (swipeToHide ? "sí" : "no"), { [weak self] in self?.swipeToHide.toggle() }))
             settings.append(("Restablecer apariencia", { [weak self] in
                 guard let self else { return }
                 self.themePreset = .automatic
@@ -1581,8 +1625,14 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         render()
     }
 
+    private final class ToolboxOrderHold: UILongPressGestureRecognizer {
+        var item: WMToolboxOrder.Item = .symbols
+        var expected: [WMToolboxOrder.Item] = []
+    }
+
     private func renderToolboxOrder(offset: CGPoint?) {
-        let rows: [UIView] = toolboxOrder.items.map { item in
+        let expected = toolboxOrder.items
+        let rows: [UIView] = expected.map { item in
             let label = UILabel()
             label.text = item.title
             label.textColor = palette?.text ?? (dark ? UIColor.white : UIColor.black)
@@ -1603,7 +1653,22 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 move.alpha = move.isEnabled ? 1 : 0.35
                 return move
             }
-            return toolboxRow([label] + controls)
+            let grip = UILabel()
+            grip.text = "≡"
+            grip.textAlignment = .center
+            grip.textColor = label.textColor
+            grip.isUserInteractionEnabled = true
+            // Screen-reader and switch navigation use the explicit arrows.
+            grip.isAccessibilityElement = false
+            grip.accessibilityIdentifier = "wm.k.toolbox.order.grip." + item.rawValue
+            let hold = ToolboxOrderHold(target: self, action: #selector(toolboxOrderHeld(_:)))
+            hold.item = item
+            hold.expected = expected
+            hold.minimumPressDuration = 0.28
+            hold.allowableMovement = 9
+            hold.numberOfTouchesRequired = 1
+            grip.addGestureRecognizer(hold)
+            return toolboxRow([grip, label] + controls)
         }
         let reset = button("Restablecer orden", identifier: "wm.k.toolbox.order.reset") { [weak self] in
             guard let self else { return }
@@ -1612,6 +1677,39 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             self.render()
         }
         addSettingsScroll(rows + [reset], offset: offset)
+    }
+
+    @objc private func toolboxOrderHeld(_ sender: UILongPressGestureRecognizer) {
+        guard let gesture = sender as? ToolboxOrderHold, let grip = gesture.view, let row = grip.superview,
+              let list = row.superview as? UIStackView else { return }
+        let rows = Array(list.arrangedSubviews.prefix(gesture.expected.count))
+        func mark(_ target: UIView?) {
+            for row in rows {
+                row.layer.borderWidth = row === target ? 2 : 0
+                row.layer.cornerRadius = CGFloat(corners.radius)
+                row.layer.borderColor = (palette?.accent ?? accentColor).cgColor
+            }
+        }
+        guard showingSettings, settingsPanel == .toolboxOrder, let window = view.window,
+              list.window === window, let scroll = settingsScroll, list.isDescendant(of: scroll),
+              toolboxOrder.items == gesture.expected else { mark(nil); return }
+        let point = gesture.location(in: view)
+        let clip = scroll.convert(scroll.bounds, to: view).intersection(view.bounds)
+        let target = rows.firstIndex {
+            !$0.isHidden && $0.convert($0.bounds, to: view).intersection(clip).contains(point)
+        }
+        switch gesture.state {
+        case .began, .changed:
+            mark(target.map { rows[$0] })
+        case .ended:
+            mark(nil)
+            if let target, toolboxOrder.drop(gesture.item, onto: gesture.expected[target], expecting: gesture.expected) {
+                persist()
+                render()
+            }
+        default:
+            mark(nil)
+        }
     }
 
     private func moveToolboxCursorByWord(_ direction: WMToolboxWordCursor.Direction) {
@@ -1725,7 +1823,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             settings = [
                 ("Espacio tras signos: " + (punctuationSpace ? "sí" : "no"), "punctuation", { $0.punctuationSpace.toggle() }),
                 ("Deslizar espacio: " + (cursorDrag ? "sí" : "no"), "drag", { $0.cursorDrag.toggle() }),
-                ("Ocultar al deslizar: " + (swipeToHide ? "sí" : "no"), "swipe", { $0.swipeToHide.toggle() })
+                ("Ocultar desde espacio: " + (swipeToHide ? "sí" : "no"), "swipe", { $0.swipeToHide.toggle() }),
+                ("Deslizar barra hacia abajo: " + toolbarSwipeAction.title, "toolbar.swipe",
+                 { $0.toolbarSwipeAction = $0.toolbarSwipeAction.next })
             ]
             if WMNativeSuggestions.available {
                 settings += [

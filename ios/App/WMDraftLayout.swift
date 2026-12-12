@@ -123,6 +123,23 @@ struct WMDraftLayout: Equatable {
         }
     }
 
+    /// Resolve a gap from the rendered preview only; incomplete or stale geometry
+    /// cannot write. A later move still checks the captured edit revision.
+    func dropSlot(at point: CGPoint, frames: [Key.ID: CGRect]) -> Address? {
+        guard point.x.isFinite, point.y.isFinite else { return nil }
+        let margin = CGFloat(spacing) / 2
+        for (row, keys) in rows.enumerated() {
+            let rects = keys.compactMap { frames[$0.id] }
+            guard rects.count == keys.count, rects.allSatisfy({ !$0.isEmpty && !$0.isInfinite && !$0.isNull }) else { continue }
+            guard zip(rects, rects.dropFirst()).allSatisfy({ $0.0.midX < $0.1.midX }) else { continue }
+            let bounds = rects.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -margin, dy: -margin)
+            guard bounds.contains(point) else { continue }
+            let column = rects.firstIndex(where: { point.x < $0.midX }) ?? keys.count
+            return Address(row: row, column: column)
+        }
+        return nil
+    }
+
     mutating func setWidth(_ ticks: Int, for id: Key.ID, expecting expected: UUID) throws {
         guard revision == expected, let at = address(of: id) else { throw Fault.staleEdit }
         guard rows[at.row][at.column].action == nil else { throw Fault.reservedKey }

@@ -1,8 +1,27 @@
 import SwiftUI
 
+private struct WMDraftFrameSet: Equatable {
+    let revision: UUID
+    var frames: [Int: CGRect]
+}
+
+private struct WMDraftPreviewFrames: PreferenceKey {
+    static var defaultValue: WMDraftFrameSet? { nil }
+
+    static func reduce(value: inout WMDraftFrameSet?, nextValue: () -> WMDraftFrameSet?) {
+        guard let next = nextValue() else { return }
+        if var combined = value, combined.revision == next.revision {
+            combined.frames.merge(next.frames, uniquingKeysWith: { _, newer in newer })
+            value = combined
+        } else { value = next }
+    }
+}
+
 struct WMDraftLayoutView: View {
     @State private var original: WMDraftLayout?
     @State private var draft: WMDraftLayout?
+    @State private var previewFrames: WMDraftFrameSet?
+    private let previewSpace = "WM-Draft-Board"
     @State private var library: WMLayoutDraftLibrary?
     @State private var activeDraftID: UUID?
     @State private var pendingRestore: Restore?
@@ -34,12 +53,13 @@ struct WMDraftLayoutView: View {
                         .accessibilityIdentifier("wm.layout-draft.duplicate")
                         .disabled(library == nil || (library?.entries.count ?? 0) >= WMLayoutDraftLibrary.limit)
                     if let library {
-                        ForEach(Array(library.entries.enumerated()), id: \.element.id) { item in
-                            Button("Abrir borrador \(item.offset + 1)") {
-                                requestRestore(.saved(item.element))
+                        ForEach(library.entries) { item in
+                            let ordinal = (library.entries.firstIndex(where: { $0.id == item.id }) ?? 0) + 1
+                            Button("Abrir borrador \(ordinal)") {
+                                requestRestore(.saved(item))
                             }
-                            .accessibilityIdentifier("wm.layout-draft.open.\(item.offset + 1)")
-                            .accessibilityAddTraits(activeDraftID == item.element.id ? [.isSelected] : [])
+                            .accessibilityIdentifier("wm.layout-draft.open.\(ordinal)")
+                            .accessibilityAddTraits(activeDraftID == item.id ? [.isSelected] : [])
                         }
                     }
                 }
@@ -112,12 +132,37 @@ struct WMDraftLayoutView: View {
                             .accessibilityLabel(key.action == .space ? "Espacio" : key.label)
                             .accessibilityIdentifier("wm.layout-draft.key.\(key.id)")
                             .accessibilityAddTraits(selected == key.id ? [.isSelected] : [])
+                            .background {
+                                GeometryReader { geometry in
+                                    Color.clear.preference(key: WMDraftPreviewFrames.self,
+                                                           value: WMDraftFrameSet(revision: draft.revision, frames: [key.id: geometry.frame(in: .named(previewSpace))]))
+                                }
+                                .allowsHitTesting(false)
+                            }
+                            .simultaneousGesture(previewDrag(key, draft: draft), including: key.action == nil ? .all : .none)
                         }
                     }
                 }
                 .frame(height: CGFloat(draft.keyHeight))
             }
         }
+        .coordinateSpace(name: previewSpace)
+        .onPreferenceChange(WMDraftPreviewFrames.self) { previewFrames = $0 }
+    }
+
+    private func previewDrag(_ key: WMDraftLayout.Key, draft: WMDraftLayout) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.28, maximumDistance: 10)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(previewSpace)))
+            .onEnded { phase in
+                guard case .second(true, let drag?) = phase, key.action == nil,
+                      abs(drag.translation.width) + abs(drag.translation.height) >= 8,
+                      let previewFrames, previewFrames.revision == draft.revision,
+                      let gap = draft.dropSlot(at: drag.location, frames: previewFrames.frames) else { return }
+                if update({ try $0.move(key.id, beforeSlot: gap, expecting: draft.revision) }) {
+                    selected = key.id
+                    nextAlternative = ""
+                }
+            }
     }
 
     @ViewBuilder

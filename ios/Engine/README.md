@@ -111,3 +111,35 @@ demo corpus. Warms both routes and alternates measurement order over nine
 samples of 32,768 queries each, reporting min/median/max of sample mean
 ns/query. This covers refreshed ASCII prefix queries, not cold dict loads,
 whole-process RSS, autocorrection/glide timings, or an iPhone.
+
+### First-call and peak RSS probe (Linux host only)
+
+Build with all three checksum-verified original corpora (see preparation
+commands above, with their respective `WM_IOS_*_DICT` absolute paths exported).
+Then, from `ios/Engine`:
+
+```sh
+rustc --version
+cargo build --release --locked --lib
+cc -O2 -std=c11 -Wall -Wextra -Werror -Iinclude tests/cold_probe.c \
+  target/release/libwm_ios_engine.a -ldl -lpthread -lm -o target/wm-cold-probe
+python3 tests/cold_probe.py target/wm-cold-probe --runs 21
+```
+
+One fresh process per operation (ES/EN/FR prefix, ES correction, ES glide,
+and idle without an engine call), with the case order rotated and reversed.
+The timed first call starts after process setup; no engine warm-up occurs.
+Then it measures 63 same-input calls, requires byte-identical nonempty
+outputs, and reports the distribution of per-process warm medians. The
+driver also checks full output equality across processes. Only synthetic
+input is used; the printed summary does not include the candidate contents.
+
+The timing distributions are min/p10/median/p90/max, using monotonic
+nanoseconds. The separate first-call/warm high-water marks come from Linux
+`/proc/self/status` (`VmHWM`, KiB, total resident process memory including
+runtime/ABI/monitoring and touched file-backed pages). Do not interpret an
+idle-vs-query difference as exact engine allocation or property of every
+launch. This is **process-cold**, not a cold disk, app launch, keyboard
+startup or iOS benchmark. OS cache is left alone, machine load/CPU placement
+can vary, and the measured samples are not CI pass thresholds. Compare only
+on the same machine/toolchain and corpus revision.
