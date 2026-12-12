@@ -1,8 +1,8 @@
 # Matriz inicial de paridad Android → iOS
 
-## Estado vigente · 11 de diciembre de 2026
+## Estado vigente · 12 de diciembre de 2026
 
-[Swift Linux: **190/190**](https://github.com/Aless-sz/WM/actions/runs/48880411216/job/150320151671), incluyendo ajuste RGB, importación acotada y consentimiento local del teclado. [Rust Linux: **13/13 con diccionarios**](https://github.com/Aless-sz/WM/actions/runs/48880411178/job/150320151970), puentes C/Swift y paridad de predicción, autocorrección y glide. Código verificado: `e12a5ef`. Simulador omitido; no se ejecutó Apple Silicon ni se cambió el runner. Ramas Android intactas en `8fec6306`.
+[Swift Linux: **201/201** y fixture de precomposición **48/48**](https://github.com/Aless-sz/WM/actions/runs/48949663464/job/150553605957) en `427114d`. [Rust Linux: **14/14 con diccionarios**](https://github.com/Aless-sz/WM/actions/runs/48949498805/job/150553077301) en `ea690d4`, con puentes C/Swift y paridad. Simulador omitido; Apple Silicon no se ejecutó y no se cambió de runner. Ramas Android intactas en `8fec6306`.
 
 La matriz inicial más abajo conserva el historial, no el estado actual. **Simulador histórico** significa que una revisión anterior produjo evidencia real; no certifica el HEAD. **Linux** verifica lógica o fuentes, no UIKit ni una compilación firmada.
 
