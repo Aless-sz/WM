@@ -506,17 +506,20 @@ final class WMThemeRGBEditor: UIStackView {
 
 
     private func buildColorDraft() {
+        let insertionIndex = arrangedSubviews.count + 1
         let toggle = actionButton("Rueda HSV y hexadecimal", id: "advanced") { [weak self] in
             guard let self else { return }
-            let opening = self.draftTools.isHidden
-            self.draftTools.isHidden = !opening
-            if opening { self.resetDraft(self.valueForRole(self.role)) }
+            if self.draftTools.superview == nil {
+                self.resetDraft(self.valueForRole(self.role))
+                self.insertArrangedSubview(self.draftTools, at: insertionIndex)
+            } else {
+                self.removeArrangedSubview(self.draftTools)
+                self.draftTools.removeFromSuperview()
+            }
         }
         addArrangedSubview(toggle)
         draftTools.axis = .vertical
         draftTools.spacing = 3
-        draftTools.isHidden = true
-        addArrangedSubview(draftTools)
 
         wheel.backgroundColor = .clear
         // RGB sliders and hex keys are accessible exact-channel alternatives.

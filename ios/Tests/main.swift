@@ -660,6 +660,67 @@ check("wheel preserves brightness and clamps coordinates to the circle",
       editorWheelRed == editorRed && editorWheelCyan == WMThemeRGB(red: 0, green: 255, blue: 255)
       && editorWheel.rgb == WMThemeRGB(red: 255, green: 255, blue: 255))
 
+var visualDraftFixture = WMVisualCodeDraft()
+for char in "0oIL_" { visualDraftFixture.append(char) }
+check("manual visual input filters invalid glyphs without touching host text",
+      visualDraftFixture.text.isEmpty && visualDraftFixture.preview == nil)
+for char in transferCodeV1Golden + "2" { visualDraftFixture.append(char) }
+check("manual visual input caps at 40 and formats without changing the validated draft",
+      visualDraftFixture.text == transferCodeV1Golden && visualDraftFixture.preview == transferCodeV1
+      && WMVisualCodeDraft.groups(visualDraftFixture.text).count == 8)
+visualDraftFixture.backspace()
+check("manual input edit invalidates the preview", visualDraftFixture.preview == nil)
+
+let legacyVisual = WMStoredVisualPreset(
+    family: .pitchBlack,
+    colors: WMThemeOverrides(stored: ["letters": "lavender"]),
+    shapes: WMThemeShapeOverrides(stored: ["popup": 8]))
+check("wire converts a legacy swatch without altering the editor snapshot",
+      legacyVisual.wire?.colors[.letters]?.hex == "#D2BCFA"
+      && legacyVisual.colors.stored["letters"] == "lavender")
+let visualHome = FileManager.default.temporaryDirectory.appendingPathComponent("wm-visual-test-" + UUID().uuidString)
+do {
+    defer { try? FileManager.default.removeItem(at: visualHome) }
+    let store = WMVisualCodeStore(applicationSupport: visualHome)
+    let importCandidate = transferCodeV1!
+    var visual = WMVisualCodeRecord(active: legacyVisual)
+    let empty = try store.load()
+    check("generating and previewing do not persist or mutate legacy appearance",
+          empty == nil && visual.previous == nil && visual.active == legacyVisual)
+    visual.confirm(importCandidate)
+    try store.save(visual)
+    let loaded = try store.load()
+    check("confirm stores active and prior visual appearance together",
+          loaded?.active.wire == importCandidate && loaded?.previous == legacyVisual)
+    visual.confirm(importCandidate) // no-op import preserves the undo slot
+    visual.edited(WMStoredVisualPreset(family: .forest, colors: WMThemeOverrides(), shapes: WMThemeShapeOverrides()))
+    try store.save(visual)
+    let edited = try store.load()
+    check("legacy editor changes write the authoritative file without losing undo",
+          edited?.active.family == .forest && edited?.previous == legacyVisual)
+    visual.restore()
+    try store.save(visual)
+    let restored = try store.load()
+    check("restore consumes undo and preserves original swatch and inherited radius exactly",
+          restored?.active == legacyVisual && restored?.previous == nil)
+    let visualFile = visualHome.appendingPathComponent("WM-VisualPreset/visual-preset.json")
+    let savedBytes = try Data(contentsOf: visualFile)
+    var invalidJSON = try JSONSerialization.jsonObject(with: savedBytes) as! [String: Any]
+    invalidJSON["version"] = 99
+    let invalidBytes = try JSONSerialization.data(withJSONObject: invalidJSON)
+    let invalidRecord = try JSONDecoder().decode(WMVisualCodeRecord.self, from: invalidBytes)
+    let invalidWrite = try? store.save(invalidRecord)
+    let afterInvalidWrite = try Data(contentsOf: visualFile)
+    check("an invalid replacement leaves the previous visual file byte-for-byte intact",
+          invalidWrite == nil && afterInvalidWrite == savedBytes)
+    try Data("{".utf8).write(to: visualFile)
+    let parsedMalformed = try? store.load()
+    try Data(repeating: 65, count: WMVisualCodeStore.maxBytes + 1).write(to: visualFile)
+    check("visual file rejects malformed or overlong records", parsedMalformed == nil && (try? store.load()) == nil)
+} catch {
+    check("local visual store did not throw", false)
+}
+
 let editorPresets = WMThemeRGB.androidEditorPresets.map(\.hex)
 check("RGB editor palette matches the 21 Android swatches in order",
       editorPresets == [

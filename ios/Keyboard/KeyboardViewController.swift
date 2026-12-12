@@ -70,6 +70,17 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var shapeOverrides = WMThemeShapeOverrides()
     private var pressedOverrides = WMThemePressedOverrides()
     private var palette: WMThemePalette?
+    private var visualRecord: WMVisualCodeRecord?
+    private var legacyVisualFallback: WMStoredVisualPreset?
+    private var visualAction = UUID()
+    private var visualStore: WMVisualCodeStore? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            .map { WMVisualCodeStore(applicationSupport: $0) }
+    }
+    private var visualDraft = WMVisualCodeDraft()
+    private enum VisualCodePanel { case menu, entry, output(String), preview(WMVisualPresetCode), restore(WMStoredVisualPreset) }
+    private var visualCodePanel = VisualCodePanel.menu
+    private var visualNotice: String?
     private var spaceCursor = WMSpaceCursor()
     private var draggingSpace = false
     private var cursorDrag = true
@@ -91,7 +102,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var strongerKeyContrast = false
     private var animateKeys = true
     private var punctuationSpace = true
-    private enum SettingsPanel { case root, toolbox, toolboxOrder, toolboxCalculator, toolboxCursor, toolboxPersonal, toolbar, themes, themeEditor, themeRGB, dimensions, writing, language }
+    private enum SettingsPanel { case root, toolbox, toolboxOrder, toolboxCalculator, toolboxCursor, toolboxPersonal, toolbar, themes, themeEditor, themeRGB, visualCode, dimensions, writing, language }
     private var settingsPanel = SettingsPanel.root
     private var confirmingToolbarReset = false
     private var showingSettings = false
@@ -117,9 +128,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(numberRow, forKey: "wm.numberRow")
         prefs.set(cursorDrag, forKey: "wm.cursorDrag")
         prefs.set(alternateHoldTiming.rawValue, forKey: "wm.alternateHoldTiming")
-        prefs.set(themePreset.rawValue, forKey: "wm.themePreset")
-        prefs.set(themeOverrides.stored, forKey: "wm.themeOverrides")
-        prefs.set(shapeOverrides.stored, forKey: "wm.shapeOverrides")
+        persistVisualEdit()
         prefs.set(pressedOverrides.stored, forKey: "wm.pressedOverrides")
         prefs.set(themeMode.rawValue, forKey: "wm.themeMode")
         prefs.set(accent, forKey: "wm.accent")
@@ -141,6 +150,45 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(suggestionsEnabled, forKey: "wm.localSuggestions")
         prefs.set(correctionEnabled, forKey: "wm.localCorrection")
     }
+    private var visualSnapshot: WMStoredVisualPreset {
+        WMStoredVisualPreset(family: themePreset, colors: themeOverrides, shapes: shapeOverrides)
+    }
+
+    private func reflectVisual(_ snapshot: WMStoredVisualPreset) {
+        themePreset = snapshot.family
+        themeOverrides = snapshot.colors
+        shapeOverrides = snapshot.shapes
+    }
+
+    private func persistVisualEdit() {
+        guard var next = visualRecord else {
+            if let legacyVisualFallback { reflectVisual(legacyVisualFallback) }
+            return
+        }
+        guard next.active != visualSnapshot else { return }
+        let old = next.active
+        next.edited(visualSnapshot)
+        if !commitVisual(next) { reflectVisual(old) }
+    }
+
+    @discardableResult
+    private func commitVisual(_ next: WMVisualCodeRecord) -> Bool {
+        guard visualRecord != nil, let visualStore else {
+            visualNotice = "No se pudo abrir el archivo de apariencia."
+            return false
+        }
+        do {
+            try visualStore.save(next)
+            visualRecord = next
+            reflectVisual(next.active)
+            visualNotice = nil
+            return true
+        } catch {
+            visualNotice = "No se pudo guardar la apariencia. No se aplicó el cambio."
+            return false
+        }
+    }
+
     #if DEBUG && targetEnvironment(simulator) && WM_UI_FIXTURE_AMOLED
     private var initialRenderedTheme: WMThemePreset { .allBlack }
     private var renderedNumberRow: Bool { true }
@@ -160,6 +208,22 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         themePreset = prefs.string(forKey: "wm.themePreset").flatMap(WMThemePreset.init(rawValue:)) ?? .automatic
         themeOverrides = WMThemeOverrides(stored: prefs.dictionary(forKey: "wm.themeOverrides") as? [String: String] ?? [:])
         shapeOverrides = WMThemeShapeOverrides(stored: prefs.dictionary(forKey: "wm.shapeOverrides") as? [String: Int] ?? [:])
+        legacyVisualFallback = visualSnapshot
+        if let visualStore {
+            do {
+                if let saved = try visualStore.load() {
+                    visualRecord = saved
+                    reflectVisual(saved.active)
+                } else {
+                    // Read legacy preferences for one-way migration. Keep them
+                    // intact until a new visual transaction is saved successfully.
+                    visualRecord = WMVisualCodeRecord(active: visualSnapshot)
+                }
+            } catch {
+                // Do not overwrite an unreadable visual record or silently import.
+                visualNotice = "No se pudo leer el archivo de apariencia."
+            }
+        }
         pressedOverrides = WMThemePressedOverrides(stored: prefs.dictionary(forKey: "wm.pressedOverrides") as? [String: String] ?? [:])
         themeMode = WMThemeMode.restore(prefs.string(forKey: "wm.themeMode"), legacyDark: priorDark)
         prefs.register(defaults: ["wm.accent": 0, "wm.rounded": true,
@@ -266,7 +330,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         glide?.isEnabled = glideAllowed
-        if personalPanelNeedsRefresh || renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji || showingEmoji {
+        if settingsPanel == .visualCode || personalPanelNeedsRefresh || renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji || showingEmoji {
             personalPanelNeedsRefresh = false
             showingEmoji = false
             render()
@@ -321,6 +385,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     override func viewWillDisappear(_ animated: Bool) {
         cancelPersonalEntriesForHostChange()
         super.viewWillDisappear(animated)
+        clearVisualCode()
         panelReveal.cancel()
         renderedPanel = nil
         alternatesPopup.dismiss()
@@ -332,6 +397,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     @objc private func hideKeyboard() {
         cancelPersonalEntriesForHostChange()
+        clearVisualCode()
         dismissKeyboard()
     }
 
@@ -694,6 +760,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         case "toolbar": openerID = previousPanel == "toolbox" ? "wm.k.toolbox.customize" : "wm.k.settings.toolbar"
         case "themes": openerID = "wm.k.settings.themes"
         case "themeEditor": openerID = "wm.k.settings.appearance"
+        case "visualCode": openerID = "wm.k.editor.visual-code"
         case "dimensions", "writing", "language": openerID = panel.map { "wm.k.settings." + $0 }
         default: openerID = nil
         }
@@ -743,10 +810,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             guard let self else { return }
             let fromTool = self.settingsPanel == .toolboxCalculator || self.settingsPanel == .toolboxCursor || self.settingsPanel == .toolboxOrder || self.settingsPanel == .toolboxPersonal
             if self.settingsPanel == .toolboxPersonal { self.closePersonalEntries() }
+            if self.settingsPanel == .visualCode { self.clearVisualCode() }
             if !nested || self.settingsPanel == .toolbox { self.showingSettings.toggle() }
             self.confirmingToolbarReset = false
             self.settingsScroll = nil
-            self.settingsPanel = fromTool ? .toolbox : (self.settingsPanel == .themeRGB ? .themeEditor : .root)
+            self.settingsPanel = fromTool ? .toolbox : ((self.settingsPanel == .themeRGB || self.settingsPanel == .visualCode) ? .themeEditor : .root)
             self.showingEmoji = false
             self.render()
         }
@@ -808,6 +876,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             }
             if settingsPanel == .themes {
                 renderThemeGallery(offset: settingsOffset)
+                return
+            }
+            if settingsPanel == .visualCode {
+                renderVisualCode(offset: settingsOffset)
                 return
             }
             if settingsPanel == .themeRGB {
@@ -1638,6 +1710,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         }
         if panel == .themeEditor {
             settings.append(("Colores RGB personalizados", "rgb.open", { $0.openSettingsPanel(.themeRGB) }))
+            settings.append(("Códigos visuales", "visual-code", { $0.openSettingsPanel(.visualCode) }))
             settings += WMThemeColorRole.allCases.map { role in
                 (role.label + ": " + themeOverrides.label(for: role), "color." + role.rawValue,
                  { $0.themeOverrides.cycle(role) })
@@ -1684,6 +1757,161 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         addSettingsScroll(rows, offset: offset)
     }
 
+    private func clearVisualCode() {
+        visualDraft = WMVisualCodeDraft()
+        visualCodePanel = .menu
+        visualAction = UUID()
+        if visualRecord != nil { visualNotice = nil }
+    }
+
+    private func visualLine(_ text: String, monospaced: Bool = false) -> UILabel {
+        let label = UILabel()
+        label.numberOfLines = 0
+        label.text = text
+        label.font = monospaced ? .monospacedSystemFont(ofSize: 16, weight: .semibold) : .preferredFont(forTextStyle: .footnote)
+        label.textColor = palette?.text ?? (dark ? .white : .black)
+        label.textAlignment = .center
+        return label
+    }
+
+    private func visualButton(_ title: String, _ id: String,
+                              _ action: @escaping (KeyboardViewController) -> Void) -> UIButton {
+        let actionToken = visualAction
+        return button(title, identifier: "wm.k.visual." + id) { [weak self] in
+            guard let self, self.showingSettings, self.settingsPanel == .visualCode,
+                  self.visualAction == actionToken, self.view.window != nil else { return }
+            action(self)
+        }
+    }
+
+    private func renderVisualCode(offset: CGPoint?) {
+        visualAction = UUID()
+        var rows: [UIView] = []
+        if let visualNotice { rows.append(visualLine(visualNotice)) }
+        switch visualCodePanel {
+        case .menu:
+            rows.append(visualLine("Código v1 local: solo tema, RGB opaco y radios. No incluye texto, atajos ni ajustes de escritura."))
+            rows.append(visualButton("Generar código", "generate") { owner in
+                guard let code = owner.visualSnapshot.wire else {
+                    owner.visualNotice = "Esta apariencia no se puede expresar en v1."
+                    owner.render()
+                    return
+                }
+                owner.visualCodePanel = .output(code.code)
+                owner.settingsScroll = nil
+                owner.render()
+            })
+            rows.append(visualButton("Introducir a mano", "entry") { owner in
+                owner.clearVisualCode()
+                owner.visualCodePanel = .entry
+                owner.settingsScroll = nil
+                owner.render()
+            })
+            if let saved = visualRecord?.previous {
+                rows.append(visualButton("Restaurar apariencia anterior", "restore") { owner in
+                    guard owner.visualRecord?.previous == saved else { return }
+                    owner.visualCodePanel = .restore(saved)
+                    owner.settingsScroll = nil
+                    owner.render()
+                })
+            }
+        case let .output(code):
+            rows.append(visualLine("Anota estos 40 caracteres, en orden. Los espacios son solo separadores."))
+            let readout = visualLine(WMVisualCodeDraft.groups(code).joined(separator: " "), monospaced: true)
+            readout.accessibilityIdentifier = "wm.k.visual.code.readout"
+            rows.append(readout)
+        case .entry:
+            let length = visualDraft.text.utf8.count
+            rows.append(visualLine("\(length)/\(WMVisualPresetCode.characterCount)"))
+            rows.append(visualLine(WMVisualCodeDraft.groups(visualDraft.text).joined(separator: " "), monospaced: true))
+            let keys = WMVisualCodeDraft.keys
+            for first in stride(from: 0, to: keys.count, by: 8) {
+                rows.append(toolboxRow(keys[first..<min(first + 8, keys.count)].map { key in
+                    visualButton(String(key), "key." + String(key)) { owner in
+                        guard case .entry = owner.visualCodePanel else { return }
+                        owner.visualDraft.append(key)
+                        owner.visualNotice = nil
+                        owner.render()
+                    }
+                }))
+            }
+            rows.append(toolboxRow([
+                visualButton("Borrar carácter", "backspace") { owner in
+                    guard case .entry = owner.visualCodePanel else { return }
+                    owner.visualDraft.backspace()
+                    owner.visualNotice = nil
+                    owner.render()
+                },
+                visualButton("Revisar código", "preview") { owner in
+                    guard case .entry = owner.visualCodePanel else { return }
+                    if let preview = owner.visualDraft.preview {
+                        owner.visualCodePanel = .preview(preview)
+                        owner.visualNotice = nil
+                        owner.settingsScroll = nil
+                    } else {
+                        owner.visualNotice = "Código incompleto o inválido. Revisa los 40 caracteres."
+                    }
+                    owner.render()
+                }
+            ]))
+        case let .preview(code):
+            let candidate = WMStoredVisualPreset(imported: code)
+            rows += visualPreview(candidate)
+            rows.append(visualButton("Confirmar y guardar", "confirm") { owner in
+                guard case let .preview(expected) = owner.visualCodePanel, expected == code,
+                      owner.visualDraft.preview == code else { return }
+                guard var record = owner.visualRecord else {
+                    owner.visualNotice = "No se pudo abrir el archivo de apariencia."
+                    owner.render()
+                    return
+                }
+                record.confirm(code)
+                if owner.commitVisual(record) {
+                    owner.clearVisualCode()
+                    owner.visualNotice = "Apariencia guardada."
+                    owner.settingsScroll = nil
+                }
+                owner.render()
+            })
+        case let .restore(snapshot):
+            rows += visualPreview(snapshot)
+            rows.append(visualButton("Confirmar restauración", "restore.confirm") { owner in
+                guard case let .restore(expected) = owner.visualCodePanel, expected == snapshot,
+                      var record = owner.visualRecord, record.previous == snapshot else { return }
+                record.restore()
+                if owner.commitVisual(record) {
+                    owner.clearVisualCode()
+                    owner.visualNotice = "Apariencia anterior restaurada."
+                    owner.settingsScroll = nil
+                }
+                owner.render()
+            })
+        }
+        if case .menu = visualCodePanel {} else {
+            rows.append(visualButton("Volver a códigos", "cancel") { owner in
+                owner.clearVisualCode()
+                owner.settingsScroll = nil
+                owner.render()
+            })
+        }
+        addSettingsScroll(rows, offset: offset)
+    }
+
+    private func visualPreview(_ candidate: WMStoredVisualPreset) -> [UIView] {
+        let previewDark = candidate.family.isAlwaysDark || themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
+        let proposal = candidate.family.palette(dark: previewDark, originalAccent: accentColor)
+        let colors = WMThemeColorRole.allCases.map { $0.label + ": " + candidate.colors.label(for: $0) }
+        let radii = WMThemeShapeRole.allCases.map { role in
+            role.label + ": " + (candidate.shapes[role].map { "\($0) pt" } ?? "heredado")
+        }
+        return [
+            visualLine("Vista previa: " + candidate.family.title),
+            proposal.editorPreview(overrides: candidate.colors, shapes: candidate.shapes, baseKeyRadius: corners.radius,
+                                   dark: previewDark, strongerContrast: strongerKeyContrast),
+            visualLine((colors + radii).joined(separator: " · "))
+        ]
+    }
+
     private func renderThemeRGBEditor(offset: CGPoint?) {
         func startingColor(_ role: WMThemeColorRole, controller: KeyboardViewController) -> UIColor {
             let dark = controller.dark
@@ -1705,7 +1933,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             guard let self else { return }
             if let rgb { self.themeOverrides.setCustomRGB(rgb, for: role) }
             else { self.themeOverrides.reset(role) }
-            self.prefs.set(self.themeOverrides.stored, forKey: "wm.themeOverrides")
+            self.persistVisualEdit()
         })
         addSettingsScroll([editor], offset: offset)
     }

@@ -770,6 +770,47 @@ final class WMKeyboardExtensionTests: XCTestCase {
         try resetPersonalFixture(in: app)
     }
 
+    // Directed visual-transfer probes. Run only in an isolated simulator.
+    private func openVisualProbe() throws -> (XCUIApplication, XCUIElement) {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Visual code probes require an isolated simulator.")
+        #else
+        let (app, editor) = try openHost()
+        try tapVisible(button("wm.k.settings", in: app), in: app)
+        let appearance = button("wm.k.settings.appearance", in: app)
+        try reveal(appearance, in: app, withinKeyboard: true)
+        try tapVisible(appearance, in: app)
+        let codes = button("wm.k.editor.visual-code", in: app)
+        try reveal(codes, in: app, withinKeyboard: true)
+        try tapVisible(codes, in: app)
+        return (app, editor)
+        #endif
+    }
+
+    private func tapVisualProbe(_ name: String, in app: XCUIApplication) throws {
+        let control = button("wm.k.visual." + name, in: app)
+        try reveal(control, in: app, withinKeyboard: true)
+        try tapVisible(control, in: app)
+    }
+
+    func test28VisualCodeIsLocalAndInvalidInputCannotConfirm() throws {
+        let (app, editor) = try openVisualProbe()
+        let before = editor.value as? String
+        try tapVisualProbe("generate", in: app)
+        let code = app.staticTexts["wm.k.visual.code.readout"].firstMatch
+        XCTAssertTrue(code.waitForExistence(timeout: 4))
+        XCTAssertEqual(code.label.replacingOccurrences(of: " ", with: "").utf8.count, 40)
+        XCTAssertEqual(editor.value as? String, before, "Generating must not write into the host")
+        try tapVisualProbe("cancel", in: app)
+        try tapVisualProbe("entry", in: app)
+        try tapVisualProbe("key.2", in: app)
+        try tapVisualProbe("preview", in: app)
+        XCTAssertFalse(button("wm.k.visual.confirm", in: app).exists)
+        XCTAssertEqual(editor.value as? String, before, "Entering a code must not write into the host")
+        try tapVisualProbe("cancel", in: app)
+        XCTAssertTrue(button("wm.k.visual.generate", in: app).exists)
+    }
+
     private func button(_ id: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons[id].firstMatch
     }
