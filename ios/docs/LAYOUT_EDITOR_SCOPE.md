@@ -19,3 +19,5 @@ En [ToolboxArrangeScreen.kt](https://github.com/Aless-sz/WM/blob/8fec63065cfb119
 ### Primera implementación: borrador de Español (Latinoamérica)
 
 App → Teclado → Diseño y tamaño → **Editor de layout**. Carga el mismo asset original empaquetado en la app (la extensión no usa ni ve el borrador), dibuja 4 filas inertes, permite elegir una tecla de texto, moverla con flechas, ajustar ancho relativo/altura/separación y añadir/quitar alternativos acotados. ID estable y revisión evitan movimientos desde vistas obsoletas. La validación aplica todos los cambios o ninguno, no permite filas vacías y conserva acciones esenciales; la validación no activa, publica ni persiste el layout. Cerrar la pantalla descarta la copia. Este tramo no porta otras capas, drag, perfiles o sincronización. Falta comprobar UI, VoiceOver y geometría del iPhone 14 Pro.
+
+En `7295391`, la [suite Linux independiente](https://github.com/Aless-sz/WM/actions/runs/48956364959/job/150575194456) aprobó 15/15 con recurso incluido (14 casos sintéticos más el asset LatAm real). Esto no prueba el empaquetado ni la pantalla UIKit/SwiftUI.
