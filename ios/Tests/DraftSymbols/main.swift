@@ -20,7 +20,7 @@ check("primary page preserves hidden filler holds",
 check("extended page follows the Android-derived LatAm rows, including euro and arrows",
       draft.rows(for: .special) == WMKeyboardLanguage.esLatam.symbolGrid(extended: true, numberRow: false)
       && draft.rows(for: .special).flatMap { $0 }.contains { $0.title == "€" }
-      && draft.rows(for: .special).flatMap { $0.holds }.contains("←"))
+      && draft.rows(for: .special).joined().contains { $0.title == "←" || $0.holds.contains("←") })
 let before = draft.revision
 try! draft.setAlternates(["ñ", "e\u{0301}"], at: leading, expecting: before)
 check("only the selected layer is edited and graphemes are normalized",

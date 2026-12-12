@@ -38,6 +38,16 @@ struct WMDraftLayout: Equatable {
     static let spacingRange = 2...8
     static let heightRange = 36...56
 
+    /// Identity uses exact bundled bytes, not a Swift hash (which varies per process).
+    /// This gates compatibility, not authenticity of an externally supplied file.
+    struct BaseIdentity: Codable, Equatable {
+        let formatVersion: Int
+        let layoutID: String
+        let layoutVersion: Int
+        let bytes: Data
+    }
+
+    let base: BaseIdentity
     private(set) var rows: [[Key]]
     private(set) var keyHeight = 44
     private(set) var spacing = 4
@@ -56,6 +66,7 @@ struct WMDraftLayout: Equatable {
                 let rows: [[Cell]]
             }
             let id: String
+            let version: Int
             let layers: [String: Layer]
         }
         let format: String
@@ -67,9 +78,11 @@ struct WMDraftLayout: Equatable {
         guard data.count <= Self.maxAssetBytes else { throw Fault.unsupportedAsset }
         let asset = try JSONDecoder().decode(Asset.self, from: data)
         guard asset.format == "wmkeyboard-layout", asset.version == 1,
-              asset.layout.id == "asset_es_latam",
+              asset.layout.id == "asset_es_latam", asset.layout.version == 2,
               let source = asset.layout.layers["letters"]?.rows
         else { throw Fault.unsupportedAsset }
+        base = BaseIdentity(formatVersion: asset.version, layoutID: asset.layout.id,
+                            layoutVersion: asset.layout.version, bytes: data)
         var id = 0
         self.rows = try source.map { row in
             try row.map { cell in
@@ -164,7 +177,6 @@ struct WMDraftLayout: Equatable {
     /// This checks draft structure only. There is deliberately no activation API.
     func validate() throws {
         guard rows.count == 4, rows.allSatisfy({ (1...12).contains($0.count) }),
-              rows.allSatisfy({ $0.reduce(0) { $0 + $1.widthTicks } <= 32 }),
               Self.heightRange.contains(keyHeight), Self.spacingRange.contains(spacing)
         else { throw Fault.invalidShape }
         let keys = rows.flatMap { $0 }
@@ -176,6 +188,8 @@ struct WMDraftLayout: Equatable {
                   && key.alternatives.allSatisfy(Self.validGlyph)
                   && Set(key.alternatives).count == key.alternatives.count
               }) else { throw Fault.invalidKey }
+        // Sum only validated widths; a decoded Int.max must not trap here.
+        guard rows.allSatisfy({ $0.reduce(0) { $0 + $1.widthTicks } <= 32 }) else { throw Fault.invalidShape }
         let actions = keys.compactMap(\.action)
         guard actions.count == Action.allCases.count, Set(actions) == Set(Action.allCases),
               rows[0].allSatisfy({ $0.action == nil }), rows[1].allSatisfy({ $0.action == nil }),
@@ -266,11 +280,17 @@ struct WMLayoutDraftLibrary: Codable, Equatable {
         let snapshot: WMDraftLayout.Archived
     }
 
-    enum Issue: Error, Equatable { case full, invalid, notFound }
-    private var version = 1
+    enum Issue: Error, Equatable {
+        case full, invalid, notFound, legacy, incompatible, recoveryExists, nothingToRecover
+    }
+    private var version = 2
+    private var base: WMDraftLayout.BaseIdentity?
     private(set) var entries: [Entry] = []
 
+    init(original: WMDraftLayout) { base = original.base }
+
     mutating func save(_ draft: WMDraftLayout, replacing id: UUID?) throws -> UUID {
+        guard base == draft.base else { throw Issue.incompatible }
         try draft.validate()
         if let id {
             guard let index = entries.firstIndex(where: { $0.id == id }) else { throw Issue.notFound }
@@ -283,6 +303,11 @@ struct WMLayoutDraftLibrary: Codable, Equatable {
         return entry.id
     }
 
+    mutating func remove(_ id: UUID) throws {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { throw Issue.notFound }
+        entries.remove(at: index)
+    }
+
     func encoded(validating original: WMDraftLayout) throws -> Data {
         try validate(original)
         let data = try JSONEncoder().encode(self)
@@ -291,29 +316,93 @@ struct WMLayoutDraftLibrary: Codable, Equatable {
     }
 
     static func decode(_ data: Data, original: WMDraftLayout) throws -> Self {
-        guard data.count <= Self.byteLimit else { throw Issue.invalid }
-        let library = try JSONDecoder().decode(Self.self, from: data)
+        let library = try parsed(data)
         try library.validate(original)
         return library
     }
 
+    fileprivate static func recoverLegacy(_ data: Data, original: WMDraftLayout) throws -> Self {
+        var library = try parsed(data)
+        guard library.version == 1, library.base == nil else { throw Issue.nothingToRecover }
+        try library.validateEntries(original)
+        library.base = original.base
+        library.version = 2
+        return library
+    }
+
+    private static func parsed(_ data: Data) throws -> Self {
+        guard data.count <= Self.byteLimit,
+              let decoded = try? JSONDecoder().decode(Self.self, from: data) else { throw Issue.invalid }
+        return decoded
+    }
+
     private func validate(_ original: WMDraftLayout) throws {
-        guard version == 1, entries.count <= Self.limit,
-              Set(entries.map(\.id)).count == entries.count else { throw Issue.invalid }
-        for item in entries { _ = try original.restoring(item.snapshot) }
+        // Older archives predate base identity; explicit review is required.
+        if version == 1, base == nil {
+            try validateEntries(original)
+            throw Issue.legacy
+        }
+        guard version == 2, base == original.base else { throw Issue.incompatible }
+        try validateEntries(original)
+    }
+
+    private func validateEntries(_ original: WMDraftLayout) throws {
+        guard entries.count <= Self.limit, Set(entries.map(\.id)).count == entries.count else { throw Issue.invalid }
+        for item in entries {
+            guard (try? original.restoring(item.snapshot)) != nil else { throw Issue.incompatible }
+        }
     }
 }
 
 /// An app-target-only file, never exported or shared with the keyboard.
 struct WMLayoutDraftStore {
     let directory: URL
+    // Keep the original pathname so an upgrade never forgets an old file.
     var file: URL { directory.appendingPathComponent("drafts-v1.json") }
+    var recoveryFile: URL { directory.appendingPathComponent("drafts-preserved.json") }
 
     func load(original: WMDraftLayout) throws -> WMLayoutDraftLibrary {
+        guard let data = try readArchive() else { return WMLayoutDraftLibrary(original: original) }
+        return try WMLayoutDraftLibrary.decode(data, original: original)
+    }
+
+    /// Intended only for an explicit confirmation. A matching v1 shape is not
+    /// proof of the original asset. Preserve its exact bytes before rebinding.
+    func recoverLegacy(original: WMDraftLayout) throws -> WMLayoutDraftLibrary {
+        guard let bytes = try readArchive() else { throw WMLayoutDraftLibrary.Issue.nothingToRecover }
+        let library = try WMLayoutDraftLibrary.recoverLegacy(bytes, original: original)
+        let data = try library.encoded(validating: original)
+        try ensureRecoverySlot()
+        try FileManager.default.copyItem(at: file, to: recoveryFile)
+        try write(data)
+        return library
+    }
+
+    /// Preserve an incompatible/unreadable archive at the fixed app-only
+    /// recovery location before allowing a new library. Never delete it.
+    func recoverIncompatible(original: WMDraftLayout) throws -> WMLayoutDraftLibrary {
+        do {
+            _ = try load(original: original)
+            throw WMLayoutDraftLibrary.Issue.nothingToRecover
+        } catch let issue as WMLayoutDraftLibrary.Issue {
+            guard issue == .invalid || issue == .incompatible else { throw issue }
+        }
+        try ensureRecoverySlot()
+        try FileManager.default.moveItem(at: file, to: recoveryFile)
+        return WMLayoutDraftLibrary(original: original)
+    }
+
+    private func ensureRecoverySlot() throws {
+        if FileManager.default.fileExists(atPath: recoveryFile.path) {
+            throw WMLayoutDraftLibrary.Issue.recoveryExists
+        }
+    }
+
+    private func readArchive() throws -> Data? {
         let handle: FileHandle
         do { handle = try FileHandle(forReadingFrom: file) }
         catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
-            return WMLayoutDraftLibrary()
+            return nil
         }
         defer { try? handle.close() }
         var data = Data()
@@ -322,11 +411,16 @@ struct WMLayoutDraftStore {
                   !chunk.isEmpty else { break }
             data.append(chunk)
         }
-        return try WMLayoutDraftLibrary.decode(data, original: original)
+        return data
     }
 
     func store(_ library: WMLayoutDraftLibrary, original: WMDraftLayout) throws {
-        let data = try library.encoded(validating: original)
+        // A failed read is not permission to replace a newer or damaged file.
+        _ = try load(original: original)
+        try write(library.encoded(validating: original))
+    }
+
+    private func write(_ data: Data) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         #if os(iOS)
         var folder = directory

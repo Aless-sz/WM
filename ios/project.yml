@@ -18,6 +18,12 @@ targets:
         buildPhase: resources
       - path: Keyboard/WMKeyboardLanguage.swift
       - path: Keyboard/WMSuggestionPolicy.swift
+      - path: Keyboard/WMThemeMode.swift
+        buildPhase: sources
+      - path: Keyboard/WMThemeGallery.swift
+        buildPhase: sources
+      - path: Keyboard/WMVisualPresetCodeV2.swift
+        buildPhase: sources
       - path: ../app/src/main/assets/layouts/es_latam.wmlayout.json
         buildPhase: resources
     settings:

@@ -26,8 +26,42 @@ struct WMDraftLayoutView: View {
     @State private var activeDraftID: UUID?
     @State private var pendingRestore: Restore?
     @State private var confirmRestore = false
+    @State private var recovery: Recovery?
 
-    private enum Restore { case original, saved(WMLayoutDraftLibrary.Entry) }
+    private enum Recovery {
+        case legacy, incompatible
+
+        var label: String {
+            switch self {
+            case .legacy: return "Revisar y recuperar borradores anteriores"
+            case .incompatible: return "Preservar archivo e iniciar biblioteca"
+            }
+        }
+
+        var detail: String {
+            switch self {
+            case .legacy: return "Solo se recuperan los borradores que pasen la validación del original instalado. Se conserva el archivo anterior."
+            case .incompatible: return "Se conserva el archivo incompatible por separado y se abre una biblioteca vacía. No se activa ningún layout."
+            }
+        }
+    }
+
+    private enum Restore {
+        case original, saved(WMLayoutDraftLibrary.Entry), remove(UUID), recover(Recovery)
+
+        var details: (title: String, message: String) {
+            switch self {
+            case .original, .saved:
+                return ("¿Cambiar el borrador que estás editando?",
+                        "Los cambios sin guardar se perderán. Los borradores guardados no cambian.")
+            case .remove:
+                return ("¿Eliminar este borrador guardado?",
+                        "No se cambia el teclado activo. Si estaba abierto, la copia en pantalla no se perderá.")
+            case let .recover(selection):
+                return ("¿Recuperar la biblioteca local?", selection.detail)
+            }
+        }
+    }
 
     private var store: WMLayoutDraftStore? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first.map {
@@ -52,14 +86,23 @@ struct WMDraftLayoutView: View {
                     Button("Duplicar borrador") { save(draft, replacing: nil) }
                         .accessibilityIdentifier("wm.layout-draft.duplicate")
                         .disabled(library == nil || (library?.entries.count ?? 0) >= WMLayoutDraftLibrary.limit)
+                    if let recovery, library == nil {
+                        Button(recovery.label) { requestRestore(.recover(recovery)) }
+                            .accessibilityIdentifier("wm.layout-draft.recovery")
+                    }
                     if let library {
                         ForEach(library.entries) { item in
                             let ordinal = (library.entries.firstIndex(where: { $0.id == item.id }) ?? 0) + 1
-                            Button("Abrir borrador \(ordinal)") {
-                                requestRestore(.saved(item))
+                            HStack {
+                                Button("Abrir borrador \(ordinal)") { requestRestore(.saved(item)) }
+                                    .accessibilityIdentifier("wm.layout-draft.open.\(ordinal)")
+                                    .accessibilityAddTraits(activeDraftID == item.id ? [.isSelected] : [])
+                                Spacer()
+                                Button("Eliminar", role: .destructive) { requestRestore(.remove(item.id)) }
+                                    .accessibilityIdentifier("wm.layout-draft.remove.\(ordinal)")
+                                    .accessibilityLabel("Eliminar borrador \(ordinal)")
                             }
-                            .accessibilityIdentifier("wm.layout-draft.open.\(ordinal)")
-                            .accessibilityAddTraits(activeDraftID == item.id ? [.isSelected] : [])
+                            .buttonStyle(.borderless)
                         }
                     }
                 }
@@ -97,12 +140,15 @@ struct WMDraftLayoutView: View {
         .onDisappear {
             draft = nil; original = nil; library = nil; activeDraftID = nil
             selected = nil; nextAlternative = ""; status = nil; pendingRestore = nil
+            recovery = nil; confirmRestore = false
         }
-        .confirmationDialog("¿Cambiar el borrador que estás editando?", isPresented: $confirmRestore) {
+        .confirmationDialog(pendingRestore?.details.title ?? "Confirmar",
+                            isPresented: $confirmRestore) {
             Button("Continuar", role: .destructive) { restore() }
+                .accessibilityIdentifier("wm.layout-draft.action.confirm")
             Button("Cancelar", role: .cancel) { pendingRestore = nil }
         } message: {
-            Text("Los cambios sin guardar se perderán. Los borradores guardados no cambian.")
+            if let pendingRestore { Text(pendingRestore.details.message) }
         }
     }
 
@@ -240,11 +286,37 @@ struct WMDraftLayoutView: View {
                 status = nil
             } catch {
                 library = nil
+                let issue = error as? WMLayoutDraftLibrary.Issue
+                switch issue {
+                case .legacy?: recovery = .legacy
+                case .invalid?, .incompatible?: recovery = .incompatible
+                default: recovery = nil
+                }
                 status = "No se pudieron abrir los borradores guardados. No se sobrescribieron."
             }
         } catch {
             draft = nil
             status = "No se pudo abrir el layout original."
+        }
+    }
+
+    private func recover(_ recovery: Recovery) {
+        guard library == nil, let original, let store else { return }
+        do {
+            switch recovery {
+            case .legacy:
+                library = try store.recoverLegacy(original: original)
+                status = "Borradores recuperados solo en esta app. Se conservó el archivo anterior."
+            case .incompatible:
+                library = try store.recoverIncompatible(original: original)
+                status = "Archivo incompatible preservado. Ya puedes guardar nuevos borradores."
+            }
+            self.recovery = nil
+            activeDraftID = nil
+        } catch WMLayoutDraftLibrary.Issue.recoveryExists {
+            status = "Ya existe un archivo preservado. No se realizará otra recuperación."
+        } catch {
+            status = "No se pudo completar la recuperación."
         }
     }
 
@@ -258,6 +330,19 @@ struct WMDraftLayoutView: View {
             status = "Borrador guardado solo en esta app."
         } catch {
             status = "No se pudo guardar el borrador. Los guardados no cambiaron."
+        }
+    }
+
+    private func remove(_ id: UUID) {
+        guard var library, let original, let store else { return }
+        do {
+            try library.remove(id)
+            try store.store(library, original: original)
+            self.library = library
+            if activeDraftID == id { activeDraftID = nil }
+            status = "Borrador eliminado de esta app."
+        } catch {
+            status = "No se pudo eliminar el borrador guardado."
         }
     }
 
@@ -277,6 +362,12 @@ struct WMDraftLayoutView: View {
             case .saved(let entry):
                 draft = try original.restoring(entry.snapshot)
                 activeDraftID = entry.id
+            case .remove(let id):
+                remove(id)
+                return
+            case .recover(let recovery):
+                recover(recovery)
+                return
             }
             selected = nil
             nextAlternative = ""

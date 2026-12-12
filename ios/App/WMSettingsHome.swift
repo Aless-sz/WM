@@ -230,13 +230,21 @@ private struct WMExtensionSettingGuide: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("wm.open-app-theme")
                     }
-                    WMSettingsGroupRow(position: .last) {
+                    WMSettingsGroupRow(position: .middle) {
                         NavigationLink { WMAppearanceTransferView() } label: {
                             WMSettingsRow(title: "Transferir apariencia", subtitle: "Importar o exportar ajustes visuales de esta app",
                                           symbol: "square.and.arrow.up", accent: route.accent, navigates: true)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("wm.open-appearance-transfer")
+                    }
+                    WMSettingsGroupRow(position: .last) {
+                        NavigationLink { WMVisualRGBAPreviewView() } label: {
+                            WMSettingsRow(title: "Vista previa RGBA", subtitle: "Comprobar ocho superficies sin aplicar cambios",
+                                          symbol: "paintpalette", accent: route.accent, navigates: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("wm.open-rgba-preview")
                     }
                 }
             }

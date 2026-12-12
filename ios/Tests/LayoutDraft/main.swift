@@ -1,7 +1,7 @@
 import Foundation
 
 let synthetic = """
-{"format":"wmkeyboard-layout","version":1,"layout":{"id":"asset_es_latam","layers":{"letters":{"rows":[
+{"format":"wmkeyboard-layout","version":1,"layout":{"id":"asset_es_latam","version":2,"layers":{"letters":{"rows":[
 [{"label":"q"},{"label":"w","longPress":["ŵ"]},{"label":"e"}],
 [{"label":"a"},{"label":"b"}],
 [{"label":"⇧","action":{"type":"shift"},"width":1.5},{"label":"z"},{"label":"⌫","action":{"type":"delete"},"width":1.5}],
@@ -88,6 +88,46 @@ do {
     try store.store(library, original: baseline)
     let loaded = try store.load(original: baseline)
     check("disk roundtrip preserves separate saved and duplicated drafts", loaded == library && savedID != duplicateID)
+    let differentBytes = try WMDraftLayout(asset: sample + Data([32]))
+    check("base identity preserves format and layout versions plus exact asset bytes",
+          baseline.base.formatVersion == 1 && baseline.base.layoutVersion == 2
+          && baseline.base.layoutID == "asset_es_latam" && baseline.base.bytes == sample)
+    check("a structurally identical but byte-different base cannot open or overwrite a saved archive",
+          rejected { _ = try store.load(original: differentBytes) }
+          && rejected { try store.store(loaded, original: differentBytes) })
+    check("a different nested asset version is rejected",
+          rejected { _ = try WMDraftLayout(asset: Data(synthetic.replacingOccurrences(
+            of: "\"version\":2", with: "\"version\":3").utf8)) })
+    var removable = loaded
+    try removable.remove(savedID)
+    check("admin removal removes only the selected draft",
+          removable.entries.map(\.id) == [duplicateID] && rejected { try removable.remove(savedID) })
+
+    // Simulate the exact old application payload with no base manifest.
+    let newBytes = try Data(contentsOf: store.file)
+    var legacyObject = try JSONSerialization.jsonObject(with: newBytes) as! [String: Any]
+    legacyObject["version"] = 1
+    legacyObject.removeValue(forKey: "base")
+    let legacyBytes = try JSONSerialization.data(withJSONObject: legacyObject, options: [.prettyPrinted, .sortedKeys])
+    try legacyBytes.write(to: store.file)
+    var foundLegacy = false
+    do { _ = try store.load(original: baseline) }
+    catch WMLayoutDraftLibrary.Issue.legacy { foundLegacy = true }
+    let oldBytes = try Data(contentsOf: store.file)
+    check("v1 is detected without any automatic rewrite",
+          foundLegacy && oldBytes == legacyBytes && rejected { try store.store(loaded, original: baseline) })
+    let migrated = try store.recoverLegacy(original: baseline)
+    let preserved = try Data(contentsOf: store.recoveryFile)
+    let migrationReadback = try store.load(original: baseline)
+    check("explicit v1 recovery preserves exact old bytes and migrates validated drafts",
+          preserved == legacyBytes && migrated == loaded && migrationReadback == loaded)
+    try legacyBytes.write(to: store.file)
+    check("an existing recovery file prevents a second recovery",
+          rejected { _ = try store.recoverLegacy(original: baseline) })
+    let preservedAgain = try Data(contentsOf: store.recoveryFile)
+    check("a refused recovery does not overwrite its backup", preservedAgain == legacyBytes)
+    try newBytes.write(to: store.file)
+
     let restored = try baseline.restoring(loaded.entries[0].snapshot)
     check("restore reproduces the edited geometry and alternatives with a fresh revision",
           restored.archive == draft.archive && restored.revision != draft.revision)
@@ -105,6 +145,10 @@ do {
     let bad = WMDraftLayout.Archived(rows: badRows, keyHeight: restored.keyHeight, spacing: restored.spacing)
     check("archive cannot introduce duplicate keys", rejected { _ = try baseline.restoring(bad) })
     badRows = baseline.archive.rows
+    badRows[0][0] = .init(id: q, widthTicks: Int.max, alternatives: [])
+    let overflowing = WMDraftLayout.Archived(rows: badRows, keyHeight: 44, spacing: 4)
+    check("untrusted widths are rejected before the row sum", rejected { _ = try baseline.restoring(overflowing) })
+    badRows = baseline.archive.rows
     badRows[3].swapAt(0, 1)
     let reorderedActions = WMDraftLayout.Archived(rows: badRows, keyHeight: 44, spacing: 4)
     check("archive cannot reorder system action keys", rejected { _ = try baseline.restoring(reorderedActions) })
@@ -115,6 +159,19 @@ do {
     let readRejected = rejected { _ = try store.load(original: baseline) }
     let diskAfterFailure = try Data(contentsOf: store.file)
     check("failed reads never overwrite an unreadable library", readRejected && diskAfterFailure == broken)
+
+    let badHome = temp.appendingPathComponent("unreadable")
+    try FileManager.default.createDirectory(at: badHome, withIntermediateDirectories: true)
+    let badStore = WMLayoutDraftStore(directory: badHome)
+    try broken.write(to: badStore.file)
+    check("write refuses to replace a corrupt archive", rejected { try badStore.store(loaded, original: baseline) })
+    let recovered = try badStore.recoverIncompatible(original: baseline)
+    let badPreserved = try Data(contentsOf: badStore.recoveryFile)
+    check("explicit fresh recovery preserves corrupt bytes and leaves an empty compatible draft library",
+          badPreserved == broken && recovered.entries.isEmpty
+          && !FileManager.default.fileExists(atPath: badStore.file))
+    try badStore.store(recovered, original: baseline)
+    check("recovery never quarantines a compatible archive", rejected { _ = try badStore.recoverIncompatible(original: baseline) })
 
     if CommandLine.arguments.count > 1 {
         let path = CommandLine.arguments[1]

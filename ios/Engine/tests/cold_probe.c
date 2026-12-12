@@ -6,39 +6,57 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <uchar.h>
 
 enum { warm_count = 63, output_size = WM_IOS_GLIDE_OUTPUT_CAPACITY };
-static const char *const rows[] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+static const char32_t *const rows[] = {U"qwertyuiop", U"asdfghjklñ", U"zxcvbnm"};
+static const char32_t *const strokes[] = {U"hola", U"mañana", U"año", U"café", U"pingüino"};
 static wm_ios_glide_point points[128];
-static wm_ios_glide_key keys[27];
+static wm_ios_glide_key keys[33];
 static size_t point_count, key_count;
 
-static void make_glide(void) {
-    wm_ios_glide_key path[4] = {{0}};
-    const char word[] = "hola";
+static void make_glide(unsigned fixture) {
+    const char32_t *word = strokes[fixture % 5];
+    wm_ios_glide_key path[10] = {{0}};
+    size_t length = 0;
+    while (word[length] && length < 9) length++;
     for (size_t row = 0; row < sizeof rows / sizeof *rows; row++) {
-        for (size_t col = 0; rows[row][col] != '\0'; col++) {
-            const char ch = rows[row][col];
-            wm_ios_glide_key key = {20.0f + (col + 0.45f * row) * 40.0f,
-                                 20.0f + row * 46.0f, (uint32_t)ch};
-            keys[key_count++] = key;
-            for (size_t i = 0; i < sizeof word - 1; i++) {
-                if (word[i] == ch) path[i] = key;
+        for (size_t col = 0; rows[row][col] != 0; col++) {
+            keys[key_count++] = (wm_ios_glide_key){
+                20.0f + (col + 0.45f * row) * 40.0f, 20.0f + row * 46.0f, rows[row][col]};
+        }
+    }
+    const char32_t *base = U"aeiouu", *accent = U"áéíóúü";
+    for (size_t i = 0; accent[i]; i++) {
+        for (size_t k = 0; k < 27; k++) {
+            if (keys[k].code_point == base[i]) {
+                keys[key_count] = keys[k];
+                keys[key_count++].code_point = accent[i];
+                break;
             }
         }
     }
-    for (size_t i = 0; i < sizeof path / sizeof *path - 1; i++) {
-        for (size_t j = 0; j < 6; j++) {
-            const float f = (float)j / 6.0f;
-            points[point_count] = (wm_ios_glide_point){
-                path[i].x + (path[i + 1].x - path[i].x) * f,
-                path[i].y + (path[i + 1].y - path[i].y) * f, (uint32_t)(point_count * 20)
-            };
-            point_count++;
+    if (key_count != 33) exit(2);
+    for (size_t i = 0; i < length; i++) {
+        for (size_t k = 0; k < key_count; k++) {
+            if (keys[k].code_point == word[i]) { path[i] = keys[k]; break; }
         }
+        if (path[i].code_point == 0) exit(2);
     }
-    points[point_count] = (wm_ios_glide_point){path[3].x, path[3].y, (uint32_t)(point_count * 20)};
-    point_count++;
+    const size_t steps = 6, last = (length - 1) * steps;
+    for (size_t i = 0; i <= last; i++) {
+        if (fixture >= 5 && i % 4 == 2 && i != last) continue;
+        const size_t segment = i == last ? length - 2 : i / steps;
+        const float f = i == last ? 1.0f : (float)(i % steps) / (float)steps;
+        const float dx = fixture < 5 ? 0 : ((int)(i % 5) - 2) * 1.3f;
+        const float dy = fixture < 5 ? 0 : ((int)(i % 7) - 3) * 0.8f;
+        points[point_count++] = (wm_ios_glide_point){
+            path[segment].x + (path[segment + 1].x - path[segment].x) * f + dx,
+            path[segment].y + (path[segment + 1].y - path[segment].y) * f + dy,
+            (uint32_t)(i * 20 + (fixture < 5 ? 0 : (i % 5) * 2))
+        };
+    }
+    points[0].t_ms = 0;
 }
 
 static uint64_t monotonic_ns(void) {
@@ -63,7 +81,7 @@ static long peak_kib(void) {
 static int run(unsigned scenario, uint8_t *out) {
     // Canonical fixtures already independently exercised in the Rust production suite.
     static const char *const sample[] = {"mañan", "helicopt", "écol", "gracais"};
-    if (scenario == 4) {
+    if (scenario >= 4 && scenario != 5) {
         return wm_ios_es_glide(points, point_count, keys, key_count, 40.0f, 3, out, output_size);
     }
     const char *s = sample[scenario];
@@ -77,13 +95,16 @@ static int compare_u64(const void *lhs, const void *rhs) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2 || strlen(argv[1]) != 1 || argv[1][0] < '0' || argv[1][0] > '5') return 2;
-    const unsigned scenario = (unsigned)(argv[1][0] - '0');
+    if (argc != 2 || argv[1][0] < '0' || argv[1][0] > '9') return 2;
+    char *end;
+    const unsigned long parsed = strtoul(argv[1], &end, 10);
+    if (*end || parsed > 10) return 2;
+    const unsigned scenario = (unsigned)parsed;
     if (scenario == 5) {
         printf("0,0,%ld,0,\n", peak_kib()); // Process baseline, no engine call.
         return 0;
     }
-    if (scenario == 4) make_glide();
+    if (scenario >= 4) make_glide(scenario == 4 ? 0 : (scenario == 10 ? 6 : scenario - 5));
     uint8_t first[output_size], out[output_size];
     uint64_t start = monotonic_ns();
     const int count = run(scenario, first);

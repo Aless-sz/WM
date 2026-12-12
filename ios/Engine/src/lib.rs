@@ -458,6 +458,91 @@ mod tests {
         }
     }
 
+    // Keep the production ABI untimed by default. This opt-in release test
+    // reproduces the call stages and checks its output against the normal path.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "manual release profile; no CI timing threshold"]
+    fn glide_phase_profile() {
+        use std::{hint::black_box, time::Instant};
+
+        fn profile_stats(samples: &mut [u128]) -> String {
+            samples.sort_unstable();
+            let n = samples.len() - 1;
+            format!("{}/{}/{}/{}/{}", samples[0], samples[n / 10], samples[n / 2],
+                    samples[(9*n + 9) / 10], samples[n])
+        }
+        let words = corpus().expect("pack the checksum-verified Spanish corpus");
+        let keys = glide_grid();
+        assert_eq!(keys.len(), 33);
+        let cases = [("hola", false), ("mañana", false), ("año", false),
+                     ("café", false), ("pingüino", false), ("mañana", true)];
+        let paths: Vec<_> = cases.iter().map(|&(word, uneven)| {
+            let stroke = glide_stroke(&keys, word);
+            if !uneven { return stroke; }
+            let mut varied: Vec<_> = stroke.iter().copied().enumerate()
+                .filter(|(i, _)| i % 4 != 2 || *i + 1 == stroke.len())
+                .map(|(i, mut point)| {
+                    point.x += ((i % 5) as f32 - 2.0) * 1.3;
+                    point.y += ((i % 7) as f32 - 3.0) * 0.8;
+                    point.t_ms += (i % 5) as u32 * 2;
+                    point
+                }).collect();
+            varied[0].t_ms = 0;
+            varied
+        }).collect();
+        let expected: Vec<_> = paths.iter().map(|stroke| {
+            let output = glide_with(stroke, &keys, 40.0, 3, corpus).unwrap();
+            assert!(!output.is_empty());
+            output
+        }).collect();
+        let mut phases = [[[0u128; 21]; 4]; 6];
+        let mut effort = [[0u64; 4]; 6];
+        for repetition in 0..21 {
+            for slot in 0..cases.len() {
+                let n = (repetition + if repetition % 2 == 0 { slot } else { cases.len() - 1 - slot }) % cases.len();
+                let stroke = black_box(&paths[n]);
+                let start = Instant::now();
+                let map = glide_geometry(stroke, &keys, 40.0).unwrap();
+                let mut path = [Point { x: 0.0, y: 0.0, t: 0 }; GLIDE_MAX_POINTS];
+                for (dst, point) in path.iter_mut().zip(stroke) {
+                    *dst = Point { x: point.x, y: point.y, t: i64::from(point.t_ms) };
+                }
+                phases[n][0][repetition] = start.elapsed().as_nanos();
+                let source = Source { walker: words, log_weight: 0.0, tier: Tier::Dictionary,
+                                      min_frequency: 0, scale: RankScale::RAW };
+                let start = Instant::now();
+                let tuning = Tuning { shape_seeding: false, learned_shape_gain: 0.0, ..Tuning::default() };
+                let mut decoder = Decoder::new(tuning);
+                let ranked = decoder.decode_ranked(&path[..stroke.len()], &map, 40.0, &[source], 3, 0).unwrap();
+                phases[n][1][repetition] = start.elapsed().as_nanos();
+                let counts = [decoder.pops as u64, decoder.cells, decoder.remain_cells, decoder.skipped];
+                if repetition == 0 { effort[n] = counts; }
+                else { assert_eq!(effort[n], counts, "case {n} search effort"); }
+                let start = Instant::now();
+                let results = decoder.finish(ranked, &map, None, None);
+                phases[n][2][repetition] = start.elapsed().as_nanos();
+                let start = Instant::now();
+                let mut output = String::new();
+                for candidate in results.into_iter().filter_map(|candidate| {
+                    let word = String::from_utf16(&candidate.word).ok()?;
+                    (input_key(&word).as_deref() == Some(word.as_str())).then_some(word)
+                }).take(3) {
+                    if !output.is_empty() { output.push('\n'); }
+                    output.push_str(&candidate);
+                }
+                phases[n][3][repetition] = start.elapsed().as_nanos();
+                assert_eq!(output.as_bytes(), expected[n].as_bytes(), "case {n}");
+            }
+        }
+        println!("warm n=21 per case; phases in ns min/p10/median/p90/max");
+        for (n, phase) in phases.iter_mut().enumerate() {
+            println!("case {} samples={}: map_and_path={} ranked={} finish={} serialize={} pops/cells/remain/skips={:?}",
+                     n + 1, paths[n].len(), profile_stats(&mut phase[0]), profile_stats(&mut phase[1]),
+                     profile_stats(&mut phase[2]), profile_stats(&mut phase[3]), effort[n]);
+        }
+    }
+
     fn legacy_glide_geometry(
         points: &[WmIosGlidePoint], keys: &[WmIosGlideKey], key_width: f32,
     ) -> Result<KeyMap, i32> {

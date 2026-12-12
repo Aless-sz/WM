@@ -6,7 +6,9 @@ from pathlib import Path
 import statistics
 import subprocess
 
-LABELS = ("prefix-es", "prefix-en", "prefix-fr", "correction-es", "glide-es", "idle")
+LABELS = ("prefix-es", "prefix-en", "prefix-fr", "correction-es", "glide-es-hola", "idle",
+          "glide-es-mañana", "glide-es-año", "glide-es-café", "glide-es-pingüino",
+          "glide-es-mañana-uneven")
 
 
 def summarize(values):

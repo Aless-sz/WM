@@ -128,6 +128,9 @@ python3 tests/cold_probe.py target/wm-cold-probe --runs 21
 
 One fresh process per operation (ES/EN/FR prefix, ES correction, ES glide,
 and idle without an engine call), with the case order rotated and reversed.
+Glide fixtures use 27 Spanish key centers (including ñ) plus the six accent
+aliases, with hola, mañana, año, café, pingüino and an uneven/sparsified mañana
+trajectory. Results are synthetic, not a sample of user gestures.
 The timed first call starts after process setup; no engine warm-up occurs.
 Then it measures 63 same-input calls, requires byte-identical nonempty
 outputs, and reports the distribution of per-process warm medians. The
@@ -143,3 +146,24 @@ launch. This is **process-cold**, not a cold disk, app launch, keyboard
 startup or iOS benchmark. OS cache is left alone, machine load/CPU placement
 can vary, and the measured samples are not CI pass thresholds. Compare only
 on the same machine/toolchain and corpus revision.
+
+#### Glide call-stage breakdown (Linux host only)
+
+With the packed Spanish corpus environment from above, run:
+
+```sh
+cargo test --release --locked --lib tests::glide_phase_profile -- \
+  --exact --ignored --nocapture --test-threads=1
+```
+
+An isolated test measures geometry + path preparation, ranked decode (including
+resampling and search), finish/rescore, and encoding separately. The warmed
+dictionary is read-only; each measured iteration builds a new decoder as the
+production path does. Cases 1–6 are hola, mañana, año, café, pingüino and
+uneven mañana. Each case has 21 samples in rotating/reversing order. Output
+bytes must exactly equal the normal non-instrumented glide path and the effort
+counters must be stable. Counters are states popped, search cells, remaining-cost
+cells, and children skipped. Timings are min/p10/median/p90/max and no CI timing
+threshold applies. This does not measure per-stage allocations, disk cold
+starts, or iOS. The separate process probe reports illustrative process-memory
+high-water marks, not per-stage scratch or bytes solely attributable to glide.
