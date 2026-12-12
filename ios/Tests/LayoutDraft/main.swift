@@ -67,6 +67,44 @@ do {
     check("incompatible assets and missing required actions are rejected",
           rejected { _ = try WMDraftLayout(asset: Data(synthetic.replacingOccurrences(of: "\"type\":\"enter\"", with: "\"type\":\"shift\"").utf8)) }
           && rejected { _ = try WMDraftLayout(asset: Data(count: WMDraftLayout.maxAssetBytes + 1)) })
+    let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    let store = WMLayoutDraftStore(directory: temp)
+    var library = try store.load(original: baseline)
+    check("missing library is an empty library", library.entries.isEmpty)
+    let savedID = try library.save(draft, replacing: nil)
+    let duplicateID = try library.save(draft, replacing: nil)
+    try store.store(library, original: baseline)
+    let loaded = try store.load(original: baseline)
+    check("disk roundtrip preserves separate saved and duplicated drafts", loaded == library && savedID != duplicateID)
+    let restored = try baseline.restoring(loaded.entries[0].snapshot)
+    check("restore reproduces the edited geometry and alternatives with a fresh revision",
+          restored.archive == draft.archive && restored.revision != draft.revision)
+    var changed = restored
+    try changed.setGeometry(height: 51, spacing: 2, expecting: changed.revision)
+    _ = try library.save(changed, replacing: savedID)
+    check("saving to one draft does not change the duplicated snapshot",
+          library.entries[0].snapshot == changed.archive && library.entries[1].snapshot == draft.archive)
+    let beforeFull = library.entries.count
+    for _ in beforeFull..<WMLayoutDraftLibrary.limit { _ = try library.save(draft, replacing: nil) }
+    check("full library fails without evicting a saved draft",
+          rejected { _ = try library.save(draft, replacing: nil) } && library.entries.count == WMLayoutDraftLibrary.limit)
+    var badRows = restored.archive.rows
+    badRows[0][0] = badRows[1][0]
+    let bad = WMDraftLayout.Archived(rows: badRows, keyHeight: restored.keyHeight, spacing: restored.spacing)
+    check("archive cannot introduce duplicate keys", rejected { _ = try baseline.restoring(bad) })
+    badRows = baseline.archive.rows
+    badRows[3].swapAt(0, 1)
+    let reorderedActions = WMDraftLayout.Archived(rows: badRows, keyHeight: 44, spacing: 4)
+    check("archive cannot reorder system action keys", rejected { _ = try baseline.restoring(reorderedActions) })
+    try Data(repeating: 32, count: WMLayoutDraftLibrary.byteLimit + 1).write(to: store.file)
+    check("oversized file fails before decoding", rejected { _ = try store.load(original: baseline) })
+    let broken = Data("not-json".utf8)
+    try broken.write(to: store.file)
+    let readRejected = rejected { _ = try store.load(original: baseline) }
+    let diskAfterFailure = try Data(contentsOf: store.file)
+    check("failed reads never overwrite an unreadable library", readRejected && diskAfterFailure == broken)
+
     if CommandLine.arguments.count > 1 {
         let path = CommandLine.arguments[1]
         let real = try WMDraftLayout(asset: Data(contentsOf: URL(fileURLWithPath: path)))

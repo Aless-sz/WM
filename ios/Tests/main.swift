@@ -324,6 +324,10 @@ check("keyboard height setting wraps", WMKeyboardSize.standard.next == .tall && 
 let sizedKeyboard = WMKeyboardDimensions(size: .standard, expandedSpacing: true, insetSides: true)
 check("narrow keyboard doesn't lose width for side margins", sizedKeyboard.edgeInset(availableWidth: 320) == 4)
 check("invalid viewport stays at base margin", sizedKeyboard.edgeInset(availableWidth: .infinity) == 4)
+check("toolbar diameter matches Android target at nominal iPhone 14 Pro width",
+      WMKeyboardDimensions.preferredToolDiameter == 38
+      && (393 - 2 * sizedKeyboard.edgeInset(availableWidth: 393) - 7 * 5) / 8
+              >= WMKeyboardDimensions.preferredToolDiameter)
 check("roomy keyboard applies selected dimensions", sizedKeyboard.edgeInset(availableWidth: 390) == 10 && sizedKeyboard.columnGap == 7 && sizedKeyboard.rowGap == 8)
 
 let panelBounds = CGRect(x: 0, y: 0, width: 390, height: 220)

@@ -84,3 +84,7 @@ Cierre explícito por Volver, Teclado o ABC: después de desmontar el panel se a
 El [código visual v2](VISUAL_FORMAT_V2.md) queda como diseño paralelo, sin cambio al formato v1. En el editor RGB un arrastre no persiste cada muestra: se previsualiza y guarda el valor cambiado al soltar; cancelar no escribe. VoiceOver guarda por ajuste discreto. Medir escrituras efectivas y fluidez con Xcode.
 
 [Geometría, contrato de layouts y pruebas Linux](https://github.com/Aless-sz/WM/actions/runs/48956364959/job/150575194456) aprobados; no miden la animación ni certifican render, accesibilidad o capturas del 14 Pro.
+
+### 12 de diciembre · Diámetro del toolbar a 393 pt
+
+La cara decorativa usa 38 pt preferidos, siguiendo el botón de 38 dp del [original fijado](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/feature/ime/src/main/java/com/wasimaster/wmkeyboard/ime/ui/KeyboardScreen.kt#L16258-L16267). Se queda detrás del área pulsable y se reduce si la celda no la admite; el radio propio se conserva, incluido 0. En el cálculo nominal de 393 pt caben ocho controles con los márgenes extendidos; comprobar las dimensiones reales con iOS, no igualar automáticamente dp y pt. Tipografía, iconos y áreas de pulsación no se cambian en este tramo.

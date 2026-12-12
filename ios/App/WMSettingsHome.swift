@@ -280,6 +280,14 @@ private struct WMSettingsToolsView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("wm.open-calculator")
                 }
+                WMSettingsGroupRow(position: .middle) {
+                    NavigationLink { WMLocalUnitConverterView() } label: {
+                        WMSettingsRow(title: "Convertir unidades", subtitle: "Longitud, masa y temperatura sin conexión",
+                                      symbol: "ruler", accent: WMSettingsPalette.green, navigates: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("wm.open-unit-converter")
+                }
                 WMSettingsGroupRow(position: .last) {
                     NavigationLink { WMUnicodeInspectorView() } label: {
                         WMSettingsRow(title: "Inspector Unicode", subtitle: "Grafemas y puntos de código",

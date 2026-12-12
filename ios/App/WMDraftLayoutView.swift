@@ -1,7 +1,20 @@
 import SwiftUI
 
 struct WMDraftLayoutView: View {
+    @State private var original: WMDraftLayout?
     @State private var draft: WMDraftLayout?
+    @State private var library: WMLayoutDraftLibrary?
+    @State private var activeDraftID: UUID?
+    @State private var pendingRestore: Restore?
+    @State private var confirmRestore = false
+
+    private enum Restore { case original, saved(WMLayoutDraftLibrary.Entry) }
+
+    private var store: WMLayoutDraftStore? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first.map {
+            WMLayoutDraftStore(directory: $0.appendingPathComponent("WM-LayoutDrafts", isDirectory: true))
+        }
+    }
     @State private var selected: Int?
     @State private var nextAlternative = ""
     @State private var status: String?
@@ -9,10 +22,27 @@ struct WMDraftLayoutView: View {
     var body: some View {
         Form {
             Section {
-                Text("El borrador de Español (Latinoamérica) solo vive en esta pantalla. No cambia el teclado activo y se descarta al salir.")
+                Text("El borrador de Español (Latinoamérica) no cambia el teclado activo. Los cambios sin guardar se descartan al salir.")
                 if let status { Text(status).foregroundStyle(.secondary) }
             }
             if let draft {
+                Section("Borradores locales") {
+                    Button("Guardar borrador") { save(draft, replacing: activeDraftID) }
+                        .accessibilityIdentifier("wm.layout-draft.save")
+                        .disabled(library == nil)
+                    Button("Duplicar borrador") { save(draft, replacing: nil) }
+                        .accessibilityIdentifier("wm.layout-draft.duplicate")
+                        .disabled(library == nil || (library?.entries.count ?? 0) >= WMLayoutDraftLibrary.limit)
+                    if let library {
+                        ForEach(Array(library.entries.enumerated()), id: \.element.id) { item in
+                            Button("Abrir borrador \(item.offset + 1)") {
+                                requestRestore(.saved(item.element))
+                            }
+                            .accessibilityIdentifier("wm.layout-draft.open.\(item.offset + 1)")
+                            .accessibilityAddTraits(activeDraftID == item.element.id ? [.isSelected] : [])
+                        }
+                    }
+                }
                 Section("Vista previa del borrador") {
                     preview(draft)
                     Stepper("Altura: \(draft.keyHeight) pt", value: Binding(
@@ -35,14 +65,24 @@ struct WMDraftLayoutView: View {
                         do { try draft.validate(); status = "Estructura válida. No se ha activado." }
                         catch { status = "La estructura del borrador no es válida." }
                     }
-                    Button("Descartar cambios y volver al original", role: .destructive, action: reset)
+                    Button("Descartar cambios y volver al original", role: .destructive) { requestRestore(.original) }
+                        .accessibilityIdentifier("wm.layout-draft.original")
                 }
             }
         }
         .navigationTitle("Editor de layout")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if draft == nil { reset() } }
-        .onDisappear { draft = nil; selected = nil; nextAlternative = ""; status = nil }
+        .onAppear { if draft == nil { openEditor() } }
+        .onDisappear {
+            draft = nil; original = nil; library = nil; activeDraftID = nil
+            selected = nil; nextAlternative = ""; status = nil; pendingRestore = nil
+        }
+        .confirmationDialog("¿Cambiar el borrador que estás editando?", isPresented: $confirmRestore) {
+            Button("Continuar", role: .destructive) { restore() }
+            Button("Cancelar", role: .cancel) { pendingRestore = nil }
+        } message: {
+            Text("Los cambios sin guardar se perderán. Los borradores guardados no cambian.")
+        }
     }
 
     private func preview(_ draft: WMDraftLayout) -> some View {
@@ -138,18 +178,65 @@ struct WMDraftLayoutView: View {
         }
     }
 
-    private func reset() {
+    private func openEditor() {
         selected = nil
         nextAlternative = ""
         do {
-            guard let url = Bundle.main.url(forResource: "es_latam", withExtension: "wmlayout.json")
+            guard let url = Bundle.main.url(forResource: "es_latam.wmlayout", withExtension: "json")
             else { throw WMDraftLayout.Fault.unsupportedAsset }
             let data = try Data(contentsOf: url)
-            draft = try WMDraftLayout(asset: data)
-            status = nil
+            let initial = try WMDraftLayout(asset: data)
+            original = initial
+            draft = initial
+            do {
+                guard let store else { throw WMLayoutDraftLibrary.Issue.invalid }
+                library = try store.load(original: initial)
+                status = nil
+            } catch {
+                library = nil
+                status = "No se pudieron abrir los borradores guardados. No se sobrescribieron."
+            }
         } catch {
             draft = nil
             status = "No se pudo abrir el layout original."
+        }
+    }
+
+    private func save(_ draft: WMDraftLayout, replacing id: UUID?) {
+        guard var library, let original, let store else { return }
+        do {
+            let saved = try library.save(draft, replacing: id)
+            try store.store(library, original: original)
+            self.library = library
+            activeDraftID = saved
+            status = "Borrador guardado solo en esta app."
+        } catch {
+            status = "No se pudo guardar el borrador. Los guardados no cambiaron."
+        }
+    }
+
+    private func requestRestore(_ selection: Restore) {
+        pendingRestore = selection
+        confirmRestore = true
+    }
+
+    private func restore() {
+        guard let original, let pendingRestore else { return }
+        defer { self.pendingRestore = nil }
+        do {
+            switch pendingRestore {
+            case .original:
+                draft = try original.restoring(original.archive)
+                activeDraftID = nil
+            case .saved(let entry):
+                draft = try original.restoring(entry.snapshot)
+                activeDraftID = entry.id
+            }
+            selected = nil
+            nextAlternative = ""
+            status = "Vista previa restaurada. El teclado activo no cambió."
+        } catch {
+            status = "No se pudo restaurar este borrador."
         }
     }
 }

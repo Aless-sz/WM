@@ -683,24 +683,29 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         face.isUserInteractionEnabled = false
         face.isAccessibilityElement = false
         face.translatesAutoresizingMaskIntoConstraints = false
-        let toolRadius = shapeOverrides.radius(for: .tool, baseKeyRadius: corners.radius)
+        let diameter = CGFloat(WMKeyboardDimensions.preferredToolDiameter)
+        let toolRadius = shapeOverrides[.tool].map { CGFloat($0) } ?? diameter / 2
         if toolRadius > 0, let colors = themeOverrides.colors(for: .toolbar) {
             control.tintColor = colors.ink
             control.setTitleColor(colors.ink, for: .normal)
         }
         face.backgroundColor = themeOverrides.colors(for: .toolbar)?.fill ?? palette?.toolFill ?? (dark ? UIColor(white: 0.15, alpha: 1) : UIColor(white: 0.91, alpha: 1))
-        face.layer.cornerRadius = CGFloat(toolRadius)
+        face.layer.cornerRadius = toolRadius
         face.isHidden = toolRadius == 0
         // UIKit owns the button's internal title/image order. Keep the
         // decoration behind the whole button, not inside its content view.
         tile.addSubview(face)
         tile.addSubview(control)
         control.translatesAutoresizingMaskIntoConstraints = false
+        let preferredHeight = face.heightAnchor.constraint(equalToConstant: diameter)
+        preferredHeight.priority = .defaultHigh
         NSLayoutConstraint.activate([
+            preferredHeight,
+            face.heightAnchor.constraint(lessThanOrEqualTo: tile.heightAnchor),
+            face.widthAnchor.constraint(lessThanOrEqualTo: tile.widthAnchor),
             face.centerXAnchor.constraint(equalTo: tile.centerXAnchor),
             face.centerYAnchor.constraint(equalTo: tile.centerYAnchor),
             face.widthAnchor.constraint(equalTo: face.heightAnchor),
-            face.heightAnchor.constraint(equalToConstant: 36),
             control.leadingAnchor.constraint(equalTo: tile.leadingAnchor),
             control.trailingAnchor.constraint(equalTo: tile.trailingAnchor),
             control.topAnchor.constraint(equalTo: tile.topAnchor),

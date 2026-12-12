@@ -53,6 +53,7 @@ enum WMKeyCorners: String {
 }
 
 struct WMKeyboardDimensions {
+    static let preferredToolDiameter: Double = 38
     var size: WMKeyboardSize = .standard
     var expandedSpacing = false
     var insetSides = false

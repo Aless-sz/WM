@@ -188,3 +188,137 @@ struct WMDraftLayout: Equatable {
         }
     }
 }
+
+extension WMDraftLayout {
+    /// Only edits and positions survive, not actionable key labels or the live revision.
+    struct Archived: Codable, Equatable {
+        struct Cell: Codable, Equatable {
+            let id: Int
+            let widthTicks: Int
+            let alternatives: [String]
+        }
+
+        let rows: [[Cell]]
+        let keyHeight: Int
+        let spacing: Int
+    }
+
+    var archive: Archived {
+        Archived(rows: rows.map { $0.map {
+            Archived.Cell(id: $0.id, widthTicks: $0.widthTicks, alternatives: $0.alternatives)
+        } }, keyHeight: keyHeight, spacing: spacing)
+    }
+
+    func restoring(_ archive: Archived) throws -> Self {
+        guard archive.rows.count == 4, archive.rows.allSatisfy({ (1...12).contains($0.count) })
+        else { throw Fault.invalidShape }
+        let originals = rows.flatMap { $0 }
+        let archived = archive.rows.flatMap { $0 }
+        guard archived.count == originals.count,
+              Set(archived.map(\.id)) == Set(originals.map(\.id)) else { throw Fault.invalidShape }
+        let actionOrder = originals.filter { $0.action != nil }.map(\.id)
+        let restoredActionOrder = archived.filter { actionOrder.contains($0.id) }.map(\.id)
+        guard actionOrder == restoredActionOrder else { throw Fault.reservedKey }
+        var next = self
+        next.rows = try archive.rows.enumerated().map { row, cells in
+            try cells.map { cell in
+                guard var key = originals.first(where: { $0.id == cell.id }) else { throw Fault.invalidKey }
+                if key.action != nil {
+                    guard key.widthTicks == cell.widthTicks, key.alternatives == cell.alternatives,
+                          address(of: key.id)?.row == row else { throw Fault.reservedKey }
+                }
+                key.setWidth(cell.widthTicks)
+                key.setAlternatives(cell.alternatives)
+                return key
+            }
+        }
+        next.keyHeight = archive.keyHeight
+        next.spacing = archive.spacing
+        try next.validate()
+        next.revision = UUID()
+        return next
+    }
+}
+
+struct WMLayoutDraftLibrary: Codable, Equatable {
+    static let limit = 8
+    static let byteLimit = 131_072
+
+    struct Entry: Codable, Equatable, Identifiable {
+        let id: UUID
+        let snapshot: WMDraftLayout.Archived
+    }
+
+    enum Issue: Error, Equatable { case full, invalid, notFound }
+    private var version = 1
+    private(set) var entries: [Entry] = []
+
+    mutating func save(_ draft: WMDraftLayout, replacing id: UUID?) throws -> UUID {
+        try draft.validate()
+        if let id {
+            guard let index = entries.firstIndex(where: { $0.id == id }) else { throw Issue.notFound }
+            entries[index] = Entry(id: id, snapshot: draft.archive)
+            return id
+        }
+        guard entries.count < Self.limit else { throw Issue.full }
+        let entry = Entry(id: UUID(), snapshot: draft.archive)
+        entries.append(entry)
+        return entry.id
+    }
+
+    func encoded(validating original: WMDraftLayout) throws -> Data {
+        try validate(original)
+        let data = try JSONEncoder().encode(self)
+        guard data.count <= Self.byteLimit else { throw Issue.full }
+        return data
+    }
+
+    static func decode(_ data: Data, original: WMDraftLayout) throws -> Self {
+        guard data.count <= Self.byteLimit else { throw Issue.invalid }
+        let library = try JSONDecoder().decode(Self.self, from: data)
+        try library.validate(original)
+        return library
+    }
+
+    private func validate(_ original: WMDraftLayout) throws {
+        guard version == 1, entries.count <= Self.limit,
+              Set(entries.map(\.id)).count == entries.count else { throw Issue.invalid }
+        for item in entries { _ = try original.restoring(item.snapshot) }
+    }
+}
+
+/// An app-target-only file, never exported or shared with the keyboard.
+struct WMLayoutDraftStore {
+    let directory: URL
+    var file: URL { directory.appendingPathComponent("drafts-v1.json") }
+
+    func load(original: WMDraftLayout) throws -> WMLayoutDraftLibrary {
+        let handle: FileHandle
+        do { handle = try FileHandle(forReadingFrom: file) }
+        catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+            return WMLayoutDraftLibrary()
+        }
+        defer { try? handle.close() }
+        var data = Data()
+        while data.count <= WMLayoutDraftLibrary.byteLimit {
+            guard let chunk = try handle.read(upToCount: WMLayoutDraftLibrary.byteLimit + 1 - data.count),
+                  !chunk.isEmpty else { break }
+            data.append(chunk)
+        }
+        return try WMLayoutDraftLibrary.decode(data, original: original)
+    }
+
+    func store(_ library: WMLayoutDraftLibrary, original: WMDraftLayout) throws {
+        let data = try library.encoded(validating: original)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        #if os(iOS)
+        var folder = directory
+        var flags = URLResourceValues()
+        flags.isExcludedFromBackup = true
+        try folder.setResourceValues(flags)
+        try data.write(to: file, options: [.atomic, .completeFileProtection])
+        #else
+        try data.write(to: file, options: .atomic)
+        #endif
+    }
+}
