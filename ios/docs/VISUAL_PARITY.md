@@ -94,3 +94,5 @@ El nuevo agarre de herramientas y el arrastre de letras son puertos del comporta
 ### 12 de diciembre · Muestra v2 de ocho superficies
 
 La app presenta muestras del tablero, letras, modificadores, espacio, retorno, barra, sugerencias y alternativos sobre una base sólida clara/oscura. El alfa se resuelve antes de medir contraste, sin escribir el tema del teclado. Esto no certifica colores sobre un fondo real, ni interoperabilidad visual a 393 pt. Conservar los controles Android ya portados (23/16/8,5 pt aproximados y 38 pt en la barra) y comprobar lado a lado letras/símbolos/AMOLED tras una validación del iPhone 14 Pro.
+
+[Pruebas de composición y capas en Linux, `09168cc`](https://github.com/Aless-sz/WM/actions/runs/48961203064/job/150590580730): 10/10 RGBA y 7/7 de capas; no se sacaron capturas del 14 Pro ni se aplicó ningún v2.
