@@ -72,3 +72,7 @@ Validación pendiente: con el iPhone 14 Pro comprobar el desplazamiento, contras
 - El siguiente mapa de [personalización de layouts](LAYOUT_EDITOR_SCOPE.md) propone un editor sobre borrador, sin activar una configuración parcial. Pendientes capturas reales del panel/chips/alternativos AMOLED a 390 pt, reducir movimiento y comprobar animaciones canceladas.
 
 La rueda HSV, brillo, teclado hex local y muestra de opacidad sobre ajedrez siguen [ColorPicker.kt](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/app/src/main/java/com/wasimaster/wmkeyboard/app/ColorPicker.kt#L668-L790). La opacidad distinta de 100 % queda solo en vista previa, sin guardado ni aplanamiento; v1 es opaco. El teclado hex es parte del panel y no toca el campo anfitrión. Falta validar gesto de rueda/desplazamiento, distribución de swatches, contraste y controles accesibles en dispositivo.
+
+Para comparar capturas, registrar resolución y los puntos visibles del host: Apple [especifica 1179 × 2556 px para el iPhone 14 Pro](https://support.apple.com/es-cl/111849); a escala 3× corresponde a 393 × 852 pt nominales antes de descontar áreas del sistema. Los 390 pt de las fixtures son una aproximación de geometría: no son una medición de la ventana del teclado en ese dispositivo.
+
+[Swift/Linux 220/220](https://github.com/Aless-sz/WM/actions/runs/48954287638/job/150568519216) incluye colores AMOLED, recorte de entrada, HSV/hex y transferencias atómicas. No hay capturas del HEAD ni equivalencia visual verificada todavía.
