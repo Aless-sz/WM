@@ -1,8 +1,8 @@
-# Códigos visuales v2 · diseño, no implementado
+# Códigos visuales v2 · códec aislado, sin aplicación
 
 El v1 no cambia: 40 caracteres canónicos, seis RGB opacos, cinco radios, mismos IDs y vectores existentes. Tampoco se migra el estado activo ni el archivo del teclado en este tramo.
 
-Propuesta: identificador externo `WM2-` seguido de 64 caracteres del mismo alfabeto ASCII, exactamente 68 en total. El decodificador primero decide por prefijo o por longitud v1 exacta; nunca reintenta un paquete v2 rechazado como v1. Propuesta de 40 bytes canónicos:
+Formato fijado: identificador externo `WM2-` seguido de 64 caracteres del mismo alfabeto ASCII, exactamente 68 en total. El decodificador primero decide por prefijo o por longitud v1 exacta; nunca reintenta un paquete v2 rechazado como v1. Paquete de 40 bytes canónicos:
 
 | Bytes | Campo |
 | --- | --- |
@@ -15,8 +15,10 @@ Propuesta: identificador externo `WM2-` seguido de 64 caracteres del mismo alfab
 
 La representación es RGBA sin premultiplicar en sRGB; para roles texturizados/transparentes el contraste se calcula sobre el fondo **compuesto**, nunca sobre el RGB aislado. No incorporar rutas, imágenes, texto arbitrario, identificadores o ajustes de IA/teclado. El contenido se previsualiza localmente y no se aplica sin confirmación. Mantener un estado anterior restaurable en el mismo reemplazo atómico; formato de disco versionado por separado.
 
-Compatibilidad: leer v1 sin cambios; una eventual exportación v1 solo si no pierde roles ni transparencia. Si una personalización no cabe, informar y ofrecer v2, no aplanar. El v2 se mantiene desactivado hasta portar las ocho superficies de UIKit con contraste y referencias Android. Pruebas previstas: ambos vectores canónicos, fallos de familia/versiones/bits ignorados, alfa 0/255, formatos mezclados, roles escondidos, render claro/oscuro y restauración cruzada sin cambiar el documento anfitrión.
+Compatibilidad: leer v1 sin cambios; una eventual exportación v1 solo si no pierde roles ni transparencia. Si una personalización no cabe, informar y ofrecer v2, no aplanar. La aplicación de v2 se mantiene desactivada hasta portar las ocho superficies de UIKit con contraste y referencias Android. Pruebas previstas: ambos vectores canónicos, fallos de familia/versiones/bits ignorados, alfa 0/255, formatos mezclados, roles escondidos, render claro/oscuro y restauración cruzada sin cambiar el documento anfitrión.
 
 ## Códec implementado, aplicación no disponible
 
 `WMVisualPresetCodeV2` codifica y valida el paquete propuesto. `WMVisualTransferCode` decide por prefijo/longitud sin fallback; la pantalla real sigue llamando exclusivamente al lector v1. Una conversión explícita a v1 exige que todos los colores sean opacos y no existan overrides de sugerencias/alternativos. No toca el archivo activo ni dibuja colores. Los vectores incluyen transparencia 0 y 255, roles presentes vs ausentes, bits reservados con CRC válido, y corrupción de todos los caracteres de datos de un código. Falta implementar y validar el compositor y la aplicación a superficies UIKit; el código v1 permanece byte por byte igual.
+
+[Swift/Linux sobre `4f63581`](https://github.com/Aless-sz/WM/actions/runs/48960412604/job/150588080495): 11/11 del códec v2; el lector v1 sigue cubierto en la suite general. No hay importación v2 en el teclado.
