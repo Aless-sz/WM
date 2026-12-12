@@ -661,7 +661,7 @@ check("wheel preserves brightness and clamps coordinates to the circle",
       && editorWheel.rgb == WMThemeRGB(red: 255, green: 255, blue: 255))
 
 var visualDraftFixture = WMVisualCodeDraft()
-for char in "0oIL_" { visualDraftFixture.append(char) }
+for char in "0oIO1_" { visualDraftFixture.append(char) }
 check("manual visual input filters invalid glyphs without touching host text",
       visualDraftFixture.text.isEmpty && visualDraftFixture.preview == nil)
 for char in transferCodeV1Golden + "2" { visualDraftFixture.append(char) }
@@ -709,7 +709,7 @@ do {
     invalidJSON["version"] = 99
     let invalidBytes = try JSONSerialization.data(withJSONObject: invalidJSON)
     let invalidRecord = try JSONDecoder().decode(WMVisualCodeRecord.self, from: invalidBytes)
-    let invalidWrite = try? store.save(invalidRecord)
+    let invalidWrite: Void? = try? store.save(invalidRecord)
     let afterInvalidWrite = try Data(contentsOf: visualFile)
     check("an invalid replacement leaves the previous visual file byte-for-byte intact",
           invalidWrite == nil && afterInvalidWrite == savedBytes)
