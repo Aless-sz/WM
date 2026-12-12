@@ -2,7 +2,7 @@
 mod locale;
 use locale::Language;
 use std::{
-    borrow::Borrow,
+    borrow::{Borrow, Cow},
     panic::{catch_unwind, AssertUnwindSafe},
     slice, str,
     sync::OnceLock,
@@ -38,11 +38,20 @@ fn demo() -> &'static Dict {
     })
 }
 
-fn input_key(input: &str) -> Option<String> {
+fn input_key(input: &str) -> Option<Cow<'_, str>> {
     input_key_for(Language::Spanish, input)
 }
 
-fn input_key_for(language: Language, input: &str) -> Option<String> {
+fn input_key_for(language: Language, input: &str) -> Option<Cow<'_, str>> {
+    // Every locale admits a-z. Such tokens are already lower-case and NFC;
+    // borrow only for this call, without invoking Unicode normalization.
+    if (1..=MAX_LETTERS).contains(&input.len()) && input.bytes().all(|b| b.is_ascii_lowercase()) {
+        return Some(Cow::Borrowed(input));
+    }
+    normalized_key(language, input)
+}
+
+fn normalized_key(language: Language, input: &str) -> Option<Cow<'_, str>> {
     if input.len() > MAX_BYTES {
         return None;
     }
@@ -52,7 +61,7 @@ fn input_key_for(language: Language, input: &str) -> Option<String> {
         count += 1;
         language.accepts(ch) && count <= MAX_LETTERS
     }) && count > 0 {
-        Some(key)
+        Some(Cow::Owned(key))
     } else {
         None
     }
@@ -69,15 +78,24 @@ fn query_with_proximity<B: AsRef<[u8]> + 'static, P: Borrow<KeyProximity>>(
     select: impl FnOnce() -> Option<&'static Dict<B>>,
     proximity_for: impl FnOnce(Language) -> P,
 ) -> Result<String, i32> {
+    query_with_key(language, mode, input, limit, select, proximity_for, input_key_for)
+}
+
+fn query_with_key<'a, B: AsRef<[u8]> + 'static, P: Borrow<KeyProximity>>(
+    language: Language, mode: u32, input: &'a str, limit: usize,
+    select: impl FnOnce() -> Option<&'static Dict<B>>,
+    proximity_for: impl FnOnce(Language) -> P,
+    key_for: impl FnOnce(Language, &'a str) -> Option<Cow<'a, str>>,
+) -> Result<String, i32> {
     if !(1..=MAX_LIMIT).contains(&limit) || mode > 2 {
         return Err(INVALID);
     }
     if input.is_empty() {
         return Ok(String::new());
     }
-    let key = input_key_for(language, input).ok_or(INVALID)?;
+    let key = key_for(language, input).ok_or(INVALID)?;
     if mode == 0 {
-        return Ok(key);
+        return Ok(key.into_owned());
     }
     let words = select().ok_or(NO_CORPUS)?;
     // Query keys passed input_key_for (at most MAX_LETTERS Unicode scalars).
@@ -850,6 +868,95 @@ mod tests {
                 repeated(language, label, "demo", demo(), inputs);
             }
         }
+    }
+
+    #[test]
+    fn borrowed_ascii_key_matches_prior_normalization_and_queries() {
+        use std::borrow::Cow::{Borrowed, Owned};
+        let limits = [String::from("a").repeat(32), String::from("a").repeat(33),
+                      String::from("é").repeat(64), String::from("é").repeat(65)];
+        let inputs = ["", "a", "hola", "he", "cafe", "gracais", "café", "CAFE\u{0301}",
+                      "CA", "mañana", "cœur", "ß", "İ", "Σ", "a b", "help!", "🙂", "a\0"];
+        for (language, _, _) in PROXIMITY_CASES {
+            for byte in 0_u8..=127 {
+                let input = String::from_utf8(vec![byte]).unwrap();
+                let chosen = input_key_for(language, &input);
+                assert_eq!(chosen, normalized_key(language, &input));
+                assert_eq!(matches!(chosen, Some(Borrowed(_))), byte.is_ascii_lowercase());
+            }
+            assert!(matches!(input_key_for(language, "abc"), Some(Borrowed("abc"))));
+            assert!(matches!(input_key_for(language, "ABC"), Some(Owned(ref key)) if key == "abc"));
+            for input in inputs.into_iter().chain(limits.iter().map(String::as_str)) {
+                assert_eq!(input_key_for(language, input), normalized_key(language, input));
+                for mode in 0..=2 {
+                    for limit in 1..=MAX_LIMIT {
+                        compare_query_keys(language, mode, input, limit, demo());
+                        if let Some(words) = corpus_for(language) {
+                            compare_query_keys(language, mode, input, limit, words);
+                        }
+                    }
+                }
+            }
+        }
+
+        fn compare_query_keys<B: AsRef<[u8]> + 'static>(
+            language: Language, mode: u32, input: &str, limit: usize, words: &'static Dict<B>,
+        ) {
+            assert_eq!(
+                query_with(language, mode, input, limit, || Some(words)),
+                query_with_key(language, mode, input, limit, || Some(words), Language::proximity, normalized_key),
+                "mode={mode} limit={limit}",
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "manual release benchmark; no timing threshold"]
+    fn ascii_key_query_benchmark() {
+        use std::{hint::black_box, time::Instant};
+        fn measure<B: AsRef<[u8]> + 'static>(
+            words: &'static Dict<B>, count: usize, legacy: bool,
+        ) -> (u128, usize) {
+            // Lower-case prefixes, representative of quickly repeated input.
+            let inputs = ["a", "ca", "caf", "ho", "hol", "man", "mu", "mun"];
+            let mut checksum = 0;
+            let start = Instant::now();
+            for input in inputs.into_iter().cycle().take(count) {
+                let input = black_box(input);
+                let result = if legacy {
+                    query_with_key(Language::Spanish, 1, input, 3, || Some(words), Language::proximity, normalized_key)
+                } else {
+                    query_with(Language::Spanish, 1, input, 3, || Some(words))
+                }.unwrap();
+                checksum += black_box(result).len();
+            }
+            (start.elapsed().as_nanos() / count as u128, checksum)
+        }
+        fn repeat<B: AsRef<[u8]> + 'static>(words: &'static Dict<B>, label: &str) {
+            let count = 32768;
+            let warm_legacy = measure(words, 1024, true);
+            let warm_borrowed = measure(words, 1024, false);
+            assert_eq!(warm_legacy.1, warm_borrowed.1);
+            let mut legacy = [0; 9];
+            let mut borrowed = [0; 9];
+            for i in 0..9 {
+                let (a, b) = if i % 2 == 0 {
+                    (measure(words, count, true), measure(words, count, false))
+                } else {
+                    let b = measure(words, count, false);
+                    (measure(words, count, true), b)
+                };
+                assert_eq!(a.1, b.1);
+                legacy[i] = a.0;
+                borrowed[i] = b.0;
+            }
+            legacy.sort_unstable();
+            borrowed.sort_unstable();
+            println!("es corpus={label} samples=9 queries/sample={count} ns/query legacy min/median/max={}/{}/{} borrowed={}/{}/{}",
+                     legacy[0], legacy[4], legacy[8], borrowed[0], borrowed[4], borrowed[8]);
+        }
+        if let Some(words) = corpus() { repeat(words, "production"); }
+        else { repeat(demo(), "demo"); }
     }
 
     #[test]

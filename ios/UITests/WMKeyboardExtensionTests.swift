@@ -811,6 +811,85 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertTrue(button("wm.k.visual.generate", in: app).exists)
     }
 
+    // Canonical v1 packets: built-in default and a synthetic All Black preset.
+    // No fixture is written directly to the app or extension containers.
+    private var defaultVisualProbeCode: String { "2622222222222222222222222222222222223AUX" }
+    private var importedVisualProbeCode: String { "267442222222222222222222222229K26PJ24X64" }
+
+    private func readVisualProbeCode(in app: XCUIApplication) throws -> String {
+        try tapVisualProbe("generate", in: app)
+        let readout = app.staticTexts["wm.k.visual.code.readout"].firstMatch
+        XCTAssertTrue(readout.waitForExistence(timeout: 4))
+        let code = readout.label.split(whereSeparator: { $0.isWhitespace }).joined()
+        XCTAssertEqual(code.utf8.count, 40)
+        try tapVisualProbe("cancel", in: app)
+        return code
+    }
+
+    private func requireFreshVisualProbe(in app: XCUIApplication) throws {
+        // Skip customized or previously imported states rather than replacing
+        // their preset or using up a pre-existing undo slot.
+        let active = try readVisualProbeCode(in: app)
+        guard active == defaultVisualProbeCode, !button("wm.k.visual.restore", in: app).exists else {
+            throw XCTSkip("Use an isolated simulator with the default appearance and no undo record.")
+        }
+    }
+
+    private func openValidVisualPreview(in app: XCUIApplication) throws {
+        try tapVisualProbe("entry", in: app)
+        for glyph in importedVisualProbeCode {
+            try tapVisualProbe("key.\(glyph)", in: app)
+        }
+        try tapVisualProbe("preview", in: app)
+        XCTAssertTrue(button("wm.k.visual.confirm", in: app).waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Vista previa: Todo negro"].firstMatch.exists)
+    }
+
+    func test29VisualCodeConfirmReopenAndRestore() throws {
+        let (app, editor) = try openVisualProbe()
+        try requireFreshVisualProbe(in: app)
+        let initialHostValue = editor.value as? String
+        try openValidVisualPreview(in: app)
+        XCTAssertEqual(editor.value as? String, initialHostValue, "Input and valid preview must not write to the host")
+        try tapVisualProbe("confirm", in: app)
+        XCTAssertEqual(editor.value as? String, initialHostValue, "Confirming must not write to the host")
+        XCTAssertEqual(try readVisualProbeCode(in: app), importedVisualProbeCode)
+        XCTAssertTrue(button("wm.k.visual.restore", in: app).exists)
+
+        app.terminate()
+        let (reopened, reopenedEditor) = try openVisualProbe()
+        let reopenedHostValue = reopenedEditor.value as? String
+        XCTAssertEqual(try readVisualProbeCode(in: reopened), importedVisualProbeCode)
+        try tapVisualProbe("restore", in: reopened)
+        XCTAssertTrue(reopened.staticTexts["Vista previa: Original"].firstMatch.exists)
+        XCTAssertEqual(reopenedEditor.value as? String, reopenedHostValue, "Restore preview must not write to the host")
+        try tapVisualProbe("restore.confirm", in: reopened)
+        XCTAssertEqual(reopenedEditor.value as? String, reopenedHostValue, "Restoring must not write to the host")
+        XCTAssertEqual(try readVisualProbeCode(in: reopened), defaultVisualProbeCode)
+        XCTAssertFalse(button("wm.k.visual.restore", in: reopened).exists, "Restoration must consume the undo slot")
+
+        reopened.terminate()
+        let (restored, _) = try openVisualProbe()
+        XCTAssertEqual(try readVisualProbeCode(in: restored), defaultVisualProbeCode, "Restoration should survive reopening")
+        XCTAssertFalse(button("wm.k.visual.restore", in: restored).exists)
+    }
+
+    func test30VisualCodeCancelValidPreviewDoesNotPersist() throws {
+        let (app, editor) = try openVisualProbe()
+        try requireFreshVisualProbe(in: app)
+        let initialHostValue = editor.value as? String
+        try openValidVisualPreview(in: app)
+        try tapVisualProbe("cancel", in: app)
+        XCTAssertEqual(editor.value as? String, initialHostValue, "Cancelling must not write to the host")
+        XCTAssertEqual(try readVisualProbeCode(in: app), defaultVisualProbeCode)
+        XCTAssertFalse(button("wm.k.visual.restore", in: app).exists, "Preview must not create an undo record")
+
+        app.terminate()
+        let (reopened, _) = try openVisualProbe()
+        XCTAssertEqual(try readVisualProbeCode(in: reopened), defaultVisualProbeCode)
+        XCTAssertFalse(button("wm.k.visual.restore", in: reopened).exists)
+    }
+
     private func button(_ id: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons[id].firstMatch
     }

@@ -1,0 +1,18 @@
+# Códigos visuales v2 · diseño, no implementado
+
+El v1 no cambia: 40 caracteres canónicos, seis RGB opacos, cinco radios, mismos IDs y vectores existentes. Tampoco se migra el estado activo ni el archivo del teclado en este tramo.
+
+Propuesta: identificador externo `WM2-` seguido de 64 caracteres del mismo alfabeto ASCII, exactamente 68 en total. El decodificador primero decide por prefijo o por longitud v1 exacta; nunca reintenta un paquete v2 rechazado como v1. Propuesta de 40 bytes canónicos:
+
+| Bytes | Campo |
+| --- | --- |
+| 0 | Versión 2, comprobada independientemente del prefijo |
+| 1 | Familia existente, IDs de v1 conservados |
+| 2–3 | Máscara de presencia big-endian: seis roles de v1 más sugerencias y alternativos. Bits 8–15 reservados en cero |
+| 4–35 | Ocho tuplas RGBA de cuatro bytes, en orden de roles fijado. Ausente exige cuatro bytes cero; presente con alfa 0 sigue siendo distinto de ausente |
+| 36–37 | Los mismos cinco radios codificados y bit reservado de v1 |
+| 38–39 | CRC-16/CCITT-FALSE de los primeros 38 bytes, detección de errores de copia, no firma |
+
+La representación es RGBA sin premultiplicar en sRGB; para roles texturizados/transparentes el contraste se calcula sobre el fondo **compuesto**, nunca sobre el RGB aislado. No incorporar rutas, imágenes, texto arbitrario, identificadores o ajustes de IA/teclado. El contenido se previsualiza localmente y no se aplica sin confirmación. Mantener un estado anterior restaurable en el mismo reemplazo atómico; formato de disco versionado por separado.
+
+Compatibilidad: leer v1 sin cambios; una eventual exportación v1 solo si no pierde roles ni transparencia. Si una personalización no cabe, informar y ofrecer v2, no aplanar. El v2 se mantiene desactivado hasta portar las ocho superficies de UIKit con contraste y referencias Android. Pruebas previstas: ambos vectores canónicos, fallos de familia/versiones/bits ignorados, alfa 0/255, formatos mezclados, roles escondidos, render claro/oscuro y restauración cruzada sin cambiar el documento anfitrión.

@@ -28,6 +28,23 @@ struct WMToolboxOrder {
         ordinaryField ? items : items.filter { $0 == .symbols }
     }
 
+    /// Refill the positions of the displayed arrangement, leaving hidden or
+    /// pinned tools in their original slots (Android mergedToolboxOrder).
+    /// Treat a stale/partial/non-permutation proposal as a no-op.
+    @discardableResult
+    mutating func rearrange(visible: [Item], arranged: [Item]) -> Bool {
+        let slots = Set(visible)
+        guard !slots.isEmpty, visible == items.filter({ slots.contains($0) }),
+              arranged.count == visible.count, Set(arranged) == slots else { return false }
+        var next = 0
+        items = items.map { item in
+            guard slots.contains(item) else { return item }
+            defer { next += 1 }
+            return arranged[next]
+        }
+        return true
+    }
+
     func canMove(_ item: Item, earlier: Bool) -> Bool {
         guard let index = items.firstIndex(of: item) else { return false }
         return items.indices.contains(index + (earlier ? -1 : 1))
@@ -35,6 +52,8 @@ struct WMToolboxOrder {
 
     mutating func move(_ item: Item, earlier: Bool) {
         guard canMove(item, earlier: earlier), let index = items.firstIndex(of: item) else { return }
-        items.swapAt(index, index + (earlier ? -1 : 1))
+        var arranged = items
+        arranged.swapAt(index, index + (earlier ? -1 : 1))
+        rearrange(visible: items, arranged: arranged)
     }
 }

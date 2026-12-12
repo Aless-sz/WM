@@ -733,7 +733,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         editDocument(action)
     }
 
-    private func render() {
+    private func render(closingTo closeTarget: String? = nil) {
         alternatesPopup.dismiss()
         dark = initialRenderedTheme.isAlwaysDark || themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
         updateKeyboardHeight()
@@ -764,11 +764,18 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         case "dimensions", "writing", "language": openerID = panel.map { "wm.k.settings." + $0 }
         default: openerID = nil
         }
-        let animatePanel = panelChanged && panel != nil && animateKeys && !UIAccessibility.isReduceMotionEnabled
+        let motionAllowed = panelChanged && animateKeys && !UIAccessibility.isReduceMotionEnabled
+        let outgoing = motionAllowed && closeTarget != nil && previousPanel != nil
+            ? WMPanelReveal.bounds(of: stack.arrangedSubviews.dropFirst().first, in: view) : nil
+        let animatePanel = motionAllowed && panel != nil && outgoing == nil
         let opener = animatePanel ? openerID.flatMap { WMPanelReveal.origin(for: $0, in: view, among: stack) } : nil
         panelReveal.cancel()
         defer {
-            if animatePanel, stack.arrangedSubviews.count > 1 {
+            if let outgoing {
+                view.layoutIfNeeded()
+                let target = closeTarget.flatMap { WMPanelReveal.origin(for: $0, in: view, among: stack) }
+                panelReveal.close(from: outgoing, to: target, in: view, enabled: animateKeys)
+            } else if animatePanel, stack.arrangedSubviews.count > 1 {
                 view.layoutIfNeeded()
                 panelReveal.reveal(stack.arrangedSubviews[1], from: opener, in: view, enabled: animateKeys)
             }
@@ -808,6 +815,24 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let backID = nested ? "wm.k.settings.back" : (showingSettings ? "wm.k.done" : "wm.k.settings")
         let settingsControl = button(backTitle, identifier: backID, icon: showingSettings ? nil : "gearshape") { [weak self] in
             guard let self else { return }
+            let closeTarget: String?
+            switch self.showingSettings ? self.settingsPanel : nil {
+            case .root?: closeTarget = "wm.k.settings"
+            case .toolbox?: closeTarget = "wm.k.toolbox"
+            case .toolboxCalculator?: closeTarget = "wm.k.toolbox.calculator"
+            case .toolboxCursor?: closeTarget = "wm.k.toolbox.cursor"
+            case .toolboxOrder?: closeTarget = "wm.k.toolbox.order"
+            case .toolboxPersonal?: closeTarget = "wm.k.toolbox.personal"
+            case .toolbar?: closeTarget = "wm.k.settings.toolbar"
+            case .themes?: closeTarget = "wm.k.settings.themes"
+            case .themeEditor?: closeTarget = "wm.k.settings.appearance"
+            case .themeRGB?: closeTarget = "wm.k.editor.rgb.open"
+            case .visualCode?: closeTarget = "wm.k.editor.visual-code"
+            case .dimensions?: closeTarget = "wm.k.settings.dimensions"
+            case .writing?: closeTarget = "wm.k.settings.writing"
+            case .language?: closeTarget = "wm.k.settings.language"
+            case nil: closeTarget = nil
+            }
             let fromTool = self.settingsPanel == .toolboxCalculator || self.settingsPanel == .toolboxCursor || self.settingsPanel == .toolboxOrder || self.settingsPanel == .toolboxPersonal
             if self.settingsPanel == .toolboxPersonal { self.closePersonalEntries() }
             if self.settingsPanel == .visualCode { self.clearVisualCode() }
@@ -816,7 +841,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             self.settingsScroll = nil
             self.settingsPanel = fromTool ? .toolbox : ((self.settingsPanel == .themeRGB || self.settingsPanel == .visualCode) ? .themeEditor : .root)
             self.showingEmoji = false
-            self.render()
+            self.render(closingTo: closeTarget)
         }
         if showingSettings || showingEmoji {
             addTool(settingsControl)
@@ -975,7 +1000,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             actions.addArrangedSubview(button("ABC", accessibilityLabel: "Volver a las letras", identifier: "wm.k.emoji.close") { [weak self] in
                 self?.showingEmoji = false
                 self?.symbols = false
-                self?.render()
+                self?.render(closingTo: "wm.k.emoji.open")
             })
             if showSwitchKey {
                 let switchKey = button("🌐") {}

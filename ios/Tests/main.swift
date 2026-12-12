@@ -347,6 +347,23 @@ check("inside opener starts a rounded mask and offset bounds retain local coordi
                                   opener: CGRect(x: 20, y: 30, width: 80, height: 40))?.maskCorner == 16
       && clippedPanelStart?.maskStart == CGRect(x: 385, y: 12, width: 10, height: 36)
       && clippedPanelStart?.maskCorner == 5 && fallbackPanelStart?.maskStart == nil)
+let closeBoard = CGRect(x: 0, y: 0, width: 393, height: 276)
+let closeSlot = CGRect(x: 7, y: 47, width: 379, height: 229)
+let closeToolbar = WMPanelRevealGeometry.close(in: closeBoard, outgoing: closeSlot,
+                                               opener: CGRect(x: 38, y: 2, width: 38, height: 38))
+check("panel closes to the clamped returning opener at the 14 Pro width",
+      closeToolbar?.from == closeSlot && closeToolbar?.to == CGRect(x: 38, y: 47, width: 38, height: 0))
+let closePartial = WMPanelRevealGeometry.close(in: closeBoard,
+                                               outgoing: CGRect(x: -7, y: 50, width: 390, height: 240),
+                                               opener: CGRect(x: 370, y: 79, width: 32, height: 40))
+check("panel exit clips outgoing geometry and each opener edge to keyboard",
+      closePartial?.from == CGRect(x: 0, y: 50, width: 383, height: 226)
+      && closePartial?.to == CGRect(x: 370, y: 79, width: 13, height: 40))
+let closeWithoutOpener = WMPanelRevealGeometry.close(in: closeBoard, outgoing: closeSlot, opener: nil)
+check("panel exit fallback shrinks about top center and rejects offscreen slots",
+      closeWithoutOpener?.to.midX == closeSlot.midX && closeWithoutOpener?.to.minY == closeSlot.minY
+      && closeWithoutOpener?.to.width == closeSlot.width * 0.96
+      && WMPanelRevealGeometry.close(in: closeBoard, outgoing: closeSlot.offsetBy(dx: 500, dy: 0), opener: nil) == nil)
 check("theme corner editor cycles bounded styles", WMKeyCorners.standard.radius == 8 && WMKeyCorners.square.next.radius == 15)
 check("French chooses a separate dictionary", WMKeyboardLanguage.french.suggestionLanguage == .french && WMKeyboardLanguage.esLatam.suggestionLanguage == .spanish)
 check("French AZERTY letter rows match original", WMKeyboardLanguage.frenchRows == ["azertyuiop", "qsdfghjklm", "wxcvbn'"])
@@ -879,6 +896,37 @@ do {
     check("Closing and reopening the same document does not revive an old action",
           !reopened.accepts(fence.action, document: document, visible: true, normal: true))
 }
+
+let memoryPlanning = WMAIMemoryBudget.Request(weightsBytes: 1000, kvBytesPerToken: 8,
+    fixedBytes: 120, budgetBytes: 1200, modelContextTokens: 128, promptTokens: 7, reserveOutputTokens: 3)
+func memoryRefusal(_ change: (inout WMAIMemoryBudget.Request) -> Void) -> WMAIMemoryBudget.Refusal? {
+    var request = memoryPlanning
+    change(&request)
+    do { _ = try WMAIMemoryBudget.plan(request); return nil }
+    catch { return error as? WMAIMemoryBudget.Refusal }
+}
+check("app AI planning preserves prompt and output reserve at the exact byte bound",
+      (try? WMAIMemoryBudget.plan(memoryPlanning)) == .init(requiredContextTokens: 10, estimatedBytes: 1200))
+check("app AI planning refuses missing KV or fixed cost without guessing",
+      memoryRefusal { $0.kvBytesPerToken = 0 } == .invalidMetadata
+      && memoryRefusal { $0.fixedBytes = 0 } == .invalidMetadata)
+check("app AI planning refuses one byte less without silently shortening the prompt",
+      memoryRefusal { $0.budgetBytes = 1199 } == .exceedsBudget
+      && memoryRefusal { $0.modelContextTokens = 9 } == .exceedsModelContext)
+check("app AI planning refuses overflow without constructing a session",
+      memoryRefusal { $0.promptTokens = Int.max } == .exceedsModelContext
+      && memoryRefusal { $0.kvBytesPerToken = Int.max } == .exceedsBudget
+      && memoryRefusal { $0.weightsBytes = Int.max; $0.budgetBytes = Int.max } == .exceedsBudget)
+
+var toolboxSubset = WMToolboxOrder()
+check("toolbox subset reorder preserves hidden and pinned slots",
+      toolboxSubset.rearrange(visible: [.emoji, .cursor], arranged: [.cursor, .emoji])
+      && toolboxSubset.items == [.cursor, .calculator, .emoji, .symbols])
+let orderBeforeStaleRequest = toolboxSubset.items
+check("toolbox subset reorder rejects stale or duplicate positions",
+      !toolboxSubset.rearrange(visible: [.emoji, .cursor], arranged: [.cursor, .emoji])
+      && !toolboxSubset.rearrange(visible: [.cursor, .emoji], arranged: [.emoji, .emoji])
+      && toolboxSubset.items == orderBeforeStaleRequest)
 
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")

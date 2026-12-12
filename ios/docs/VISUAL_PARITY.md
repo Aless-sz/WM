@@ -76,3 +76,9 @@ La rueda HSV, brillo, teclado hex local y muestra de opacidad sobre ajedrez sigu
 Para comparar capturas, registrar resolución y los puntos visibles del host: Apple [especifica 1179 × 2556 px para el iPhone 14 Pro](https://support.apple.com/es-cl/111849); a escala 3× corresponde a 393 × 852 pt nominales antes de descontar áreas del sistema. Los 390 pt de las fixtures son una aproximación de geometría: no son una medición de la ventana del teclado en ese dispositivo.
 
 [Swift/Linux 220/220](https://github.com/Aless-sz/WM/actions/runs/48954287638/job/150568519216) incluye colores AMOLED, recorte de entrada, HSV/hex y transferencias atómicas. No hay capturas del HEAD ni equivalencia visual verificada todavía.
+
+### 12 de diciembre · Cierre sin reutilizar contenido
+
+Cierre explícito por Volver, Teclado o ABC: después de desmontar el panel se anima durante 140 ms una capa neutra y no interactiva hacia el botón de regreso. Solo conserva rectángulos; no retiene la vista, texto ni captura. Replica el recorte y la aceleración de [PanelMotion.kt](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/feature/ime/src/main/java/com/wasimaster/wmkeyboard/ime/ui/PanelMotion.kt#L425-L443), no el contenido saliente del original. Respeta Reducir movimiento; un cierre por privacidad/ocultación no anima. Validar interrupciones y ausencia de capas residuales en el 14 Pro.
+
+El [código visual v2](VISUAL_FORMAT_V2.md) queda como diseño paralelo, sin cambio al formato v1. En el editor RGB un arrastre no persiste cada muestra: se previsualiza y guarda el valor cambiado al soltar; cancelar no escribe. VoiceOver guarda por ajuste discreto. Medir escrituras efectivas y fluidez con Xcode.

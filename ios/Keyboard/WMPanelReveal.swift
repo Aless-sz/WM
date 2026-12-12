@@ -1,14 +1,15 @@
 import UIKit
 
-/// Incoming-panel motion adapted from Android's PanelMotionSlot. This operates
-/// on the new panel's own layer only; it never copies the old board, accesses
-/// the document, or animates anyone's constraints.
+/// Panel motion adapted from Android's PanelMotionSlot. Entry animates the
+/// new panel; exit decorates only a newly allocated, blank color layer.
+/// Never snapshot, retain outgoing views, read document data or change constraints.
 @MainActor
 final class WMPanelReveal {
     static let duration: CFTimeInterval = 0.190
     private static let key = "wm.panel.reveal"
     private weak var layer: CALayer?
     private weak var revealMask: CALayer?
+    private weak var closingDecoration: CALayer?
     private var motionObserver: NSObjectProtocol?
 
     init() {
@@ -27,6 +28,8 @@ final class WMPanelReveal {
     }
 
     func cancel() {
+        closingDecoration?.removeFromSuperlayer()
+        closingDecoration = nil
         layer?.removeAnimation(forKey: Self.key)
         if let layer, let revealMask, layer.mask === revealMask {
             revealMask.removeAnimation(forKey: Self.key)
@@ -99,6 +102,54 @@ final class WMPanelReveal {
         }
         panel.layer.add(group, forKey: Self.key)
         layer = panel.layer
+    }
+
+    /// Return only geometry, before the outgoing panel is detached.
+    static func bounds(of panel: UIView?, in keyboard: UIView) -> CGRect? {
+        guard let panel, let window = keyboard.window, panel.window === window,
+              !panel.isHidden, panel.alpha > 0 else { return nil }
+        return panel.convert(panel.bounds, to: keyboard)
+    }
+
+    func close(from outgoing: CGRect, to opener: CGRect?, in keyboard: UIView, enabled: Bool) {
+        cancel()
+        guard enabled, !UIAccessibility.isReduceMotionEnabled, keyboard.window != nil,
+              let geometry = WMPanelRevealGeometry.close(in: keyboard.bounds, outgoing: outgoing,
+                                                         opener: opener) else { return }
+        // Deliberately a plain CALayer (no UIView, accessibility element,
+        // input blocking, text, raster source or link to an outgoing layer).
+        let surface = CALayer()
+        surface.backgroundColor = UIColor.gray.cgColor
+        surface.opacity = 0
+        surface.frame = geometry.to
+        let duration: CFTimeInterval = 0.140
+        func animate(_ path: String, from: Any, to: Any) -> CABasicAnimation {
+            let a = CABasicAnimation(keyPath: path)
+            a.fromValue = from
+            a.toValue = to
+            a.duration = duration
+            return a
+        }
+        func center(_ r: CGRect) -> NSValue { NSValue(cgPoint: CGPoint(x: r.midX, y: r.midY)) }
+        let group = CAAnimationGroup()
+        group.animations = [
+            animate("bounds", from: NSValue(cgRect: CGRect(origin: .zero, size: geometry.from.size)),
+                    to: NSValue(cgRect: surface.bounds)),
+            animate("position", from: center(geometry.from), to: center(geometry.to)),
+            animate("opacity", from: 0.24, to: 0)
+        ]
+        group.duration = duration
+        group.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0, 0.8, 0.15)
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { [weak surface] in
+            Task { @MainActor in surface?.removeFromSuperlayer() }
+        }
+        keyboard.layer.addSublayer(surface)
+        surface.add(group, forKey: Self.key)
+        CATransaction.commit()
+        closingDecoration = surface
     }
 
     private func addMask(to owner: CALayer, from clip: CGRect, to frame: CGRect, corner: CGFloat,

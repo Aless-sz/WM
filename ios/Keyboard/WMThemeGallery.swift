@@ -420,6 +420,38 @@ private final class WMThemeAlphaSample: UIView {
     }
 }
 
+/// Keeps synchronous .valueChanged notifications from begin/endTracking inside
+/// the same draft. Non-touch adjustments (including VoiceOver) remain discrete.
+private final class WMThemeRGBChannelSlider: UISlider {
+    var canBegin: (() -> Bool)?
+    var finished: ((Bool) -> Void)?
+    private(set) var trackingRGB = false
+
+    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        guard canBegin?() == true else { return false }
+        trackingRGB = true
+        let started = super.beginTracking(touch, with: event)
+        if !started { finish(commit: false) }
+        return started
+    }
+
+    override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
+        super.endTracking(touch, with: event)
+        finish(commit: touch != nil && window != nil)
+    }
+
+    override func cancelTracking(with event: UIEvent?) {
+        super.cancelTracking(with: event)
+        finish(commit: false)
+    }
+
+    private func finish(commit: Bool) {
+        guard trackingRGB else { return }
+        trackingRGB = false
+        finished?(commit)
+    }
+}
+
 /// Exact channel controls stay inside the keyboard's settings scroll and never open
 /// an external picker. Each contrast sample updates during a drag, not just on release.
 final class WMThemeRGBEditor: UIStackView {
@@ -428,7 +460,8 @@ final class WMThemeRGBEditor: UIStackView {
     private let setValue: (WMThemeColorRole, WMThemeRGB?) -> Void
     private let sample = UILabel()
     private let picker = UIButton(type: .system)
-    private let channels = [UISlider(), UISlider(), UISlider()]
+    private let channels = (0..<3).map { _ in WMThemeRGBChannelSlider() }
+    private weak var channelDrag: WMThemeRGBChannelSlider?
     private var presetButtons: [UIButton] = []
     private let draftTools = UIStackView()
     private let wheel = WMThemeColorWheel()
@@ -481,7 +514,19 @@ final class WMThemeRGBEditor: UIStackView {
             slider.accessibilityLabel = name
             slider.accessibilityIdentifier = "wm.k.editor.rgb." + ["red", "green", "blue"][index]
             slider.heightAnchor.constraint(greaterThanOrEqualToConstant: 35).isActive = true
-            slider.addAction(UIAction { [weak self] _ in self?.changed() }, for: .valueChanged)
+            slider.canBegin = { [weak self, weak slider] in
+                guard let self, let slider, self.window != nil, self.channelDrag == nil else { return false }
+                self.channelDrag = slider
+                return true
+            }
+            slider.addAction(UIAction { [weak self, weak slider] _ in
+                guard let slider else { return }
+                self?.channelChanged(slider)
+            }, for: .valueChanged)
+            slider.finished = { [weak self, weak slider] commit in
+                guard let slider else { return }
+                self?.finishChannelDrag(slider, commit: commit)
+            }
             row.addArrangedSubview(slider)
             addArrangedSubview(row)
         }
@@ -492,6 +537,7 @@ final class WMThemeRGBEditor: UIStackView {
         reset.heightAnchor.constraint(greaterThanOrEqualToConstant: 42).isActive = true
         reset.addAction(UIAction { [weak self] _ in
             guard let self else { return }
+            self.channelDrag = nil
             self.setValue(self.role, nil)
             self.refreshRole()
         }, for: .touchUpInside)
@@ -673,6 +719,7 @@ final class WMThemeRGBEditor: UIStackView {
     }
 
     private func refreshRole() {
+        channelDrag = nil
         picker.setTitle("Color RGB · " + role.label, for: .normal)
         picker.menu = UIMenu(title: "Superficie", children: WMThemeColorRole.allCases.map { choice in
             UIAction(title: choice.label, state: choice == role ? .on : .off) { [weak self] _ in
@@ -685,18 +732,53 @@ final class WMThemeRGBEditor: UIStackView {
         resetDraft(rgb)
     }
 
-    private func changed() {
+    private var channelRGB: WMThemeRGB {
         let bytes = channels.map { UInt8(clamping: Int($0.value.rounded())) }
-        apply(WMThemeRGB(red: bytes[0], green: bytes[1], blue: bytes[2]))
+        return WMThemeRGB(red: bytes[0], green: bytes[1], blue: bytes[2])
+    }
+
+    private func channelChanged(_ slider: WMThemeRGBChannelSlider) {
+        guard window != nil else { return }
+        if slider.trackingRGB {
+            guard channelDrag === slider else { return }
+            show(channelRGB, except: slider)
+        } else if channelDrag == nil {
+            // VoiceOver and other non-touch changes don't run touch tracking.
+            commitChannels()
+        }
+    }
+
+    private func finishChannelDrag(_ slider: WMThemeRGBChannelSlider, commit: Bool) {
+        guard channelDrag === slider else { return }
+        channelDrag = nil
+        if commit, window != nil {
+            commitChannels()
+        } else {
+            show(valueForRole(role))
+        }
+    }
+
+    private func commitChannels() {
+        let candidate = channelRGB
+        let current = valueForRole(role)
+        guard candidate != current else {
+            // Don't replace an inherited role when a drag returned to its start.
+            show(current)
+            return
+        }
+        apply(candidate)
     }
 
     private func apply(_ rgb: WMThemeRGB) {
-        show(rgb)
-        resetDraft(rgb)
+        channelDrag = nil
         setValue(role, rgb)
+        // An atomic write may fail; repaint from the authoritative appearance.
+        let current = valueForRole(role)
+        show(current)
+        resetDraft(current)
     }
 
-    private func show(_ rgb: WMThemeRGB) {
+    private func show(_ rgb: WMThemeRGB, except activeSlider: WMThemeRGBChannelSlider? = nil) {
         let colors = rgb.colors
         sample.text = rgb.hex
         sample.accessibilityLabel = role.label + " " + rgb.hex
@@ -709,7 +791,7 @@ final class WMThemeRGBEditor: UIStackView {
             else { button.accessibilityTraits.remove(.selected) }
         }
         for (slider, component) in zip(channels, [rgb.red, rgb.green, rgb.blue]) {
-            slider.value = Float(component)
+            if slider !== activeSlider { slider.value = Float(component) }
             slider.accessibilityValue = "\(component) de 255"
         }
     }

@@ -101,6 +101,25 @@ enum WMPanelRevealGeometry {
         }
     }
 
+    struct Close {
+        let from: CGRect
+        let to: CGRect
+    }
+
+    /// Fold into the opener clipped to the old slot, or scale gently from
+    /// the top center if the destination no longer has that opener.
+    static func close(in keyboard: CGRect, outgoing: CGRect, opener: CGRect?) -> Close? {
+        guard start(in: keyboard, opener: nil) != nil,
+              start(in: outgoing, opener: nil) != nil else { return nil }
+        let slot = outgoing.intersection(keyboard)
+        guard let target = start(in: slot, opener: opener) else { return nil }
+        if let clipped = target.maskStart { return Close(from: slot, to: clipped) }
+        let width = slot.width * target.scale
+        let height = slot.height * target.scale
+        return Close(from: slot, to: CGRect(x: slot.midX - width / 2, y: slot.minY,
+                                            width: width, height: height))
+    }
+
     static func start(in bounds: CGRect, opener: CGRect?) -> Start? {
         guard bounds.width >= 20, bounds.height >= 20,
               bounds.minX.isFinite, bounds.maxX.isFinite,

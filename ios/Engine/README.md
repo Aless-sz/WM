@@ -88,3 +88,26 @@ mínimo/mediana/máximo en nanosegundos por consulta: son tiempos de todo el cam
 Rust de corrección, no solo de la tabla, y no incluyen la primera carga,
 Swift/ABI, latencia de pulsación ni consumo de memoria en iOS. No se fija
 un umbral de rendimiento en CI.
+
+### Lower-case ASCII token path
+
+For ES/EN/FR, 1–32 ASCII letters `a…z` are already lowercase and NFC.
+The bridge borrows that short token during the call instead of allocating a
+normalized key. It still stack-encodes UTF-16 for the dictionary; all mixed
+case/non-ASCII and rejected inputs follow the same previous normalization
+and locale validation. No input is retained, mode 0 still owns its result,
+and dictionary decoding, ranking and output ABI are unchanged.
+
+Optional same-binary, single-thread release comparison (no CI time threshold):
+
+```sh
+cargo test --release --locked --lib tests::ascii_key_query_benchmark -- \
+  --exact --ignored --nocapture --test-threads=1
+```
+
+Run from `ios/Engine`; provide the checksum-verified `WM_IOS_ES_DICT` output
+from `prepare-es.sh` to use the original Spanish corpus rather than the tiny
+demo corpus. Warms both routes and alternates measurement order over nine
+samples of 32,768 queries each, reporting min/median/max of sample mean
+ns/query. This covers refreshed ASCII prefix queries, not cold dict loads,
+whole-process RSS, autocorrection/glide timings, or an iPhone.

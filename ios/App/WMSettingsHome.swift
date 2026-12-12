@@ -240,6 +240,18 @@ private struct WMExtensionSettingGuide: View {
                     }
                 }
             }
+            if route == .layout {
+                WMSettingsGroup("En esta app") {
+                    WMSettingsGroupRow(position: .only) {
+                        NavigationLink { WMDraftLayoutView() } label: {
+                            WMSettingsRow(title: "Editor de layout", subtitle: "Probar una copia sin activar ni guardar",
+                                          symbol: "keyboard", accent: route.accent, navigates: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("wm.open-layout-draft")
+                    }
+                }
+            }
             WMSettingsGroup("En el teclado") {
                 ForEach(Array(route.instructions.enumerated()), id: \.offset) { i, entry in
                     WMSettingsCard(position: .at(i, in: route.instructions.count + 1)) {

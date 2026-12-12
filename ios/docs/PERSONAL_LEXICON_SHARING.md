@@ -30,3 +30,7 @@ Sondas nuevas en `WMKeyboardExtensionTests.swift`: 21 consentimiento/edición, 2
 ### Selección no confirmada
 
 El acto de insertar exige que UIKit informe una cadena de selección explícitamente vacía. `nil` y selección no vacía se rechazan; esto no usa ni interpreta el contexto derecho, ni afecta editar, guardar, previsualizar o revocar entradas. Algunos hosts ordinarios podrían devolver `nil` incluso con el cursor sin selección; si ocurre, las sondas verifican que el texto quedó intacto y registran la inserción como no demostrada, no como un éxito. Nueva sonda independiente `test27PersonalExplicitCancelLeavesHostUntouched`; pendiente de simulador.
+
+### Por qué no relajar la selección sin una prueba real
+
+El [proxy público](https://developer.apple.com/documentation/uikit/uitextdocumentproxy/selectedtext) expone selección como cadena opcional, no un rango ni un diagnóstico de por qué falta. El UUID del documento y un cambio notificado no certifican por sí solos que el cursor no tenga selección. No reinterpretar `nil` como vacío, no buscar señales laterales y no usar el testigo sintético de precomposición como capacidad iOS. Caracterizar por separado SwiftUI TextEditor, UIKit UITextField/UITextView y WebKit con texto ficticio, solo salida categórica (vacía explícita/activa/no informada y éxito/bloqueo). Un bloqueo seguro en un host normal significa que inserción queda sin comprobar, no que debamos eliminar el control; edición, persistencia y revocación siguen disponibles.

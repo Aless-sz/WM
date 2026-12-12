@@ -9,3 +9,13 @@ Secuencia propuesta, no activada:
 3. Vista previa 390 pt, también en pantalla baja y rotada, con controles que no escriban. Aceptación: pruebas de movimiento de misma fila al primer/último hueco, fila más corta, duplicados, última tecla y restauración; en UIKit comparar con Original Android antes de habilitar un layout. Gestos y toolbar se agregan como perfiles de acciones locales cerradas, no como libre acceso al documento.
 
 No sustituye las pruebas reales del teclado. No cambia las ramas Android ni permisos.
+
+### Gestos y herramientas: puertos independientes
+
+En [ToolboxArrangeScreen.kt](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/app/src/main/java/com/wasimaster/wmkeyboard/app/ToolboxArrangeScreen.kt#L107-L127), reordenar solo reasigna las posiciones visibles, no las herramientas ocultas o fijadas. `WMToolboxOrder` porta esa regla con un chequeo adicional de revisión por orden visible (si llega tarde no muta) y permutación exacta; el panel accesible existente sigue usando flechas para sus cuatro herramientas. Carpetas, segunda barra y drag siguen pendientes.
+
+[ToolbarHideSwipe.kt](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/feature/ime/src/main/java/com/wasimaster/wmkeyboard/ime/ui/ToolbarHideSwipe.kt#L24-L48) da prioridad al control que ya consumió el gesto y abandona si el primer desplazamiento claramente válido va hacia arriba o al costado; usa 48 dp al bajar. El recognizer UIKit actual no garantiza ese orden. Siguiente prueba de paridad: prioridad tool/scroll, dominante descendente vs horizontal (incluido cambio de dirección) y cancelaciones; medir 48 dp frente a puntos UIKit por separado, no cambiar el globo ni los gestos de campos privados.
+
+### Primera implementación: borrador de Español (Latinoamérica)
+
+App → Teclado → Diseño y tamaño → **Editor de layout**. Carga el mismo asset original empaquetado en la app (la extensión no usa ni ve el borrador), dibuja 4 filas inertes, permite elegir una tecla de texto, moverla con flechas, ajustar ancho relativo/altura/separación y añadir/quitar alternativos acotados. ID estable y revisión evitan movimientos desde vistas obsoletas. La validación aplica todos los cambios o ninguno, no permite filas vacías y conserva acciones esenciales; la validación no activa, publica ni persiste el layout. Cerrar la pantalla descarta la copia. Este tramo no porta otras capas, drag, perfiles o sincronización. Falta comprobar UI, VoiceOver y geometría del iPhone 14 Pro.
