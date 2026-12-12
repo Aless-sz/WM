@@ -169,7 +169,7 @@ do {
     let badPreserved = try Data(contentsOf: badStore.recoveryFile)
     check("explicit fresh recovery preserves corrupt bytes and leaves an empty compatible draft library",
           badPreserved == broken && recovered.entries.isEmpty
-          && !FileManager.default.fileExists(atPath: badStore.file))
+          && !FileManager.default.fileExists(atPath: badStore.file.path))
     try badStore.store(recovered, original: baseline)
     check("recovery never quarantines a compatible archive", rejected { _ = try badStore.recoverIncompatible(original: baseline) })
 
