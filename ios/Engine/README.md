@@ -167,3 +167,48 @@ cells, and children skipped. Timings are min/p10/median/p90/max and no CI timing
 threshold applies. This does not measure per-stage allocations, disk cold
 starts, or iOS. The separate process probe reports illustrative process-memory
 high-water marks, not per-stage scratch or bytes solely attributable to glide.
+
+#### Detailed glide search, trie and allocation probe (Linux host only)
+
+From the repository root with the checksum-verified Spanish corpus prepared
+as above and its absolute `WM_IOS_ES_DICT` path exported:
+
+```sh
+python3 ios/Engine/tests/glide_profile_detail.py
+```
+
+The script runs two release builds from one disposable source snapshot. It
+records the stock decoder before adding hooks strictly to that snapshot;
+it never writes to the checkout's shared engine. The stock run still uses
+the test allocator wrapper with recording inactive; it is not a timing of
+the production binary without any wrapper. Hook anchors must still
+match exactly. It checks the entire ordered C ABI output against the stock
+decoder for all six prior synthetic fixtures, warms the dictionary before
+measurement, and rotates/reverses the fixture order for 21 observations
+each. It prints min/p10/median/p90/max, not pass/fail time targets.
+
+Times: the whole C bridge, stroke resampling, cost/dwell/loop/remainder
+tables, search, direct trie child enumeration and child frequency-bound
+lookups, DP column advance, candidate materialization/emission/floor,
+initial candidate collection/sort, and final shape rescoring. The direct
+trie measurements do not cover every trie-related instruction. DP, direct
+trie operations and materialization are *inside* search, not additive
+to it. Per-call search residual subtracts those four disjoint child
+measurements and includes heap/frontier work, terminal lookups and
+unclassified scoring/control flow, as well as instrumentation overhead.
+Each small timer can materially perturb the operation being measured;
+compare stock and instrumented whole-call ranges and use the phase
+measurements to select follow-up probes, not to claim speedups.
+
+The allocator wrapper samples Rust heap requests made on the same thread by
+the warmed C bridge. It counts successful allocation/reallocation
+requests, cumulative requested bytes (full new size on reallocation), and
+peak incremental live requested bytes above the start of the call (net
+growth only on reallocation). Phase totals include nested requests. This
+does not measure allocator bookkeeping, stack memory, retained allocator
+pages, C allocations, page/Disk cache, RSS, or memory on an iPhone. Use
+the process-cold probe separately for Linux VmHWM.
+
+[Example result: 2026-12-13, Debian 13 x86_64, EPYC 9V74, Rust 1.99.1](tests/glide_profile_evidence/2026-12-13-linux-x86_64.txt).
+The two builds agreed on all six ordered outputs; the 126 traced calls
+also matched. No production algorithm change was measured or made.

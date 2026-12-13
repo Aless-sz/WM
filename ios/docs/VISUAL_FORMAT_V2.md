@@ -26,3 +26,7 @@ Compatibilidad: leer v1 sin cambios; una eventual exportación v1 solo si no pie
 ### Vista previa en la app, sin aplicar
 
 **Apariencia → Vista previa RGBA** permite introducir un código v2 mediante un panel local y ver los ocho roles. El tablero se compone primero sobre una base sólida clara u oscura y cada otro rol sobre el tablero ya opaco; distinguir herencia de alfa 0. Se usa [source-over](https://www.w3.org/TR/compositing-1/) por canal codificado sRGB y se calcula contraste de luminancia lineal sobre el color final, eligiendo tinta blanca/negra con [la relación WCAG](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum). Es una estimación de las muestras sólidas, no una certificación de contraste de la interfaz iOS. La app no lee ajustes del teclado, no aplica cambios ni guarda este código. El lector/producto v1, la aplicación de v2 y el archivo activo permanecen sin cambios.
+
+### 13 de diciembre · Capas de previsualización al pulsar
+
+En la vista previa aislada se alternan Reposo y Pulsación con estado textual y muestras leídas por accesibilidad. El tablero mantiene su apariencia; los otros siete roles muestran una muestra de pulsación (en alternativos, solo la celda seleccionada). Se recalcula contraste sobre el resultado de composición. Frost es una referencia explícita de overlay, no un campo codificado. Ni los bytes de WM2 ni la ruta v1 cambian. [20/20 comprobaciones Swift/Linux](https://github.com/Aless-sz/WM/actions/runs/49081665492/job/150977851977); sin medición UIKit.

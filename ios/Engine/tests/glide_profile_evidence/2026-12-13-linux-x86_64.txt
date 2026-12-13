@@ -1,0 +1,81 @@
+ES corpus SHA256: 02d74b63ff14b40927a9113c25b627efd9dcb592de59e66bdd66b48b3e18111d
+rustc 1.99.1 (58cf8f9c3 2026-10-13) (built from a source tarball)
+WM_GLIDE_METRIC case=1 stage=stock_bridge_total ns=3109564/3435558/3584549/4030323/4410347
+WM_GLIDE_METRIC case=2 stage=stock_bridge_total ns=4076321/4110863/4302297/4742492/5042128
+WM_GLIDE_METRIC case=3 stage=stock_bridge_total ns=4548454/4582003/4781279/5151370/5690481
+WM_GLIDE_METRIC case=4 stage=stock_bridge_total ns=1084612/1092294/1136570/1315046/1365791
+WM_GLIDE_METRIC case=5 stage=stock_bridge_total ns=2138250/2143256/2196335/2541148/2627777
+WM_GLIDE_METRIC case=6 stage=stock_bridge_total ns=5600007/5668028/5976767/6293227/7815371
+WM_GLIDE_METRIC case=1 samples=19 n=21 requested_bytes=314760/314760/314760/314760/314760 allocation_requests=204/204/204/204/204 live_peak=180813/180813/180815/180815/180815
+WM_GLIDE_METRIC case=1 stage=bridge_total ns=3132023/3143691/3157110/3483297/3971636 calls=1/1/1/1/1 requested_bytes=314760/314760/314760/314760/314760 allocation_requests=204/204/204/204/204
+WM_GLIDE_METRIC case=1 stage=resample ns=841/871/971/1072/1121 calls=1/1/1/1/1 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=1 stage=cost_dwell_loops_remain ns=2442174/2448363/2467441/2765366/3266784 calls=1/1/1/1/1 requested_bytes=43085/43085/43085/43085/43085 allocation_requests=11/11/11/11/11
+WM_GLIDE_METRIC case=1 stage=search_inclusive ns=658593/663530/679815/697861/712923 calls=1/1/1/1/1 requested_bytes=266506/266506/266506/266506/266506 allocation_requests=168/168/168/168/168
+WM_GLIDE_METRIC case=1 stage=trie_children ns=6084/6214/7066/7848/8094 calls=106/106/106/106/106 requested_bytes=256/256/256/256/256 allocation_requests=1/1/1/1/1
+WM_GLIDE_METRIC case=1 stage=trie_child_frequency_bound ns=11963/12173/13291/14172/14573 calls=474/474/474/474/474 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=1 stage=column_advance ns=555263/556541/571962/589556/601847 calls=394/394/394/394/394 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=1 stage=candidate_materialize_emit_floor ns=3162/3314/3878/4217/4438 calls=10/10/10/10/10 requested_bytes=2514/2514/2514/2514/2514 allocation_requests=29/29/29/29/29
+WM_GLIDE_METRIC case=1 stage=initial_sort_and_collect ns=791/841/981/1151/1242 calls=1/1/1/1/1 requested_bytes=520/520/520/520/520 allocation_requests=2/2/2/2/2
+WM_GLIDE_METRIC case=1 stage=finish_rescore ns=9984/10035/10235/10646/10726 calls=1/1/1/1/1 requested_bytes=1208/1208/1208/1208/1208 allocation_requests=12/12/12/12/12
+WM_GLIDE_METRIC case=1 stage=search_residual ns=81370/81763/84291/85693/94959
+WM_GLIDE_METRIC case=2 samples=31 n=21 requested_bytes=582421/582421/582421/582421/582421 allocation_requests=283/283/283/283/283 live_peak=315267/315269/315273/315279/315279
+WM_GLIDE_METRIC case=2 stage=bridge_total ns=4109371/4129541/4150562/4223030/4635416 calls=1/1/1/1/1 requested_bytes=582421/582421/582421/582421/582421 allocation_requests=283/283/283/283/283
+WM_GLIDE_METRIC case=2 stage=resample ns=961/961/1011/1082/1242 calls=1/1/1/1/1 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=2 stage=cost_dwell_loops_remain ns=2217108/2228365/2241584/2266081/2724164 calls=1/1/1/1/1 requested_bytes=45453/45453/45453/45453/45453 allocation_requests=11/11/11/11/11
+WM_GLIDE_METRIC case=2 stage=search_inclusive ns=1838042/1857992/1876660/1904952/1984371 calls=1/1/1/1/1 requested_bytes=529550/529550/529550/529550/529550 allocation_requests=215/215/215/215/215
+WM_GLIDE_METRIC case=2 stage=trie_children ns=35850/36085/37244/38324/39313 calls=709/709/709/709/709 requested_bytes=256/256/256/256/256 allocation_requests=1/1/1/1/1
+WM_GLIDE_METRIC case=2 stage=trie_child_frequency_bound ns=33533/33609/34485/38105/51055 calls=1319/1319/1319/1319/1319 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=2 stage=column_advance ns=1509090/1514623/1535879/1572322/1624977 calls=1237/1237/1237/1237/1237 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=2 stage=candidate_materialize_emit_floor ns=8952/9114/9865/10484/24406 calls=20/20/20/20/20 requested_bytes=5462/5462/5462/5462/5462 allocation_requests=60/60/60/60/60
+WM_GLIDE_METRIC case=2 stage=initial_sort_and_collect ns=1352/1403/1532/1752/1883 calls=1/1/1/1/1 requested_bytes=1040/1040/1040/1040/1040 allocation_requests=2/2/2/2/2
+WM_GLIDE_METRIC case=2 stage=finish_rescore ns=20040/20160/20480/20992/36594 calls=1/1/1/1/1 requested_bytes=2656/2656/2656/2656/2656 allocation_requests=22/22/22/22/22
+WM_GLIDE_METRIC case=2 stage=search_residual ns=244231/245412/250186/264207/276660
+WM_GLIDE_METRIC case=3 samples=13 n=21 requested_bytes=574736/574736/574736/574736/574736 allocation_requests=232/232/232/232/232 live_peak=310759/310761/310761/310763/310763
+WM_GLIDE_METRIC case=3 stage=bridge_total ns=4495888/4511671/4538771/4618100/7375293 calls=1/1/1/1/1 requested_bytes=574736/574736/574736/574736/574736 allocation_requests=232/232/232/232/232
+WM_GLIDE_METRIC case=3 stage=resample ns=881/891/911/991/1172 calls=1/1/1/1/1 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=3 stage=cost_dwell_loops_remain ns=2344719/2349926/2366171/2384517/4071655 calls=1/1/1/1/1 requested_bytes=42965/42965/42965/42965/42965 allocation_requests=11/11/11/11/11
+WM_GLIDE_METRIC case=3 stage=search_inclusive ns=2111851/2124510/2151790/2244829/3279653 calls=1/1/1/1/1 requested_bytes=526546/526546/526546/526546/526546 allocation_requests=183/183/183/183/183
+WM_GLIDE_METRIC case=3 stage=trie_children ns=15445/15829/17881/21988/37014 calls=288/288/288/288/288 requested_bytes=256/256/256/256/256 allocation_requests=1/1/1/1/1
+WM_GLIDE_METRIC case=3 stage=trie_child_frequency_bound ns=28123/28461/29842/33677/44450 calls=1102/1102/1102/1102/1102 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=3 stage=column_advance ns=1869022/1887273/1916243/1993560/3018777 calls=986/986/986/986/986 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=3 stage=candidate_materialize_emit_floor ns=3666/4086/4526/5347/6792 calls=11/11/11/11/11 requested_bytes=2458/2458/2458/2458/2458 allocation_requests=28/28/28/28/28
+WM_GLIDE_METRIC case=3 stage=initial_sort_and_collect ns=871/921/1082/1362/1382 calls=1/1/1/1/1 requested_bytes=572/572/572/572/572 allocation_requests=2/2/2/2/2
+WM_GLIDE_METRIC case=3 stage=finish_rescore ns=10596/10736/10877/11357/11637 calls=1/1/1/1/1 requested_bytes=1132/1132/1132/1132/1132 allocation_requests=13/13/13/13/13
+WM_GLIDE_METRIC case=3 stage=search_residual ns=179231/180311/182007/195616/218183
+WM_GLIDE_METRIC case=4 samples=19 n=21 requested_bytes=184413/184413/184413/184413/184413 allocation_requests=215/215/215/215/215 live_peak=115747/115747/115747/115747/115747
+WM_GLIDE_METRIC case=4 stage=bridge_total ns=1076185/1085069/1091229/1114973/1331506 calls=1/1/1/1/1 requested_bytes=184413/184413/184413/184413/184413 allocation_requests=215/215/215/215/215
+WM_GLIDE_METRIC case=4 stage=resample ns=792/872/981/1052/1111 calls=1/1/1/1/1 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=4 stage=cost_dwell_loops_remain ns=635818/646775/651593/661537/859693 calls=1/1/1/1/1 requested_bytes=42637/42637/42637/42637/42637 allocation_requests=11/11/11/11/11
+WM_GLIDE_METRIC case=4 stage=search_inclusive ns=407959/410242/416902/431684/447237 calls=1/1/1/1/1 requested_bytes=135782/135782/135782/135782/135782 allocation_requests=160/160/160/160/160
+WM_GLIDE_METRIC case=4 stage=trie_children ns=5304/5598/6439/8444/9703 calls=96/96/96/96/96 requested_bytes=256/256/256/256/256 allocation_requests=1/1/1/1/1
+WM_GLIDE_METRIC case=4 stage=trie_child_frequency_bound ns=12297/12492/13508/15634/16085 calls=484/484/484/484/484 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=4 stage=column_advance ns=315620/316478/317935/334108/340894 calls=230/230/230/230/230 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=4 stage=candidate_materialize_emit_floor ns=5149/5409/5728/6070/6238 calls=15/15/15/15/15 requested_bytes=4910/4910/4910/4910/4910 allocation_requests=39/39/39/39/39
+WM_GLIDE_METRIC case=4 stage=initial_sort_and_collect ns=912/982/1052/1241/1482 calls=1/1/1/1/1 requested_bytes=780/780/780/780/780 allocation_requests=2/2/2/2/2
+WM_GLIDE_METRIC case=4 stage=finish_rescore ns=14321/14412/14542/14893/26069 calls=1/1/1/1/1 requested_bytes=1628/1628/1628/1628/1628 allocation_requests=17/17/17/17/17
+WM_GLIDE_METRIC case=4 stage=search_residual ns=67836/69057/70138/74326/87078
+WM_GLIDE_METRIC case=5 samples=43 n=21 requested_bytes=313697/313697/313697/313697/313697 allocation_requests=221/221/221/221/221 live_peak=180277/180283/180285/180289/180289
+WM_GLIDE_METRIC case=5 stage=bridge_total ns=2104329/2119222/2134635/2237468/2623344 calls=1/1/1/1/1 requested_bytes=313697/313697/313697/313697/313697 allocation_requests=221/221/221/221/221
+WM_GLIDE_METRIC case=5 stage=resample ns=902/972/1031/1092/1162 calls=1/1/1/1/1 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=5 stage=cost_dwell_loops_remain ns=1068645/1069315/1076597/1117748/1253260 calls=1/1/1/1/1 requested_bytes=43381/43381/43381/43381/43381 allocation_requests=11/11/11/11/11
+WM_GLIDE_METRIC case=5 stage=search_inclusive ns=1016226/1017178/1034504/1143106/1345388 calls=1/1/1/1/1 requested_bytes=264520/264520/264520/264520/264520 allocation_requests=174/174/174/174/174
+WM_GLIDE_METRIC case=5 stage=trie_children ns=14605/15137/17079/19477/21309 calls=290/290/290/290/290 requested_bytes=256/256/256/256/256 allocation_requests=1/1/1/1/1
+WM_GLIDE_METRIC case=5 stage=trie_child_frequency_bound ns=20726/21571/23455/25291/26580 calls=806/806/806/806/806 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=5 stage=column_advance ns=839911/841924/847269/960077/1150315 calls=465/465/465/465/465 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=5 stage=candidate_materialize_emit_floor ns=4067/4148/4736/5450/6789 calls=13/13/13/13/13 requested_bytes=2576/2576/2576/2576/2576 allocation_requests=36/36/36/36/36
+WM_GLIDE_METRIC case=5 stage=initial_sort_and_collect ns=861/922/1101/1272/1502 calls=1/1/1/1/1 requested_bytes=676/676/676/676/676 allocation_requests=2/2/2/2/2
+WM_GLIDE_METRIC case=5 stage=finish_rescore ns=12669/12799/13070/13180/13310 calls=1/1/1/1/1 requested_bytes=1540/1540/1540/1540/1540 allocation_requests=15/15/15/15/15
+WM_GLIDE_METRIC case=5 stage=search_residual ns=131567/132511/135646/144042/151692
+WM_GLIDE_METRIC case=6 samples=24 n=21 requested_bytes=1106847/1106847/1106847/1106847/1106847 allocation_requests=305/305/305/305/305 live_peak=577277/577279/577283/577287/577287
+WM_GLIDE_METRIC case=6 stage=bridge_total ns=5628848/5668467/5716619/5802818/6353249 calls=1/1/1/1/1 requested_bytes=1106847/1106847/1106847/1106847/1106847 allocation_requests=305/305/305/305/305
+WM_GLIDE_METRIC case=6 stage=resample ns=1011/1052/1102/1172/1262 calls=1/1/1/1/1 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=6 stage=cost_dwell_loops_remain ns=2305059/2310887/2337478/2373361/2912716 calls=1/1/1/1/1 requested_bytes=45077/45077/45077/45077/45077 allocation_requests=11/11/11/11/11
+WM_GLIDE_METRIC case=6 stage=search_inclusive ns=3286463/3301265/3347715/3393322/3771207 calls=1/1/1/1/1 requested_bytes=1053886/1053886/1053886/1053886/1053886 allocation_requests=240/240/240/240/240
+WM_GLIDE_METRIC case=6 stage=trie_children ns=48588/49027/50612/51450/64144 calls=955/955/955/955/955 requested_bytes=256/256/256/256/256 allocation_requests=1/1/1/1/1
+WM_GLIDE_METRIC case=6 stage=trie_child_frequency_bound ns=48122/48329/50361/56426/62557 calls=1867/1867/1867/1867/1867 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=6 stage=column_advance ns=2789556/2803705/2834293/2901148/3164651 calls=1778/1778/1778/1778/1778 requested_bytes=0/0/0/0/0 allocation_requests=0/0/0/0/0
+WM_GLIDE_METRIC case=6 stage=candidate_materialize_emit_floor ns=11529/12382/13148/13951/14671 calls=24/24/24/24/24 requested_bytes=5510/5510/5510/5510/5510 allocation_requests=68/68/68/68/68
+WM_GLIDE_METRIC case=6 stage=initial_sort_and_collect ns=1983/2043/2403/2583/3556 calls=1/1/1/1/1 requested_bytes=1248/1248/1248/1248/1248 allocation_requests=2/2/2/2/2
+WM_GLIDE_METRIC case=6 stage=finish_rescore ns=24116/24326/24617/25578/43485 calls=1/1/1/1/1 requested_bytes=2992/2992/2992/2992/2992 allocation_requests=26/26/26/26/26
+WM_GLIDE_METRIC case=6 stage=search_residual ns=361824/367513/378194/427301/487371
+Parity PASS: 6 full C ABI outputs against unmodified shared decoder; 126 traced calls matched

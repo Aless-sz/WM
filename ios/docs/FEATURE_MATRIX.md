@@ -275,3 +275,5 @@ Transferencia JSON solo de la apariencia de la app; el tema RGB del teclado qued
 | Color v2 | Comparación Reposo/Pulsación, contraste sobre fondos de referencia, opción de ejemplo Frost. | Aplicación real del v2, nunca desde esta vista; captura y contraste UIKit. V1 intacto. |
 | Conversor local | 107 unidades fijas en 14 categorías, dentro de la app. | Panel del IME, pares recordados, moneda y lecturas del anfitrión no implementados. |
 | IA aislada | Admisión de sesión y drenaje por recursos; ignora señales de otro identificador. | Sin conexión al lifecycle de iOS, modelos, inferencia, red ni proveedores. |
+
+[Comprobaciones de este tramo](https://github.com/Aless-sz/WM/actions/runs/49081665492/job/150977851977): 461/461 Swift/Linux; activación, captura y contraste de UIKit siguen pendientes.
