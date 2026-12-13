@@ -268,3 +268,23 @@ van juntas y no se puede asignar causalidad individual.
 Próximo ensayo útil: cambiar solo el crecimiento de `cols` o, por separado,
 compactar las tablas conservando el acceso DP original; comparar en el mismo
 diseño pareado y ampliar casos de regresión antes de tomar decisiones.
+
+## Glide · tres factores aislados en Linux
+
+Desde el checkout, preparar el corpus español fijado con las instrucciones de arriba y ejecutar:
+
+```sh
+WM_IOS_ES_DICT=/ruta/absoluta/es.wmdict python3 ios/Engine/tests/glide_factors.py
+```
+
+El script compila cuatro binarios release a partir de una copia temporal: stock, compactación de tablas con stride por muestra y DP original, DP leyendo las tablas transpuestas del stock y reserva exacta de columnas a 1,5×. Cada factor parte de stock. No cambia el checkout ni el motor Android. Mismo ejecutable por factor para dos tandas de latencia (orden stock/compact/DP/reserve y el inverso) y una de heap; las tandas de latencia no activan el rastreador. Las de heap solo instrumentan el ABI y no los bucles. 21 llamadas por trayectoria y tanda, orden de trayectorias rotado/invertido. No hubo afinidad fijada: dos tandas en un host son evidencia exploratoria, no generalización a iPhone.
+
+Se conservan las seis trayectorias de la sonda anterior y se añaden sí, extraordinariamente, lluvia, perro, acción, rápidamente, mañana con 128 puntos y última marca de 8.000 ms, y pingüino zigzag. Nueve controles por tanda: límite admitido con un candidato máximo, buffer sin espacio, límites de candidatos 0 y 4, ancho NaN, dos puntos, exceso temporal, exceso de puntos y coordenada infinita; los rechazos conservan el buffer. Coinciden retorno y bytes del buffer de salida en las 14 trayectorias en cada una de las 12 tandas: 2.352 llamadas medidas de latencia, 1.176 trazadas para heap y 108 controles de límites adicionales. El rastreo observó delta vivo cero al retorno en cada llamada trazada. Debian 13 Linux x86_64, AMD EPYC 9V45, Rust 1.99.1, corpus ES 50.000 entradas SHA-256 `02d74b63ff14b40927a9113c25b627efd9dcb592de59e66bdd66b48b3e18111d`. [Métricas brutas y digest de paridad](tests/glide_profile_evidence/2026-12-13-factors-linux-x86_64.txt).
+
+- **Tablas compactas:** pico mediano vivo de heap Rust de 0,16 % a 18,18 % menor en 14/14, pero p50 de la segunda tanda subió hasta 6,01 %; no hay avance conjunto reproducible.
+- **Lecturas contiguas DP:** pico vivo esencialmente igual (solo unos bytes de diferencia entre tandas por variación del heap), p50 y p90 mixtas. No aporta la mejora de memoria exigida.
+- **Reserva 1,5×:** pico de −24,47 % a +17,86 % para distintas trayectorias (8 mejoran, 6 empeoran), con latencia mixta. Evitar incorporación general.
+- **Decisión:** ninguna se adopta. La compactación conservó mejor su efecto sobre memoria, pero deberá demostrarse también mejora de latencia sin regresión y en entorno representativo. Heap solicitado no equivale a RSS, energía ni tiempos de iPhone.
+
+Para criterios, límites y motivos para no conservar el workspace entre gestos,
+ver la [revisión de reutilización y privacidad](../docs/GLIDE_WORKSPACE_PRIVACY.md).
