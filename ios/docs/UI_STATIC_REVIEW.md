@@ -59,3 +59,9 @@ No cambia SDK, permisos, runner, disponibilidad ni ramas Android.
   necesitan SDK y pruebas de cancelación/segunda presentación/retorno de foco; el
   selector no certifica archivo local. No confundir un análisis de targets
   y sintaxis con comprobación de retención en SwiftUI.
+
+### Complemento · 13 de diciembre, base 16d5de7
+
+Revisión estática de referencias propias entre los 30 archivos App, 30 Keyboard y 2 UITests de la base: cero declaraciones internas sin resolver en el cotejo. Los dos Info.plist parsean y se comprobó la presencia de los recursos externos declarados (`es_latam.wmlayout.json`, `apache-2.0.txt`) en el commit y en el sparse checkout aplicable. El nuevo botón decorativo queda en el directorio Keyboard, incluido por XcodeGen solo en la extensión; su política geométrica está en el archivo que ya usa la suite Linux. Esto no es un typecheck contra UIKit, ni valida disponibilidad SDK, SwiftUI, enlace ni foco real.
+
+[Alternativos](../Keyboard/WMAlternatesPopup.swift): los botones y el Escape solo actúan sobre su overlay vigente. Un cierre interactivo de la sesión de accesibilidad solicita devolver el foco con [layoutChanged](https://developer.apple.com/documentation/uikit/uiaccessibility/notification/layoutchanged) si la tecla sigue en la misma ventana y dentro del teclado. Una cancelación de sesión por sistema no solicita foco. Ver comprobación VoiceOver/Switch Control en la [matriz iOS](IOS_VALIDATION_MATRIX.md).
