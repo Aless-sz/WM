@@ -138,6 +138,32 @@ check("an incomplete role ink palette fails closed; legacy preview without it do
       && C.compareBackdrops(inkFixture, defaults: inkDefaults)?[.letters]?.referenceInk == nil)
 check("fixed role ink is a render reference, not a serialized override",
       V(code: inkFixture.code) == inkFixture && inkFixture.colors.count == 2)
+let shapeSample = V(family: .allBlack, colors: [.letters: zero],
+                    radii: [.key: 12, .action: 16, .tool: 0, .popup: 0])!
+check("letter radius and inherited modifier radius use the same key source",
+      C.faceShape(.letters, preset: shapeSample) == .init(radius: 12, hasOverride: true, hidesFace: false)
+      && C.faceShape(.modifiers, preset: shapeSample) == C.faceShape(.letters, preset: shapeSample))
+check("return and space reference the same serialized shape role",
+      C.faceShape(.enter, preset: shapeSample) == .init(radius: 16, hasOverride: true, hidesFace: false)
+      && C.faceShape(.space, preset: shapeSample) == C.faceShape(.enter, preset: shapeSample))
+check("zero toolbar radius removes only its circle; a zero popup is a square face",
+      C.faceShape(.toolbar, preset: shapeSample) == .init(radius: 0, hasOverride: true, hidesFace: true)
+      && C.faceShape(.alternates, preset: shapeSample) == .init(radius: 0, hasOverride: true, hidesFace: false))
+check("absent shapes retain representative iOS defaults",
+      C.faceShape(.toolbar, preset: noOverrides) == .init(radius: 19, hasOverride: false, hidesFace: false)
+      && C.faceShape(.letters, preset: noOverrides) == .init(radius: 8, hasOverride: false, hidesFace: false)
+      && C.faceShape(.alternates, preset: noOverrides) == .init(radius: 8, hasOverride: false, hidesFace: false))
+check("board and suggestions don't acquire a radius from v2",
+      C.faceShape(.board, preset: shapeSample) == nil && C.faceShape(.suggestions, preset: shapeSample) == nil)
+let separateShape = V(family: .ocean, colors: [:], radii: [.key: 18, .modifier: 4])!
+check("explicit modifier wins without inheriting into the toolbar circle",
+      C.faceShape(.modifiers, preset: separateShape) == .init(radius: 4, hasOverride: true, hidesFace: false)
+      && C.faceShape(.toolbar, preset: separateShape) == C.faceShape(.toolbar, preset: noOverrides))
+let beforeShapePreview = shapeSample.code
+_ = V.ColorRole.allCases.compactMap { C.faceShape($0, preset: shapeSample) }
+check("shape preview is read-only and alpha survives decoding with zero radii intact",
+      shapeSample.code == beforeShapePreview && V(code: beforeShapePreview) == shapeSample
+      && V(code: beforeShapePreview)?.colors[.letters]?.alpha == 0)
 print("RGBA preview: \(total - failed)/\(total) passed; \(failed) failed")
 if failed > 0 { exit(1) }
 

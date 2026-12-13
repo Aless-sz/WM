@@ -17,6 +17,37 @@ enum WMVisualRGBAComposition {
         let pressed: Surface?
     }
 
+    struct FaceShape: Equatable {
+        let radius: Double
+        let hasOverride: Bool
+        let hidesFace: Bool
+    }
+
+    /// iOS reference geometry for the app's swatches only. The code has no
+    /// board or suggestion radius, and carries no base keyboard shape.
+    static func faceShape(_ role: Role, preset: WMVisualPresetCodeV2) -> FaceShape? {
+        let shape: WMThemeShapeRole
+        switch role {
+        case .board, .suggestions: return nil
+        case .letters: shape = .key
+        case .modifiers: shape = .modifier
+        case .space, .enter: shape = .action
+        case .toolbar: shape = .tool
+        case .alternates: shape = .popup
+        }
+        let overrides = WMThemeShapeOverrides(stored: Dictionary(
+            uniqueKeysWithValues: preset.radii.map { ($0.key.rawValue, $0.value) }
+        ))
+        // The active toolbar defaults to a 38-point circle, independent of
+        // key overrides; an explicit zero suppresses its background circle.
+        let nominalKeyRadius: Double = 8
+        let radius = shape == .tool
+            ? (overrides[.tool].map { Double($0) } ?? 19)
+            : overrides.radius(for: shape, baseKeyRadius: nominalKeyRadius)
+        let hasOverride = overrides[shape] != nil || (shape != .tool && overrides[.key] != nil)
+        return FaceShape(radius: radius, hasOverride: hasOverride, hidesFace: shape == .tool && radius == 0)
+    }
+
     struct BackdropPair: Equatable {
         let light: SurfaceStates
         let dark: SurfaceStates

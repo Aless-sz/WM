@@ -966,6 +966,43 @@ final class WMKeyboardExtensionTests: XCTestCase {
         #endif
     }
 
+    /// Rotation invalidates the transaction; it must not revive after the
+    /// original orientation returns. All data belongs to a clean simulator.
+    func test33PersonalRotationCancelsPreview() throws {
+        #if targetEnvironment(simulator)
+        let (app, editor) = try openPersonalProbe()
+        let initial = editor.value as? String
+        try addPersonalFixture(in: app)
+        try tapPersonal("entry.0", in: app)
+        let confirm = button("wm.k.personal.insert", in: app)
+        XCTAssertTrue(confirm.exists)
+
+        let device = XCUIDevice.shared
+        defer { device.orientation = .portrait }
+        device.orientation = .landscapeLeft
+        assertMissing(confirm, "Personal confirmation survived rotation")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        XCTAssertEqual(editor.value as? String, initial)
+        device.orientation = .portrait
+
+        try tapVisible(editor, in: app)
+        try selectWMAless(in: app, focusedField: editor)
+        XCTAssertFalse(confirm.exists)
+        XCTAssertEqual(editor.value as? String, initial)
+        if button("wm.k.toolbox.personal", in: app).exists {
+            let personal = button("wm.k.toolbox.personal", in: app)
+            try reveal(personal, in: app, withinKeyboard: true)
+            try tapVisible(personal, in: app)
+        } else {
+            try showPersonal(in: app)
+        }
+        XCTAssertEqual(button("wm.k.personal.entry.0", in: app).label, "wmfixture")
+        try resetPersonalFixture(in: app)
+        #else
+        throw XCTSkip("Use an isolated simulator for the rotation probe.")
+        #endif
+    }
+
     private func button(_ id: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons[id].firstMatch
     }

@@ -2,6 +2,7 @@ import UIKit
 
 /// Floating in the keyboard's own public UIKit surface; never attaches a window to
 /// the host app. Source interaction: Android KeyboardScreen.kt, AlternatesPopup.
+@MainActor
 final class WMAlternatesPopup: NSObject {
     struct Style {
         let surface: UIColor
@@ -47,6 +48,7 @@ final class WMAlternatesPopup: NSObject {
     private var steering = false
     private var index: Int?
     private var style: Style?
+    private var motionObserver: NSObjectProtocol?
 
     private let theme: () -> Style?
     private let displayed: (String) -> String
@@ -60,6 +62,37 @@ final class WMAlternatesPopup: NSObject {
         self.displayed = displayed
         self.onOpen = onOpen
         self.onInsert = onInsert
+        super.init()
+        motionObserver = NotificationCenter.default.addObserver(
+            forName: UIAccessibility.reduceMotionStatusDidChangeNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                if UIAccessibility.isReduceMotionEnabled { self?.settleMotion() }
+            }
+        }
+    }
+
+    deinit {
+        if let motionObserver { NotificationCenter.default.removeObserver(motionObserver) }
+    }
+
+    /// A system motion change may land during the grow or steering animation.
+    /// Keep the modal and the selected index; do not commit or refocus anything.
+    private func settleMotion() {
+        guard let panel, let placement else { return }
+        panel.layer.removeAllAnimations()
+        highlight?.layer.removeAllAnimations()
+        for entry in entries { entry.titleLabel?.layer.removeAllAnimations() }
+        UIView.performWithoutAnimation {
+            panel.transform = .identity
+            let fixed = index.flatMap { selected -> (index: Int, aim: CGPoint)? in
+                guard placement.entries.indices.contains(selected) else { return nil }
+                let frame = placement.entries[selected]
+                return (selected, CGPoint(x: frame.midX, y: frame.midY))
+            }
+            update(fixed, animated: false)
+        }
     }
 
     func register(_ button: UIButton, glyphs values: [String], timing: WMAlternateHoldTiming) {

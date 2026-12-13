@@ -58,5 +58,35 @@ let next = try gate.start(plan, using: refreshed, snapshot: normal).get()
 check("fresh evidence can start the next lease without reviving the old one",
       next != lease && gate.acknowledgeStopped(lease) == .stale
       && gate.state == .running(next))
+// Exercise every receipt order and deliberately interleave all three stale
+// identifiers (resource sample, worker token and cleanup receipt) with a new
+// lease. The real entry points are used; no mock model or worker is started.
+let receipts: [WMAIResourceReclamation.Resource] = [.execution, .weightsAndMappings, .workingBuffers]
+for first in receipts {
+    for second in receipts where second != first {
+        let order = [first, second, receipts.first(where: { $0 != first && $0 != second })!]
+        var lifecycle = WMAIAdmissionFreshness()
+        let oldCheck = lifecycle.requestCheck()!
+        let firstLease = try lifecycle.start(plan, using: oldCheck, snapshot: normal).get()
+        guard case .needsRelease(let oldCleanup) = lifecycle.acknowledgeStopped(firstLease) else {
+            check("matching stop yields a ticket for each release order", false)
+            continue
+        }
+        let partialFirst = lifecycle.confirm(.released, resource: order[0], for: oldCleanup)
+        let partialSecond = lifecycle.confirm(.released, resource: order[1], for: oldCleanup)
+        let pressure = lifecycle.reassess(firstLease, snapshot: unknown)
+        let finished = lifecycle.confirm(.released, resource: order[2], for: oldCleanup)
+        let newCheck = lifecycle.requestCheck()!
+        let secondLease = try lifecycle.start(plan, using: newCheck, snapshot: normal).get()
+        let staleCheck = lifecycle.start(plan, using: oldCheck, snapshot: normal)
+        let stalePressure = lifecycle.reassess(firstLease, snapshot: unknown)
+        let staleReceipt = lifecycle.confirm(.released, resource: order[2], for: oldCleanup)
+        check("release order \(first), \(second) preserves teardown and does not affect new lease",
+              partialFirst == .waiting && partialSecond == .waiting
+              && pressure == .draining(.pressureNotNormal) && finished == .complete(.cancelled)
+              && staleCheck == .failure(.staleCheck) && stalePressure == .notActive && staleReceipt == .stale
+              && lifecycle.state == .running(secondLease) && lifecycle.reservedBytes == plan.memory.estimatedBytes)
+    }
+}
 print("App AI admission freshness: \(total - failures)/\(total) passed; \(failures) failed")
 if failures > 0 { exit(1) }

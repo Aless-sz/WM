@@ -69,6 +69,58 @@ final class WMAlessHostPanelTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Port de WM Keyboard de Wasi Master (MIT)."].exists)
     }
 
+    // These paths check the app’s instructions, not extension preferences.
+    // Neither test activates the extension nor changes any settings.
+    func testAppearanceAndDraftSettingsDeclareTheirSeparateScopes() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+
+        func open(_ route: String, title: String) -> XCUIElement {
+            let link = app.descendants(matching: .any).matching(identifier: "wm.open-" + route).firstMatch
+            reveal(link, in: app)
+            link.tap()
+            let bar = app.navigationBars[title]
+            XCTAssertTrue(bar.waitForExistence(timeout: 5))
+            return bar
+        }
+
+        let appearance = open("appearance", title: "Apariencia")
+        let transfer = app.descendants(matching: .any).matching(identifier: "wm.open-appearance-transfer").firstMatch
+        reveal(transfer, in: app)
+        XCTAssertTrue(app.staticTexts["Importar o exportar solo la apariencia de la app"].exists)
+        let codes = app.staticTexts["Códigos visuales del teclado"]
+        reveal(codes, in: app)
+        XCTAssertTrue(codes.exists)
+        appearance.buttons.firstMatch.tap()
+
+        _ = open("layout", title: "Diseño y tamaño")
+        let draft = app.descendants(matching: .any).matching(identifier: "wm.open-layout-draft").firstMatch
+        reveal(draft, in: app)
+        XCTAssertTrue(app.staticTexts["Guardar y reabrir borradores aquí, sin activar un layout en el teclado"].exists)
+    }
+
+    func testToolboxGuideUsesPublicScratchEntryWithoutChangingSettings() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launch()
+
+        let tools = app.descendants(matching: .any).matching(identifier: "wm.open-tools").firstMatch
+        reveal(tools, in: app)
+        tools.tap()
+        XCTAssertTrue(app.navigationBars["Herramientas"].waitForExistence(timeout: 5))
+        let toolbox = app.staticTexts["Herramientas del teclado"]
+        reveal(toolbox, in: app)
+        let instructions = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Editar carpeta")).firstMatch
+        XCTAssertTrue(instructions.exists)
+
+        let scratch = app.descendants(matching: .any).matching(identifier: "wm.open-keyboard-test").firstMatch
+        reveal(scratch, in: app)
+        scratch.tap()
+        XCTAssertTrue(app.navigationBars["Probar escritura"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "wm.test.text").firstMatch.exists)
+    }
+
     private func reveal(_ element: XCUIElement, in app: XCUIApplication,
                         upward: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
         let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.53, dy: 0.49))

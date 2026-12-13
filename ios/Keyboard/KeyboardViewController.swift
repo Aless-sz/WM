@@ -54,6 +54,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private let glideQueue = DispatchQueue(label: "wm.ios.glide", qos: .userInitiated)
     private var glideBusy = false
     private var glideEpoch: UInt64 = 0
+    private var suggestionEpoch: UInt64 = 0
     private var showingGlideCandidates = false
     private var lastKeyboardSize = CGSize.zero
     private weak var toolbarView: UIView?
@@ -340,10 +341,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         }
         #endif
         if view.bounds.size != lastKeyboardSize {
+            let hadLayout = lastKeyboardSize.width > 0 && lastKeyboardSize.height > 0
             lastKeyboardSize = view.bounds.size
-            panelReveal.cancel()
-            alternatesPopup.dismiss()
-            invalidateGlide(cancelTouch: true)
+            if hadLayout {
+                invalidateTransientPresentation()
+            } else {
+                panelReveal.cancel()
+                alternatesPopup.dismiss()
+                invalidateGlide(cancelTouch: true)
+            }
         }
         let inset = CGFloat(sizing.edgeInset(availableWidth: Double(view.bounds.width)))
         if stackLeft?.constant != inset { stackLeft?.constant = inset }
@@ -421,10 +427,48 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
-        cancelPersonalEntriesForHostChange()
-        _ = refreshCancelledPersonalPanel()
-        if isViewLoaded { alternatesPopup.dismiss() }
+        invalidateTransientPresentation()
+    }
+
+    /// End actions tied to the old keyboard geometry or discarded views.
+    /// Do not form new suggestions or read surrounding text on this path.
+    private func invalidateTransientPresentation() {
+        let cancelledPersonal = cancelPersonalEntriesForHostChange()
+        let cancelledVisual: Bool
+        if showingSettings, settingsPanel == .visualCode {
+            switch visualCodePanel {
+            case .menu:
+                cancelledVisual = false
+            default:
+                clearVisualCode()
+                cancelledVisual = true
+            }
+        } else {
+            cancelledVisual = false
+        }
+
+        guard isViewLoaded else { return }
+        panelReveal.cancel()
+        alternatesPopup.dismiss()
         invalidateGlide(cancelTouch: true)
+        clearSuggestions()
+
+        guard cancelledPersonal || cancelledVisual else { return }
+        // Remove stale controls from both touch and accessibility now, but
+        // rebuild outside viewDidLayoutSubviews to avoid reentrant layout.
+        settingsScroll?.accessibilityElementsHidden = true
+        settingsScroll?.isHidden = true
+        settingsScroll = nil
+        let visualToken = visualAction
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.viewIfLoaded?.window != nil, self.showingSettings else { return }
+            if self.personalPanelNeedsRefresh, self.settingsPanel == .toolbox {
+                self.personalPanelNeedsRefresh = false
+                self.render(refreshContext: false)
+            } else if cancelledVisual, self.settingsPanel == .visualCode, self.visualAction == visualToken {
+                self.render(refreshContext: false)
+            }
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -621,6 +665,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
 
     private func clearSuggestions() {
+        suggestionEpoch &+= 1
         showingGlideCandidates = false
         guard let bar = suggestionBar else { return }
         for child in bar.arrangedSubviews { child.removeFromSuperview() }
@@ -635,11 +680,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         }
         guard !candidates.isEmpty else { return }
         bar.isHidden = false
+        let generation = suggestionEpoch
         for candidate in candidates {
             // Only candidates reach the UI; do not retain the document token.
             bar.addArrangedSubview(suggestionButton(candidate, accessibilityLabel: "Sugerencia: " + candidate,
                                                  identifier: "wm.k.suggestion." + candidate) { [weak self] in
-                guard let self, let live = self.currentToken(for: .suggestions),
+                guard let self, self.suggestionEpoch == generation, self.viewIfLoaded?.window != nil,
+                      let live = self.currentToken(for: .suggestions),
                       WMNativeSuggestions.candidates(for: live.token, language: self.language.suggestionLanguage).contains(candidate) else { return }
                 if live.appendOnly {
                     guard let suffix = WMSuggestionPolicy.explicitSuffix(candidate, to: live) else { return }

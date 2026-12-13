@@ -122,11 +122,11 @@ private enum WMSettingsRoute: String, Hashable {
         case .typing: return "Autocorrección, sugerencias y gestos"
         case .keypress: return "Alternativas al mantener pulsado y animación"
         case .personalEntries: return "Guardado local voluntario, solo en esta app"
-        case .appearance: return "Galería de temas y editor de colores"
-        case .layout: return "Altura, separación y margen lateral"
-        case .rows: return "Fila numérica y orden de la barra de herramientas"
+        case .appearance: return "Tema de la app y editor del teclado"
+        case .layout: return "Borradores en la app y dimensiones del teclado"
+        case .rows: return "Fila numérica y personalización de las dos barras"
         case .emoji: return "Categorías del teclado original"
-        case .tools: return "Calculadora e inspector Unicode"
+        case .tools: return "Utilidades de la app y organización del teclado"
         case .accessibility: return "Contraste, escala de grises y VoiceOver"
         case .privacy: return "Acceso del teclado y escritura local"
         case .about: return "Versión, licencias y avisos"
@@ -138,11 +138,11 @@ private enum WMSettingsRoute: String, Hashable {
         case .typing: return "deslizamiento glide corrección espacio cursor"
         case .keypress: return "teclas caracteres secundarios pulsar"
         case .personalEntries: return "personal palabras expansión fragmento atajos"
-        case .appearance: return "tema oscuro claro colores paleta borde forma"
-        case .layout: return "dimensiones alto ancho compacto"
-        case .rows: return "números símbolos flechas fila toolbar"
+        case .appearance: return "tema oscuro claro colores paleta borde forma códigos visuales RGBA AMOLED"
+        case .layout: return "dimensiones alto ancho compacto diseños distribución borradores"
+        case .rows: return "números símbolos flechas fila toolbar segunda barra"
         case .emoji: return "emoticonos iconos smiley"
-        case .tools: return "cálculo unicode símbolos caracteres"
+        case .tools: return "cálculo unicode símbolos caracteres carpeta orden convertidor"
         case .accessibility: return "contraste movimiento legibilidad"
         case .privacy: return "sin conexión permisos datos"
         case .about: return "versión licencia WM"
@@ -190,21 +190,25 @@ private enum WMSettingsRoute: String, Hashable {
         switch self {
         case .languages:
             return [("Idiomas", "En la barra del teclado, abre Ajustes → Idiomas. Elige Español (Latinoamérica), Français (AZERTY) o English (QWERTY)."),
-                    ("Diccionarios locales", "Cada distribución utiliza su propio diccionario; no necesita internet.")]
+                    ("Diccionarios locales", "Cuando el diccionario está incluido, aparece disponible junto al idioma y no necesita internet.")]
         case .typing:
-            return [("Escritura", "En Ajustes del teclado, «Sugerencias locales» y «Corregir al pulsar espacio» son independientes."),
-                    ("Deslizamiento", "El gesto piloto se puede activar en «Escritura y gestos», con el teclado en español. Solo inserta al tocar una candidata.")]
+            return [("Escritura y gestos", "En el teclado, abre Ajustes → Escritura y gestos. «Sugerencias locales» y «Corregir al pulsar espacio» son independientes cuando están disponibles."),
+                    ("Gestos del teclado", "En esa sección, «Deslizar espacio» mueve el cursor y «Ocultar desde espacio» cambia el gesto de ocultar. «Deslizar barra hacia abajo» se configura aparte."),
+                    ("Deslizamiento experimental", "Disponible en español cuando la compilación incluye el motor local. Solo inserta al tocar una candidata.")]
         case .keypress:
-            return [("Caracteres secundarios", "Mantén pulsada una tecla que tenga alternativas, como «n», y selecciona un carácter."),
-                    ("Animación", "Cambia la opción «Animación» en Ajustes del teclado.")]
+            return [("Caracteres secundarios", "Mantén pulsada una tecla con alternativas. Para cambiar el tiempo, abre Ajustes → Escritura y gestos → Pulsación para alternativos."),
+                    ("Animación y pistas", "Abre Ajustes → Editor de tema para «Animación» o «Pistas de caracteres».")]
         case .appearance:
             return [("Temas", "En Ajustes del teclado, abre «Galería de temas» para elegir una paleta."),
-                    ("Editor de tema", "Personaliza los colores por rol, el contraste, la forma y el borde desde el teclado.")]
+                    ("Editor de tema", "Personaliza los colores por rol, el contraste, la forma y el borde desde el teclado."),
+                    ("Códigos visuales del teclado", "Abre Ajustes → Editor de tema → Códigos visuales. Este panel no comparte la transferencia visual ni aplica la vista previa RGBA de la app.")]
         case .layout:
-            return [("Dimensiones", "En Ajustes del teclado, abre Dimensiones para ajustar altura general, altura en vista baja, margen lateral y separación entre teclas.")]
+            return [("Dimensiones", "En Ajustes del teclado, abre Dimensiones para ajustar altura general, altura en vista baja, margen lateral y separación entre teclas."),
+                    ("Distribuciones activas", "Selecciona un idioma en Ajustes → Idiomas. Los borradores que guardes en la app no aparecen en el teclado.")]
         case .rows:
             return [("Fila numérica", "Activa la fila de números en Ajustes del teclado."),
-                    ("Barra de herramientas", "En «Personalizar barra» puedes fijar y reordenar herramientas compatibles.")]
+                    ("Barra principal", "Abre Ajustes → Personalizar barra para mostrar, ocultar o reordenar los controles disponibles."),
+                    ("Segunda barra", "En ese mismo panel, activa «Segunda barra» y decide qué herramientas mostrar. En texto normal, las herramientas fijadas vuelven al panel al abrir Herramientas.")]
         case .emoji:
             return [("Panel de emojis", "Abre la cara sonriente en la barra del teclado y elige una categoría.")]
         default: return []
@@ -224,7 +228,7 @@ private struct WMExtensionSettingGuide: View {
                         NavigationLink {
                             WMSettingsDisplayModeView()
                         } label: {
-                            WMSettingsRow(title: "Tema de la app", subtitle: "Sistema, claro, oscuro o AMOLED",
+                            WMSettingsRow(title: "Tema de la app", subtitle: "Sistema, claro, oscuro o AMOLED; no cambia el teclado",
                                           symbol: "circle.lefthalf.filled", accent: route.accent, navigates: true)
                         }
                         .buttonStyle(.plain)
@@ -232,7 +236,7 @@ private struct WMExtensionSettingGuide: View {
                     }
                     WMSettingsGroupRow(position: .middle) {
                         NavigationLink { WMAppearanceTransferView() } label: {
-                            WMSettingsRow(title: "Transferir apariencia", subtitle: "Importar o exportar ajustes visuales de esta app",
+                            WMSettingsRow(title: "Transferir apariencia", subtitle: "Importar o exportar solo la apariencia de la app",
                                           symbol: "square.and.arrow.up", accent: route.accent, navigates: true)
                         }
                         .buttonStyle(.plain)
@@ -240,7 +244,7 @@ private struct WMExtensionSettingGuide: View {
                     }
                     WMSettingsGroupRow(position: .last) {
                         NavigationLink { WMVisualRGBAPreviewView() } label: {
-                            WMSettingsRow(title: "Vista previa RGBA", subtitle: "Comprobar ocho superficies sin aplicar cambios",
+                            WMSettingsRow(title: "Vista previa RGBA", subtitle: "Comparar ocho superficies; no aplica temas al teclado",
                                           symbol: "paintpalette", accent: route.accent, navigates: true)
                         }
                         .buttonStyle(.plain)
@@ -252,7 +256,7 @@ private struct WMExtensionSettingGuide: View {
                 WMSettingsGroup("En esta app") {
                     WMSettingsGroupRow(position: .only) {
                         NavigationLink { WMDraftLayoutView() } label: {
-                            WMSettingsRow(title: "Editor de layout", subtitle: "Probar una copia sin activar ni guardar",
+                            WMSettingsRow(title: "Editor de layout", subtitle: "Guardar y reabrir borradores aquí, sin activar un layout en el teclado",
                                           symbol: "keyboard", accent: route.accent, navigates: true)
                         }
                         .buttonStyle(.plain)
@@ -277,9 +281,9 @@ private struct WMExtensionSettingGuide: View {
 private struct WMSettingsToolsView: View {
     var body: some View {
         WMSettingsPage {
-            WMSettingsHeading(title: "Herramientas", subtitle: "Herramientas locales disponibles en la app.",
+            WMSettingsHeading(title: "Herramientas", subtitle: "Las utilidades de la app y las herramientas del teclado funcionan por separado.",
                               symbol: "square.grid.2x2", accent: WMSettingsPalette.green)
-            WMSettingsGroup("Locales") {
+            WMSettingsGroup("En esta app") {
                 WMSettingsGroupRow(position: .first) {
                     NavigationLink { WMQuickCalcView() } label: {
                         WMSettingsRow(title: "Calculadora", subtitle: "Operaciones sin conexión",
@@ -290,7 +294,7 @@ private struct WMSettingsToolsView: View {
                 }
                 WMSettingsGroupRow(position: .middle) {
                     NavigationLink { WMLocalUnitConverterView() } label: {
-                        WMSettingsRow(title: "Convertir unidades", subtitle: "Ocho categorías sin conexión",
+                        WMSettingsRow(title: "Convertir unidades", subtitle: "\(WMLocalUnitConverter.Category.allCases.count) categorías sin conexión",
                                       symbol: "ruler", accent: WMSettingsPalette.green, navigates: true)
                     }
                     .buttonStyle(.plain)
@@ -304,6 +308,15 @@ private struct WMSettingsToolsView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("wm.open-unicode")
                 }
+            }
+            WMSettingsGroup("En el teclado") {
+                WMSettingsCard(position: .first) {
+                    WMSettingsRow(title: "Herramientas del teclado",
+                                  subtitle: "Toca Herramientas en la barra circular. Usa «Orden del panel» para reordenar y «Editar carpeta» para agrupar herramientas compatibles.",
+                                  symbol: "folder", accent: WMSettingsPalette.green)
+                        .accessibilityIdentifier("wm.guide.toolbox")
+                }
+                WMSettingsGroupRow(position: .last) { WMTestLink() }
             }
         }
         .navigationTitle("Herramientas")

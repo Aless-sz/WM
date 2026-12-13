@@ -23,7 +23,7 @@ struct WMVisualRGBAPreviewView: View {
                         colors: [.board: .init(red: 12, green: 24, blue: 40, alpha: 192),
                                  .letters: .init(red: 84, green: 132, blue: 242, alpha: 128),
                                  .suggestions: .init(red: 26, green: 30, blue: 43, alpha: 255),
-                                 .alternates: .init(red: 176, green: 152, blue: 242, alpha: 160)], radii: [:])
+                                 .alternates: .init(red: 176, green: 152, blue: 242, alpha: 160)], radii: [.key: 12, .modifier: 4, .action: 16, .popup: 0])
                     if let sample {
                         bodyCode = String(sample.code.dropFirst(WMVisualPresetCodeV2.prefix.count))
                         preset = sample
@@ -72,7 +72,7 @@ struct WMVisualRGBAPreviewView: View {
                 if invalid { Text("Código RGBA v2 no válido.").foregroundStyle(.secondary) }
             }
 
-            if let preset, let surfaces = resolved(preset) {
+            if let preset, let surfaces = resolved(preset), let board = surfaces[.board] {
                 Section("Ocho superficies · " + preset.family.title) {
                     Picker("Estado de muestra", selection: $showPressed) {
                         Text("Reposo").tag(false)
@@ -94,7 +94,9 @@ struct WMVisualRGBAPreviewView: View {
                         if let states = surfaces[role] {
                             let stateName = role == .board ? "Fondo fijo"
                                 : (!showPressed ? "Reposo" : (role == .alternates ? "Celda seleccionada" : "Pulsación"))
-                            comparison(role, pair: states, state: stateName, colorOverride: preset.colors[role])
+                            comparison(role, pair: states, board: board, state: stateName,
+                                       colorOverride: preset.colors[role],
+                                       shape: WMVisualRGBAComposition.faceShape(role, preset: preset))
                         }
                     }
                     Text("El primer contraste usa la tinta más legible de la muestra. En pulsación también se mide qué pasa si se conserva la tinta de reposo (referencia: 4,5:1 para texto normal). La tinta del tema es una referencia fija por superficie; v2 no incluye tinta propia. No certifica el teclado real. Frost es temporal y no se guarda.")
@@ -142,8 +144,10 @@ struct WMVisualRGBAPreviewView: View {
             keyPressOverlay: frostReference ? WMVisualRGBAComposition.frostPress : nil)
     }
 
-    private func comparison(_ role: Role, pair: WMVisualRGBAComposition.BackdropPair, state: String,
-                            colorOverride: WMVisualPresetCodeV2.RGBA?) -> some View {
+    private func comparison(_ role: Role, pair: WMVisualRGBAComposition.BackdropPair,
+                            board: WMVisualRGBAComposition.BackdropPair, state: String,
+                            colorOverride: WMVisualPresetCodeV2.RGBA?,
+                            shape: WMVisualRGBAComposition.FaceShape?) -> some View {
         let name: String
         switch role {
         case .board: name = "Tablero"
@@ -163,10 +167,19 @@ struct WMVisualRGBAPreviewView: View {
             Text(name).font(.subheadline.weight(.semibold))
             Text(state).font(.caption.weight(.semibold))
             Text(source + " · " + effect).font(.caption).foregroundStyle(.secondary)
+            if let shape {
+                let radius = Int(shape.radius)
+                let origin = shape.hasOverride ? "del código" : "de referencia"
+                Text(shape.hidesFace
+                     ? "Radio 0 pt: círculo oculto. El contraste informado corresponde al color de la cara oculta."
+                     : "Radio: \(radius) pt, \(origin)")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("wm.visual-v2-preview.radius.\(role.rawValue)")
+            }
             // Stacked rather than truncating two dense cards in a 393 pt
             // form, including at accessibility Dynamic Type sizes.
-            swatch(role, pair: pair, darkMatte: false)
-            swatch(role, pair: pair, darkMatte: true)
+            swatch(role, pair: pair, board: board, shape: shape, darkMatte: false)
+            swatch(role, pair: pair, board: board, shape: shape, darkMatte: true)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("wm.visual-v2-preview.role.\(role.rawValue)")
@@ -185,8 +198,12 @@ struct WMVisualRGBAPreviewView: View {
         }
     }
 
-    private func swatch(_ role: Role, pair: WMVisualRGBAComposition.BackdropPair, darkMatte: Bool) -> some View {
+    private func swatch(_ role: Role, pair: WMVisualRGBAComposition.BackdropPair,
+                        board: WMVisualRGBAComposition.BackdropPair,
+                        shape: WMVisualRGBAComposition.FaceShape?, darkMatte: Bool) -> some View {
         let surface = pair.sample(darkMatte: darkMatte, pressed: showPressed)
+        let backing = board.sample(darkMatte: darkMatte, pressed: false)
+        let visibleFace = shape?.hidesFace == true ? backing : surface
         let backgroundName = darkMatte ? "Sobre negro" : "Sobre blanco"
         let ratio = surface.ratio.formatted(.number.precision(.fractionLength(2)))
         let retained = showPressed ? pair.retainedInkRatio(darkMatte: darkMatte) : nil
@@ -194,7 +211,13 @@ struct WMVisualRGBAPreviewView: View {
         return VStack(alignment: .leading, spacing: 3) {
             if role != .board {
                 Text(motif(role)).font(role == .letters || role == .alternates ? .title2 : .callout)
+                    .foregroundStyle(color(visibleFace.ink))
+                    .padding(.horizontal, 9)
+                    .frame(minWidth: 38, minHeight: 38)
+                    .background(color(visibleFace.fill), in: RoundedRectangle(cornerRadius: CGFloat(shape?.radius ?? 8)))
+                    .padding(4)
                     .frame(maxWidth: .infinity)
+                    .background(color(backing.fill))
                     .accessibilityHidden(true)
             }
             Text(backgroundName).font(.caption.weight(.semibold))

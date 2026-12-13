@@ -114,3 +114,7 @@ Se mantiene la paleta al alternar el fondo blanco/negro, para que el único camb
 ### 13 de diciembre · Referencia de tinta, alternativos y modo compacto
 
 Popup nativo usa 18 pt nominales como aproximación a [Android 18sp](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/feature/ime/src/main/java/com/wasimaster/wmkeyboard/ime/ui/KeyboardScreen.kt#L32202-L32218); el margen, giro y el tipo nominal aún requieren captura. La vista RGBA añade muestras estáticas y contraste por rol con la tinta de referencia en vez de usar solo la óptima. Inserción, selección y producción v2 no cambian. Las columnas por tecla de borrador están en el editor de la app, no se aplican a la extensión. Los ajustes desde 393 pt nominales, iconos Material, accesibilidad y animaciones se compararán según la [matriz iOS](IOS_VALIDATION_MATRIX.md).
+
+### 13 de diciembre · Interrupciones de alternativos y formas de la vista v2
+
+La vista RGBA refleja radio de teclas, modificadores, Espacio/Retorno, barra y alternativos. En la barra, cero oculta la cara circular pero conserva el icono; cara transparente no equivale a eliminar el control. Las formas, contraste y etiquetas son referencias de app, no preset aplicado. En el popup nativo, un cambio a Reducir movimiento asienta la animación abierta manteniendo el control seleccionado en su centro y sin producir texto. Contrastar capturas de Android y UIKit con mismas capas y tema; giro, VoiceOver e iconos reales siguen pendientes en [matriz iOS](IOS_VALIDATION_MATRIX.md).
