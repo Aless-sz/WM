@@ -354,7 +354,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         super.viewWillAppear(animated)
         toolbarSwipe?.isEnabled = allowsToolbarSwipe
         glide?.isEnabled = glideAllowed
-        if settingsPanel == .visualCode || personalPanelNeedsRefresh || renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji || showingEmoji {
+        // The folder UI was reset on disappearance; do not reuse its old
+        // arranged subviews if the system kept this controller loaded.
+        if settingsPanel == .visualCode || (showingSettings && settingsPanel == .toolbox)
+            || personalPanelNeedsRefresh || renderedHostControlsChanged || showingEmoji {
             personalPanelNeedsRefresh = false
             showingEmoji = false
             render()
@@ -370,12 +373,21 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
     override func textWillChange(_ textInput: UITextInput?) {
         cancelPersonalEntriesForHostChange()
+        clearTransientInputBeforeHostChange()
         super.textWillChange(textInput)
     }
 
     override func selectionWillChange(_ textInput: UITextInput?) {
         cancelPersonalEntriesForHostChange()
+        clearTransientInputBeforeHostChange()
         super.selectionWillChange(textInput)
+    }
+
+    private func clearTransientInputBeforeHostChange() {
+        guard isViewLoaded, !editingLocally, !draggingSpace else { return }
+        alternatesPopup.dismiss()
+        invalidateGlide(cancelTouch: true)
+        clearSuggestions()
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
@@ -385,7 +397,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         guard isViewLoaded, !editingLocally, !draggingSpace else { return }
         alternatesPopup.dismiss()
         invalidateGlide(cancelTouch: true)
-        if renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji { render() }
+        if renderedHostControlsChanged { render() }
         else { refreshSuggestions() }
     }
 
@@ -396,6 +408,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         guard isViewLoaded, !editingLocally, !draggingSpace else { return }
         alternatesPopup.dismiss()
         invalidateGlide(cancelTouch: true)
+        // The host may report only a selection event when switching fields.
+        // Update trait-bound controls and discard stale candidates without
+        // deriving a new token (no surrounding-text reads on this path).
+        if renderedHostControlsChanged { render(refreshContext: false) }
+        else { clearSuggestions() }
+    }
+
+    private var renderedHostControlsChanged: Bool {
+        renderedSwitchKey != needsInputModeSwitchKey || renderedEmojiAllowed != allowsEmoji
     }
 
     override func didReceiveMemoryWarning() {
@@ -556,6 +577,15 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             refreshSuggestions()
         default: break
         }
+    }
+
+    private func moveFromToolbar(by offset: Int) {
+        guard view.window != nil, !showingSettings, !showingEmoji else { return }
+        // The keyboard caused the move and host callbacks may be deferred.
+        invalidateGlide(cancelTouch: true)
+        alternatesPopup.dismiss()
+        clearSuggestions()
+        editDocument { textDocumentProxy.adjustTextPosition(byCharacterOffset: offset) }
     }
 
     private func currentToken(for purpose: WMContextPurpose) -> WMSuggestionPolicy.Snapshot? {
@@ -793,7 +823,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         editDocument(action)
     }
 
-    private func render(closingTo closeTarget: String? = nil) {
+    private func render(closingTo closeTarget: String? = nil, refreshContext: Bool = true) {
         alternatesPopup.dismiss()
         dark = initialRenderedTheme.isAlwaysDark || themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
         invalidateGlide(cancelTouch: true)
@@ -930,8 +960,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                         self?.render()
                     })
                 case .cursor:
-                    addTool(button("←", accessibilityLabel: "Mover cursor a la izquierda", identifier: "wm.k.cursor.left", icon: "arrow.left") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: -1) })
-                    addTool(button("→", accessibilityLabel: "Mover cursor a la derecha", identifier: "wm.k.cursor.right", icon: "arrow.right") { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) })
+                    addTool(button("←", accessibilityLabel: "Mover cursor a la izquierda", identifier: "wm.k.cursor.left", icon: "arrow.left") { [weak self] in self?.moveFromToolbar(by: -1) })
+                    addTool(button("→", accessibilityLabel: "Mover cursor a la derecha", identifier: "wm.k.cursor.right", icon: "arrow.right") { [weak self] in self?.moveFromToolbar(by: 1) })
                 case .symbols:
                     addTool(button(symbols ? "ABC" : "123",
                                                       accessibilityLabel: symbols ? "Volver a letras" : "Mostrar números y símbolos",
@@ -1230,7 +1260,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 else { first = (b, w) }
             }
         }
-        refreshSuggestions()
+        if refreshContext { refreshSuggestions() }
+        else { clearSuggestions() }
     }
     private func renderToolbox(offset: CGPoint?) {
         if settingsPanel == .toolboxOrder {

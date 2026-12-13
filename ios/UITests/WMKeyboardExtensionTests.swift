@@ -943,6 +943,29 @@ final class WMKeyboardExtensionTests: XCTestCase {
         #endif
     }
 
+    /// Directed lifecycle probe; use a fresh simulator with the default
+    /// primary cursor arrows. Never populate the host with nonfixture text.
+    func test32ToolbarCursorClearsStaleSuggestions() throws {
+        #if targetEnvironment(simulator)
+        let (app, editor) = try openHost()
+        let arrow = button("wm.k.cursor.left", in: app)
+        guard arrow.exists else { throw XCTSkip("Use a fresh simulator with primary cursor arrows.") }
+        try writingOptions(suggestions: true, correction: false, in: app)
+        try keys("graci", in: app)
+        assertValue("graci", editor)
+        let completion = button("wm.k.suggestion.gracias", in: app)
+        XCTAssertTrue(completion.waitForExistence(timeout: 5))
+        try tapVisible(arrow, in: app)
+        XCTAssertFalse(completion.exists, "Do not offer a stale completion after the cursor moved.")
+        assertValue("graci", editor)
+        // Confirms a real cursor move, not just that the suggestion was hidden.
+        try keys("ñ", in: app)
+        assertValue("gracñi", editor)
+        #else
+        throw XCTSkip("Use an isolated simulator for this focused lifecycle probe.")
+        #endif
+    }
+
     private func button(_ id: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons[id].firstMatch
     }

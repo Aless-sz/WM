@@ -32,7 +32,7 @@ struct WMDraftSymbols {
         let column: Int
     }
 
-    enum Refusal: Error, Equatable { case invalidAddress, stale, invalidAlternate, invalidArchive, invalidMove }
+    enum Refusal: Error, Equatable { case invalidAddress, stale, invalidAlternate, invalidArchive, invalidMove, invalidColumns }
     static let maximumAlternates = 12
     static let previewColumns = 1...6
 
@@ -41,6 +41,7 @@ struct WMDraftSymbols {
         fileprivate var offset: Int { self == .up ? -1 : 1 }
     }
     private var overrides: [Address: [String]] = [:]
+    private var popupColumns: [Address: Int] = [:]
     private(set) var revision = UUID()
 
     func rows(for layer: Layer) -> [[WMKeyboardLanguage.SymbolKey]] {
@@ -89,11 +90,28 @@ struct WMDraftSymbols {
         try setAlternates(next, at: address, expecting: expected)
     }
 
-    /// Read-only popup geometry. Zero is a preview default, not a saved choice.
-    func alternatePreview(at address: Address, columns requested: Int = 0) -> [[String]]? {
-        guard let values = key(at: address)?.holds else { return nil }
-        guard requested == 0 || Self.previewColumns.contains(requested) else { return nil }
-        let columns = requested == 0 ? 4 : requested
+    /// Zero inherits this draft preview's default, not the active keyboard.
+    func configuredPopupColumns(at address: Address) -> Int? {
+        guard originalKey(at: address) != nil else { return nil }
+        return popupColumns[address] ?? 0
+    }
+
+    mutating func setPopupColumns(_ value: Int, at address: Address, expecting expected: UUID) throws {
+        guard revision == expected else { throw Refusal.stale }
+        guard let current = configuredPopupColumns(at: address) else { throw Refusal.invalidAddress }
+        guard value == 0 || Self.previewColumns.contains(value) else { throw Refusal.invalidColumns }
+        guard value != current else { return }
+        popupColumns[address] = value == 0 ? nil : value
+        revision = UUID()
+    }
+
+    /// Optional columns passed by the caller are preview-only overrides.
+    func alternatePreview(at address: Address, columns requested: Int? = nil) -> [[String]]? {
+        guard let values = key(at: address)?.holds,
+              let configured = configuredPopupColumns(at: address) else { return nil }
+        let count = requested ?? configured
+        guard count == 0 || Self.previewColumns.contains(count) else { return nil }
+        let columns = count == 0 ? 4 : count
         return stride(from: 0, to: values.count, by: columns).map {
             Array(values[$0..<min($0 + columns, values.count)])
         }
@@ -101,8 +119,10 @@ struct WMDraftSymbols {
 
     mutating func reset(_ layer: Layer) {
         let filtered = overrides.filter { $0.key.layer != layer }
-        guard filtered.count != overrides.count else { return }
+        let remainingColumns = popupColumns.filter { $0.key.layer != layer }
+        guard filtered.count != overrides.count || remainingColumns.count != popupColumns.count else { return }
         overrides = filtered
+        popupColumns = remainingColumns
         revision = UUID()
     }
 
@@ -147,6 +167,14 @@ extension WMDraftSymbols {
         struct Cell: Codable, Equatable {
             let address: Address
             let alternates: [String]
+            // Absent in earlier v3 drafts, which inherit the original preview.
+            let popupColumns: Int?
+
+            init(address: Address, alternates: [String], popupColumns: Int? = nil) {
+                self.address = address
+                self.alternates = alternates
+                self.popupColumns = popupColumns
+            }
         }
 
         let cells: [Cell]
@@ -158,7 +186,11 @@ extension WMDraftSymbols {
             layer.source.enumerated().flatMap { row, keys in
                 keys.indices.compactMap { column -> Archived.Cell? in
                     let address = Address(layer: layer, row: row, column: column)
-                    return overrides[address].map { Archived.Cell(address: address, alternates: $0) }
+                    let holds = overrides[address]
+                    let columns = popupColumns[address]
+                    guard holds != nil || columns != nil else { return nil }
+                    return Archived.Cell(address: address, alternates: holds ?? keys[column].holds,
+                                         popupColumns: columns)
                 }
             }
         }
@@ -173,13 +205,28 @@ extension WMDraftSymbols {
         for cell in archive.cells {
             guard seen.insert(cell.address).inserted,
                   let original = draft.originalKey(at: cell.address),
-                  cell.alternates != original.holds,
-                  cell.alternates.count <= maximumAlternates,
-                  cell.alternates.allSatisfy(validAlternate),
-                  cell.alternates.allSatisfy({
-                      $0.utf8.elementsEqual($0.precomposedStringWithCanonicalMapping.utf8)
-                  }) else { throw Refusal.invalidArchive }
-            try draft.setAlternates(cell.alternates, at: cell.address, expecting: draft.revision)
+                  cell.popupColumns.map({ previewColumns.contains($0) }) ?? true
+            else { throw Refusal.invalidArchive }
+            // A geometry-only edit copies exact pinned bytes. Avoid requiring
+            // Android's authored baseline to pass the new custom input rules.
+            let sameHolds = cell.alternates.count == original.holds.count &&
+                zip(cell.alternates, original.holds).allSatisfy { pair in
+                    pair.0.utf8.elementsEqual(pair.1.utf8)
+                }
+            if sameHolds {
+                guard cell.popupColumns != nil else { throw Refusal.invalidArchive }
+            } else {
+                guard cell.alternates != original.holds,
+                      cell.alternates.count <= maximumAlternates,
+                      cell.alternates.allSatisfy(validAlternate),
+                      cell.alternates.allSatisfy({
+                          $0.utf8.elementsEqual($0.precomposedStringWithCanonicalMapping.utf8)
+                      }) else { throw Refusal.invalidArchive }
+                try draft.setAlternates(cell.alternates, at: cell.address, expecting: draft.revision)
+            }
+            if let columns = cell.popupColumns {
+                try draft.setPopupColumns(columns, at: cell.address, expecting: draft.revision)
+            }
         }
         return draft
     }

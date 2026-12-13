@@ -542,6 +542,19 @@ check("Dragging well outside the alternate tray cancels selection",
 check("Alternate tray rejects zero or unbounded controls",
       WMAlternatePlacement(bounds: visualBounds, anchor: edgeKey, count: 0) == nil
       && WMAlternatePlacement(bounds: visualBounds, anchor: edgeKey, count: 60) == nil)
+check("alternate menu uses the original popup default text-size reference",
+      WMAlternatePlacement.nominalGlyphPointSize == 18)
+let widePopup = WMAlternatePlacement(
+    bounds: CGRect(x: 0, y: 0, width: 1e25, height: 280),
+    anchor: CGRect(x: 25, y: 160, width: 35, height: 48),
+    count: WMAlternatePlacement.maximumEntries)
+check("alternate geometry clamps before integer conversion and still bounds all entries",
+      widePopup?.entries.count == WMAlternatePlacement.maximumEntries
+      && widePopup?.entries.allSatisfy { $0.width <= 42 && $0.height <= 38 } == true)
+check("alternate geometry rejects nonfinite coordinates",
+      WMAlternatePlacement(bounds: visualBounds,
+                           anchor: CGRect(x: CGFloat.infinity, y: 160, width: 35, height: 48), count: 3) == nil)
+
 
 var editedPressed = WMThemePressedOverrides(stored: ["key": "amber", "enter": "invalid", "other": "lavender"])
 check("Pressed theme overrides validate the role and opaque swatch",

@@ -20,6 +20,7 @@ enum WMVisualRGBAComposition {
     struct BackdropPair: Equatable {
         let light: SurfaceStates
         let dark: SurfaceStates
+        let referenceInk: WMThemeRGB?
 
         func sample(darkMatte: Bool, pressed: Bool) -> Surface {
             let states = darkMatte ? dark : light
@@ -33,6 +34,12 @@ enum WMVisualRGBAComposition {
             return states.pressed.map { WMVisualRGBAComposition.contrast(states.rest.ink, $0.fill) }
         }
 
+        // The native theme ink remains fixed when comparing the two mattes.
+        // This is distinct from the automatically readable preview ink.
+        func referenceInkRatio(darkMatte: Bool, pressed: Bool) -> Double? {
+            referenceInk.map { WMVisualRGBAComposition.contrast($0, sample(darkMatte: darkMatte, pressed: pressed).fill) }
+        }
+
         func differs(pressed: Bool) -> Bool {
             sample(darkMatte: false, pressed: pressed).fill != sample(darkMatte: true, pressed: pressed).fill
         }
@@ -41,14 +48,17 @@ enum WMVisualRGBAComposition {
     /// Hold the reference theme constant across both mattes. Changing both the
     /// palette and the matte would mix transparency with a theme change.
     static func compareBackdrops(_ preset: WMVisualPresetCodeV2, defaults: [Role: WMThemeRGB],
+                                 referenceInks: [Role: WMThemeRGB]? = nil,
                                  keyPressOverlay: WMVisualPresetCodeV2.RGBA? = nil) -> [Role: BackdropPair]? {
-        guard let light = resolveStates(preset, defaults: defaults, matte: white, keyPressOverlay: keyPressOverlay),
-              let dark = resolveStates(preset, defaults: defaults, matte: black, keyPressOverlay: keyPressOverlay)
+        guard let light = resolveStates(preset, defaults: defaults, matte: white,
+                                        referenceInks: referenceInks, keyPressOverlay: keyPressOverlay),
+              let dark = resolveStates(preset, defaults: defaults, matte: black,
+                                       referenceInks: referenceInks, keyPressOverlay: keyPressOverlay)
         else { return nil }
         var pairs: [Role: BackdropPair] = [:]
         for role in Role.allCases {
             guard let a = light[role], let b = dark[role] else { return nil }
-            pairs[role] = BackdropPair(light: a, dark: b)
+            pairs[role] = BackdropPair(light: a, dark: b, referenceInk: referenceInks?[role])
         }
         return pairs
     }
@@ -114,15 +124,17 @@ enum WMVisualRGBAComposition {
     /// Android's ThemeSpec fallback shades the letter face a quarter of the
     /// way toward its label. Keys share the result, with related tool and chip
     /// active colors following it when absent. This reference uses the
-    /// resolved face and readable ink in encoded sRGB, not Android's Compose
+    /// resolved face and theme ink when available in encoded sRGB, not Compose
     /// interpolation, theme textures or independent pressed label overrides.
     static func resolveStates(_ preset: WMVisualPresetCodeV2, defaults: [Role: WMThemeRGB],
-                              matte: WMThemeRGB, keyPressOverlay: WMVisualPresetCodeV2.RGBA? = nil)
+                              matte: WMThemeRGB, referenceInks: [Role: WMThemeRGB]? = nil,
+                              keyPressOverlay: WMVisualPresetCodeV2.RGBA? = nil)
         -> [Role: SurfaceStates]? {
-        guard let rest = resolve(preset, defaults: defaults, matte: matte),
+        guard referenceInks.map({ inks in Role.allCases.allSatisfy { inks[$0] != nil } }) ?? true,
+              let rest = resolve(preset, defaults: defaults, matte: matte),
               let letters = rest[.letters] else { return nil }
 
-        let keyPress = keyPressOverlay ?? derivedPress(letters)
+        let keyPress = keyPressOverlay ?? derivedPress(letters, referenceInk: referenceInks?[.letters])
         var result: [Role: SurfaceStates] = [:]
         for role in Role.allCases {
             guard let normal = rest[role] else { return nil }
@@ -133,7 +145,7 @@ enum WMVisualRGBAComposition {
             case .alternates:
                 // This stands in for a selected cell on the popup. The popup
                 // background itself stays fixed, like the board.
-                pressed = readable(composite(derivedPress(normal), over: normal.fill))
+                pressed = readable(composite(derivedPress(normal, referenceInk: referenceInks?[role]), over: normal.fill))
             case .letters, .modifiers, .space, .enter, .toolbar, .suggestions:
                 pressed = readable(composite(keyPress, over: normal.fill))
             }
@@ -142,8 +154,9 @@ enum WMVisualRGBAComposition {
         return result
     }
 
-    private static func derivedPress(_ normal: Surface) -> WMVisualPresetCodeV2.RGBA {
-        let fill = composite(.init(red: normal.ink.red, green: normal.ink.green, blue: normal.ink.blue, alpha: 64),
+    private static func derivedPress(_ normal: Surface, referenceInk: WMThemeRGB?) -> WMVisualPresetCodeV2.RGBA {
+        let ink = referenceInk ?? normal.ink
+        let fill = composite(.init(red: ink.red, green: ink.green, blue: ink.blue, alpha: 64),
                              over: normal.fill)
         return .init(red: fill.red, green: fill.green, blue: fill.blue, alpha: 255)
     }

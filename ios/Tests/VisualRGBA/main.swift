@@ -104,6 +104,40 @@ check("normal text threshold is unrounded; reject below-border and nonfinite val
       && !C.meetsNormalTextReference(.infinity) && !C.meetsNormalTextReference(.nan))
 check("both backgrounds require a complete fixed palette",
       C.compareBackdrops(preset, defaults: [.board: C.white]) == nil)
+var themeInks = Dictionary(uniqueKeysWithValues: V.ColorRole.allCases.map { ($0, C.white) })
+themeInks[.modifiers] = C.black
+themeInks[.alternates] = red
+let inkDefaults = Dictionary(uniqueKeysWithValues: V.ColorRole.allCases.map { ($0, green) })
+let inkFixture = V(family: .allBlack, colors: [.board: zero, .letters: zero], radii: [:])!
+let inkAudit = C.compareBackdrops(inkFixture, defaults: inkDefaults, referenceInks: themeInks)
+check("held theme ink exposes contrast loss already at rest",
+      inkAudit?[.letters]?.referenceInkRatio(darkMatte: false, pressed: false) == 1
+      && inkAudit?[.letters]?.referenceInkRatio(darkMatte: true, pressed: false) == 21
+      && inkAudit?[.letters]?.light.rest.ratio == 21)
+check("distinct role inks do not fall back to the general label ink",
+      inkAudit?[.modifiers]?.referenceInk == C.black
+      && inkAudit?[.modifiers]?.referenceInkRatio(darkMatte: false, pressed: false) == C.contrast(C.black, green)
+      && inkAudit?[.alternates]?.referenceInk == red)
+let lightenedBlack = WMThemeRGB(red: 64, green: 64, blue: 64)
+check("Android-inspired press derivation uses fixed reference label ink even when low contrast",
+      inkAudit?[.letters]?.light.pressed?.fill == C.white
+      && inkAudit?[.letters]?.dark.pressed?.fill == lightenedBlack
+      && inkAudit?[.suggestions]?.dark.pressed?.fill == lightenedBlack
+      && inkAudit?[.letters]?.referenceInkRatio(darkMatte: false, pressed: true) == 1)
+let selectedWithRedInk = WMThemeRGB(red: 64, green: 191, blue: 0)
+check("alternate press uses its own reference label without shading the board",
+      inkAudit?[.alternates]?.dark.pressed?.fill == selectedWithRedInk
+      && inkAudit?[.board]?.dark.pressed == nil)
+check("explicit Frost-style overlay overrides shared press derivation, not the alternate",
+      C.compareBackdrops(inkFixture, defaults: inkDefaults, referenceInks: themeInks,
+                         keyPressOverlay: opaque)?[.letters]?.dark.pressed?.fill == blue
+      && C.compareBackdrops(inkFixture, defaults: inkDefaults, referenceInks: themeInks,
+                            keyPressOverlay: opaque)?[.alternates]?.dark.pressed?.fill == selectedWithRedInk)
+check("an incomplete role ink palette fails closed; legacy preview without it does not",
+      C.compareBackdrops(inkFixture, defaults: inkDefaults, referenceInks: [.board: C.white]) == nil
+      && C.compareBackdrops(inkFixture, defaults: inkDefaults)?[.letters]?.referenceInk == nil)
+check("fixed role ink is a render reference, not a serialized override",
+      V(code: inkFixture.code) == inkFixture && inkFixture.colors.count == 2)
 print("RGBA preview: \(total - failed)/\(total) passed; \(failed) failed")
 if failed > 0 { exit(1) }
 

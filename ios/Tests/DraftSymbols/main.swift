@@ -92,5 +92,61 @@ check("preview rejects invalid addresses or unsupported columns without mutating
 try! ordered.moveAlternate(at: leading, index: 0, direction: .down, expecting: orderEdited)
 check("returning to source order drops the redundant customization",
       ordered.archive == .empty && ordered.key(at: leading)?.holds == ["!", "¹", "₁"])
+var configured = WMDraftSymbols()
+let geometryStart = configured.revision
+check("default popup columns are inherited and produce no archive cell",
+      configured.configuredPopupColumns(at: leading) == 0
+      && configured.configuredPopupColumns(at: invalid) == nil
+      && configured.archive == .empty)
+try! configured.setPopupColumns(2, at: leading, expecting: geometryStart)
+let afterGeometry = configured.revision
+check("column geometry is per key, persisted and never rewrites alternates",
+      configured.alternatePreview(at: leading) == [["!", "¹"], ["₁"]]
+      && configured.key(at: leading)?.holds == ["!", "¹", "₁"]
+      && configured.configuredPopupColumns(at: firstSymbol) == 0
+      && configured.archive.cells.first?.popupColumns == 2
+      && afterGeometry != geometryStart)
+let geometryRoundTrip = try! JSONDecoder().decode(WMDraftSymbols.Archived.self,
+    from: JSONEncoder().encode(configured.archive))
+let geometryReloaded = try! WMDraftSymbols.restore(geometryRoundTrip)
+check("geometry-only v3 edit restores with exact original holds",
+      geometryReloaded.archive == configured.archive
+      && geometryReloaded.alternatePreview(at: leading) == configured.alternatePreview(at: leading))
+let priorWire = Data(#"{"cells":[{"address":{"layer":"numbers","row":0,"column":0},"alternates":[]}]}"#.utf8)
+let priorPayload = try! JSONDecoder().decode(WMDraftSymbols.Archived.self, from: priorWire)
+let legacySymbols = try! WMDraftSymbols.restore(priorPayload)
+check("existing v3 records without an optional column setting still restore",
+      priorPayload == recorded && legacySymbols.configuredPopupColumns(at: leading) == 0
+      && legacySymbols.key(at: leading)?.holds == [])
+check("stale and out-of-range column writes are rejected atomically",
+      (try? configured.setPopupColumns(3, at: leading, expecting: geometryStart)) == nil
+      && [Int.min, -1, 7, Int.max].allSatisfy {
+          (try? configured.setPopupColumns($0, at: leading, expecting: afterGeometry)) == nil
+      } && (try? configured.setPopupColumns(3, at: invalid, expecting: afterGeometry)) == nil
+      && configured.revision == afterGeometry && configured.archive == geometryRoundTrip)
+let malformedCols = [0, -1, 7, Int.max].map {
+    WMDraftSymbols.Archived(cells: [.init(address: leading, alternates: ["!","¹","₁"], popupColumns: $0)])
+}
+check("invalid archive columns, including redundant explicit default, are refused",
+      malformedCols.allSatisfy { (try? WMDraftSymbols.restore($0)) == nil })
+try! configured.setAlternates(["ñ", "é", "ø"], at: leading, expecting: configured.revision)
+let withBoth = try! WMDraftSymbols.restore(configured.archive)
+check("custom popup geometry coexists with ordered custom alternates",
+      withBoth.alternatePreview(at: leading) == [["ñ", "é"], ["ø"]]
+      && withBoth.alternatePreview(at: leading, columns: 1) == [["ñ"], ["é"], ["ø"]]
+      && withBoth.configuredPopupColumns(at: leading) == 2)
+try! configured.setPopupColumns(0, at: leading, expecting: configured.revision)
+check("clearing geometry preserves the custom alternate layer",
+      configured.archive.cells.first?.popupColumns == nil
+      && configured.key(at: leading)?.holds == ["ñ", "é", "ø"])
+try! configured.setPopupColumns(3, at: firstSymbol, expecting: configured.revision)
+configured.reset(.numbers)
+check("reset preserves another layer's column choice",
+      configured.configuredPopupColumns(at: firstSymbol) == 3
+      && configured.configuredPopupColumns(at: leading) == 0
+      && configured.key(at: leading)?.holds == ["!", "¹", "₁"])
+configured.reset(.symbols)
+check("reset clears a geometry-only override as well",
+      configured.archive == .empty && configured.configuredPopupColumns(at: firstSymbol) == 0)
 print("Draft symbol layers: \(total - failed)/\(total) passed; \(failed) failed")
 if failed > 0 { exit(1) }

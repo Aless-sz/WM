@@ -12,6 +12,7 @@ struct WMVisualRGBAPreviewView: View {
     @State private var darkPalette = false
     @State private var showPressed = false
     @State private var frostReference = false
+    @State private var showThemeInk = true
 
     var body: some View {
         Form {
@@ -83,6 +84,8 @@ struct WMVisualRGBAPreviewView: View {
                         Toggle("Paleta base del tema oscura", isOn: $darkPalette)
                             .accessibilityIdentifier("wm.visual-v2-preview.dark-palette")
                     }
+                    Toggle("Diagnóstico con la tinta del tema", isOn: $showThemeInk)
+                        .accessibilityIdentifier("wm.visual-v2-preview.theme-ink")
                     if showPressed {
                         Toggle("Capa translúcida Frost de Android", isOn: $frostReference)
                             .accessibilityIdentifier("wm.visual-v2-preview.frost")
@@ -94,7 +97,7 @@ struct WMVisualRGBAPreviewView: View {
                             comparison(role, pair: states, state: stateName, colorOverride: preset.colors[role])
                         }
                     }
-                    Text("El primer contraste usa la tinta más legible de la muestra. En pulsación también se mide qué pasa si se conserva la tinta de reposo (referencia: 4,5:1 para texto normal). No certifica el teclado real. Frost es temporal y no se guarda.")
+                    Text("El primer contraste usa la tinta más legible de la muestra. En pulsación también se mide qué pasa si se conserva la tinta de reposo (referencia: 4,5:1 para texto normal). La tinta del tema es una referencia fija por superficie; v2 no incluye tinta propia. No certifica el teclado real. Frost es temporal y no se guarda.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -104,6 +107,7 @@ struct WMVisualRGBAPreviewView: View {
         .onDisappear {
             bodyCode = ""
             darkPalette = false
+            showThemeInk = true
             resetPreview()
         }
     }
@@ -128,7 +132,13 @@ struct WMVisualRGBAPreviewView: View {
             .enter: rgb(palette.enter), .toolbar: rgb(palette.toolFill),
             .suggestions: rgb(palette.suggestionFill ?? palette.key), .alternates: rgb(palette.popupFill)
         ]
-        return WMVisualRGBAComposition.compareBackdrops(preset, defaults: defaults,
+        let ink = rgb(palette.text)
+        let inks: [Role: WMThemeRGB] = [
+            .board: ink, .letters: ink, .modifiers: rgb(palette.modifierText),
+            .space: rgb(palette.spaceText), .enter: rgb(palette.enterText),
+            .toolbar: ink, .suggestions: ink, .alternates: ink
+        ]
+        return WMVisualRGBAComposition.compareBackdrops(preset, defaults: defaults, referenceInks: inks,
             keyPressOverlay: frostReference ? WMVisualRGBAComposition.frostPress : nil)
     }
 
@@ -155,25 +165,45 @@ struct WMVisualRGBAPreviewView: View {
             Text(source + " · " + effect).font(.caption).foregroundStyle(.secondary)
             // Stacked rather than truncating two dense cards in a 393 pt
             // form, including at accessibility Dynamic Type sizes.
-            swatch(pair, darkMatte: false)
-            swatch(pair, darkMatte: true)
+            swatch(role, pair: pair, darkMatte: false)
+            swatch(role, pair: pair, darkMatte: true)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("wm.visual-v2-preview.role.\(role.rawValue)")
     }
 
-    private func swatch(_ pair: WMVisualRGBAComposition.BackdropPair, darkMatte: Bool) -> some View {
+    private func motif(_ role: Role) -> String {
+        switch role {
+        case .board: return ""
+        case .letters: return "ñ"
+        case .modifiers: return "⇧"
+        case .space: return "espacio"
+        case .enter: return "↵"
+        case .toolbar: return "···"
+        case .suggestions: return "gracias"
+        case .alternates: return "á"
+        }
+    }
+
+    private func swatch(_ role: Role, pair: WMVisualRGBAComposition.BackdropPair, darkMatte: Bool) -> some View {
         let surface = pair.sample(darkMatte: darkMatte, pressed: showPressed)
         let backgroundName = darkMatte ? "Sobre negro" : "Sobre blanco"
         let ratio = surface.ratio.formatted(.number.precision(.fractionLength(2)))
         let retained = showPressed ? pair.retainedInkRatio(darkMatte: darkMatte) : nil
+        let declared = showThemeInk ? pair.referenceInkRatio(darkMatte: darkMatte, pressed: showPressed) : nil
         return VStack(alignment: .leading, spacing: 3) {
+            if role != .board {
+                Text(motif(role)).font(role == .letters || role == .alternates ? .title2 : .callout)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHidden(true)
+            }
             Text(backgroundName).font(.caption.weight(.semibold))
             Text(surface.fill.hex + " · Contraste " + ratio + ":1").font(.caption)
+            if let declared {
+                Text("Tinta del tema: " + formattedContrast(declared)).font(.caption)
+            }
             if let retained {
-                let value = retained.formatted(.number.precision(.fractionLength(2)))
-                let status = WMVisualRGBAComposition.meetsNormalTextReference(retained) ? "alcanza 4,5" : "no alcanza 4,5"
-                Text("Con tinta de reposo: " + value + ":1 · " + status).font(.caption)
+                Text("Con tinta de reposo de la muestra: " + formattedContrast(retained)).font(.caption)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -181,6 +211,12 @@ struct WMVisualRGBAPreviewView: View {
         .foregroundStyle(color(surface.ink))
         .background(color(surface.fill), in: RoundedRectangle(cornerRadius: 8))
         .accessibilityElement(children: .combine)
+    }
+
+    private func formattedContrast(_ value: Double) -> String {
+        let ratio = value.formatted(.number.precision(.fractionLength(2)))
+        let status = WMVisualRGBAComposition.meetsNormalTextReference(value) ? "alcanza 4,5" : "no alcanza 4,5"
+        return ratio + ":1 · " + status
     }
 
     private func color(_ rgb: WMThemeRGB) -> Color {

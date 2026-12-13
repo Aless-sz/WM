@@ -28,6 +28,8 @@ struct WMAlternatePlacement {
     static let maximumEntries = 24
     static let steeringDistance: CGFloat = 12
     static let reach: CGFloat = 24
+    // KeyboardScreen.kt AlternatesPopup reference: 18sp at the default scale.
+    static let nominalGlyphPointSize: CGFloat = 18
 
     let panel: CGRect
     let entries: [CGRect]
@@ -35,13 +37,17 @@ struct WMAlternatePlacement {
 
     init?(bounds: CGRect, anchor: CGRect, count: Int) {
         guard count > 0, count <= Self.maximumEntries,
-              bounds.width.isFinite, bounds.height.isFinite,
+              [bounds, anchor].allSatisfy({ rect in
+                  rect.minX.isFinite && rect.minY.isFinite && rect.maxX.isFinite && rect.maxY.isFinite
+                      && rect.width.isFinite && rect.height.isFinite
+              }),
               bounds.width >= 82, bounds.height >= 60,
               !anchor.isEmpty, !anchor.isNull, bounds.intersects(anchor) else { return nil }
         let margin: CGFloat = 6
         let padding: CGFloat = 4
         let usableWidth = bounds.width - 2 * (margin + padding)
-        let columns = min(count, max(1, Int(usableWidth / 38)))
+        // Clamp to the known entry bound before converting floating-point width to Int.
+        let columns = max(1, Int(min(CGFloat(count), usableWidth / 38)))
         let cellWidth = min(42, usableWidth / CGFloat(columns))
         let rowCount = (count + columns - 1) / columns
         let cellHeight = min(38, (bounds.height - 2 * (margin + padding)) / CGFloat(rowCount))

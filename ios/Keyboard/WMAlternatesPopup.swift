@@ -161,7 +161,7 @@ final class WMAlternatesPopup: NSObject {
             let output = displayed(glyph)
             item.setTitle(output, for: .normal)
             item.setTitleColor(theme.ink, for: .normal)
-            item.titleLabel?.font = .systemFont(ofSize: 20)
+            item.titleLabel?.font = .systemFont(ofSize: WMAlternatePlacement.nominalGlyphPointSize)
             item.titleLabel?.adjustsFontSizeToFitWidth = true
             item.titleLabel?.minimumScaleFactor = 0.55
             item.accessibilityLabel = output

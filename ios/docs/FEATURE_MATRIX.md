@@ -285,3 +285,9 @@ Transferencia JSON solo de la apariencia de la app; el tema RGB del teclado qued
 - Gestión IA: barrera contable de recursos en tres grupos, posterior al acuse de parada. No garantiza liberación física ni habilita ejecución. La [matriz consolidada](IOS_VALIDATION_MATRIX.md) ordena pruebas pendientes de iOS y evidencia mínima a conservar.
 
 [498/498 comprobaciones Swift en Ubuntu](https://github.com/Aless-sz/WM/actions/runs/49084077041/job/150985377133); pendientes todas las pruebas nuevas que requieren UIKit. El experimento glide queda fuera de producción al no mejorar latencia y memoria conjuntamente.
+
+### 13 de diciembre · Ajustes y revisión previa a UIKit
+
+- App-only: columnas de popup por tecla guardadas en borradores v3 con retirada explícita; basadas en el editor Android, no se han activado layouts. Vista previa RGBA conserva tinta de referencia por rol para comparar estados, no aplica v2.
+- Extensión: descarta la sugerencia vieja al mover cursor y reevalúa rasgos al cambiar selección sin leer el contexto anfitrión; revisado estáticamente. Ver [matriz iOS](IOS_VALIDATION_MATRIX.md) y [auditoría UIKit/SwiftUI](UI_STATIC_REVIEW.md); ejecución real pendiente.
+- App-only IA: evidencia de presupuesto de un solo uso ligada a solicitud; sin worker real, modelos, inferencia, red ni permisos nuevos.
