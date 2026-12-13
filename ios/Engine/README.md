@@ -212,3 +212,59 @@ the process-cold probe separately for Linux VmHWM.
 [Example result: 2026-12-13, Debian 13 x86_64, EPYC 9V74, Rust 1.99.1](tests/glide_profile_evidence/2026-12-13-linux-x86_64.txt).
 The two builds agreed on all six ordered outputs; the 126 traced calls
 also matched. No production algorithm change was measured or made.
+
+## Experimento glide A/B · Linux, no integrado
+
+Reproducir desde el repositorio (el script usa la misma preparación y corpus
+de la sonda detallada, no cambia el checkout ni el motor Android):
+
+```sh
+export WM_IOS_ES_DICT=/ruta/absoluta/es_aosp.wmdict
+python3 ios/Engine/tests/glide_experiment.py
+```
+
+En B se agrupan tres cambios: cuatro tablas limitadas al número de muestras
+del gesto y transpuestas con ese mismo stride, avance DP leyendo la zona
+contigua de la tecla próxima (orden aritmético sin cambios), y reserva exacta
+de las columnas de búsqueda al crecer 1,5× en vez de 2×. Las
+transformaciones tienen anclas exactas y solo afectan a un snapshot temporal.
+La métrica de heap registra los bytes solicitados vivos atribuibles al
+intervalo del ABI y excluye memoria de pila, metadatos del asignador y RSS.
+El tamaño acumulado pedido incluye el tamaño completo de las reasignaciones,
+por lo que puede subir aunque baje el pico vivo.
+
+Stock y candidato se ejecutaron en release, orden A1/B1/B2/A2 de 21 casos
+repetidos por palabra, luego una ejecución instrumentada por variante. El
+orden de las seis palabras se rota e invierte. Hardware de servidor Linux
+Debian 13 x86_64 AMD EPYC 9V45, Rust 1.99.1, sin afinidad fijada y con
+diccionario español AOSP empaquetado de 50.000 entradas
+SHA-256 `02d74b63ff14b40927a9113c25b627efd9dcb592de59e66bdd66b48b3e18111d`.
+Las medidas no representan ejecución en iPhone, memoria real del sistema ni
+perfiles de usuario; las salidas incluyen únicamente consultas ficticias.
+La variante no se incorpora al puente, no se compila en CI de producción y
+no cambia algoritmos publicados.
+
+| Caso | p50 A1 → B1, ms | p50 A2 → B2, ms | p90 A1 → B1, ms | p90 A2 → B2, ms | Pico vivo A → B, KiB | Solicitudes A → B | Bytes acumulados A → B |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| hola | 2.579 → 2.609 | 2.557 → 2.665 | 2.789 → 2.648 | 2.714 → 2.838 | 176.6 → 133.2 | 204.0 → 209.0 | 314760.0 → 321008.0 |
+| mañana | 3.234 → 3.221 | 3.220 → 3.256 | 5.288 → 3.253 | 3.264 → 3.423 | 307.9 → 259.7 | 283.0 → 289.0 | 582421.0 → 672001.0 |
+| año | 3.575 → 3.621 | 3.553 → 3.651 | 3.597 → 3.696 | 3.615 → 3.772 | 303.5 → 255.3 | 232.0 → 238.0 | 574736.0 → 664316.0 |
+| café | 0.857 → 0.867 | 0.855 → 0.877 | 0.877 → 0.887 | 0.876 → 0.896 | 113.0 → 93.4 | 215.0 → 220.0 | 184413.0 → 214313.0 |
+| pingüino | 1.666 → 1.677 | 1.665 → 1.691 | 1.694 → 1.696 | 1.745 → 1.733 | 176.1 → 169.2 | 221.0 → 227.0 | 313697.0 → 431921.0 |
+| mañana irregular | 4.445 → 4.440 | 4.447 → 4.441 | 6.428 → 4.526 | 4.583 → 4.550 | 563.8 → 405.5 | 305.0 → 311.0 | 1106847.0 → 1055155.0 |
+
+La salida ordenada del ABI C coincidió exactamente en los seis casos y
+se mantuvo durante 504 llamadas sin instrumentación temporal y 252 con
+traza (756 en total; el asignador de prueba inactivo en las primeras).
+No se validan puntajes internos ocultos ni una cobertura de corpus completo.
+
+El pico vivo mediano de heap Rust disminuyó en seis de seis trayectorias
+(3,9–28,1 %), pero se registraron 5–6 solicitudes más en cada gesto y
+cuatro de seis medianas de latencia empeoraron en ambas tandas (máximo
++4,3 %). El p90 fue mixto: la mejora grande de la primera tanda en
+mañana no se repitió. No hay mejora reproducible conjunta de latencia
+y memoria: no se incorpora el candidato. Las tres transformaciones
+van juntas y no se puede asignar causalidad individual.
+Próximo ensayo útil: cambiar solo el crecimiento de `cols` o, por separado,
+compactar las tablas conservando el acceso DP original; comparar en el mismo
+diseño pareado y ampliar casos de regresión antes de tomar decisiones.

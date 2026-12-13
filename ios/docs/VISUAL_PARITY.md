@@ -108,3 +108,5 @@ La app muestra las ocho superficies del formato v2 y su contraste con la tinta l
 ### 13 de diciembre · Comparación de transparencias y alternativos
 
 Se mantiene la paleta al alternar el fondo blanco/negro, para que el único cambio sea el soporte del alfa. Vista apilada por superficie, sin depender de dos columnas fijas a 393 pt nominales; se distingue la tinta de reposo sobre la muestra pulsada y la tinta de máximo contraste. No se mide un fondo real o materiales del sistema. Se añade al editor de borrador una cuadrícula inerte de alternativos, con indicación del primer carácter y orden accesible. Se inspira en el editor Android, no implementa su ubicación por tecla ni habilita layouts. Sin captura nueva. Comparación y accesibilidad quedan en la [matriz iOS](IOS_VALIDATION_MATRIX.md).
+
+[Swift/Linux `e05ce6a`](https://github.com/Aless-sz/WM/actions/runs/49084077041/job/150985377133): 27/27 en RGBA, 23/23 en disponibilidad de segunda barra y 17/17 capas de símbolos. No mide iPhone, intervenciones de VoiceOver ni fidelidad en capturas.

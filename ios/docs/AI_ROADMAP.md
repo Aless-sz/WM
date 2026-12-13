@@ -91,3 +91,7 @@ La política pura admite solo incrementos de metadatos acotados (bytes, tokens, 
 ### 13 de diciembre · Control de admisión de recursos
 
 La reserva usa un techo total comprobado del worker; no equivale a RAM libre ni a una estimación propia. El plan solo se admite en primer plano con presión normal. Presión elevada/desconocida, escena no activa o techo insuficiente drenan exclusivamente la sesión identificada; el acuse correspondiente libera la reserva. A diferencia de la [reducción de contexto después de abrir un modelo en Android](https://github.com/Aless-sz/WM/blob/8fec63065cfb119b59cfb3848b82443821103695/core/intelligence/src/main/java/com/wasimaster/wmkeyboard/core/localllm/LlamaCppRuntime.kt#L805-L841), aquí la decisión es previa y rechaza el plan completo. Es lógica de la app sin observadores de UIKit o memoria real, modelos, inferencia, red ni permisos.
+
+### 13 de diciembre · Acuse de parada y barrera de liberación
+
+Contrato aislado: la confirmación de parada bloquea nuevos fragmentos pero no libera la reserva. Tres comprobantes explícitos y pertenecientes al mismo ticket confirman que no se adquirieron o se soltaron recursos de ejecución, pesos/mapeos y buffers. Señales ambiguas, duplicadas o viejas no liberan el presupuesto; una revocación aún puede invalidar un resultado al final. Es contabilidad sin medición de RAM física, no un motor conectado. [17/17 comprobaciones Swift/Linux](https://github.com/Aless-sz/WM/actions/runs/49084077041/job/150985377133).

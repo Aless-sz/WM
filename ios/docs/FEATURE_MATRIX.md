@@ -283,3 +283,5 @@ Transferencia JSON solo de la apariencia de la app; el tema RGB del teclado qued
 - Herramientas fijadas se mantienen disponibles al ocultarse la segunda fila: reaparecen en Herramientas con su agrupación anterior. Sonda aislada `test31` preparada, sin ejecución UIKit.
 - En la app, alternativos de borrador reordenables y guardados en v3; previsualización de cuadrícula sin aplicación. Contraste v2 comparado con fondos de referencia y con tinta fija al pulsar; v1 intacto.
 - Gestión IA: barrera contable de recursos en tres grupos, posterior al acuse de parada. No garantiza liberación física ni habilita ejecución. La [matriz consolidada](IOS_VALIDATION_MATRIX.md) ordena pruebas pendientes de iOS y evidencia mínima a conservar.
+
+[498/498 comprobaciones Swift en Ubuntu](https://github.com/Aless-sz/WM/actions/runs/49084077041/job/150985377133); pendientes todas las pruebas nuevas que requieren UIKit. El experimento glide queda fuera de producción al no mejorar latencia y memoria conjuntamente.

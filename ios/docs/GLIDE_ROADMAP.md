@@ -24,3 +24,7 @@
 ### 13 de diciembre · Qué conviene probar antes de optimizar
 
 La [sonda detallada Linux](../Engine/README.md#detailed-glide-search-trie-and-allocation-probe-linux-host-only) separa remuestreo, tablas, búsqueda, operaciones directas del trie, avance DP, emisión/sort y segundo ranking. En las seis rutas ficticias, los costos dominantes fueron preparar tablas y avanzar las columnas durante la búsqueda. Los resultados del motor sin instrumentar y con traza coincidieron. La medición no incluye RSS por fase y los temporizadores añaden ruido. Ensayar primero las tablas y la frontera de búsqueda en una variante iOS descartable; exigir salidas exactas y mejora reproducible frente al original sin traza antes de transportar cualquier cambio.
+
+### 13 de diciembre · Decisión del experimento A/B
+
+La variante combinada pasó la comparación exacta del ABI C, bajó el pico vivo de heap en las seis trayectorias, pero no mostró una mejora reproducible de latencia. Queda solo como [experimento descartable](../Engine/README.md#experimento-glide-ab--linux-no-integrado), no como ruta del teclado. El siguiente A/B debe aislar capacidad de columnas, dejando stride y localidad sin cambios, y luego invertir esa comparación; comparar p50/p90 de release sin temporizadores por fase, y contar pico, volumen acumulado y solicitudes por separado. Requerir paridad por orden y bytes entre variantes y entrada límite antes de incorporar una implementación.
