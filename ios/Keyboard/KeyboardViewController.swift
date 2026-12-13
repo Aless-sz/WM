@@ -919,7 +919,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             })
         }
         if !showingSettings && !showingEmoji {
-            for tool in secondaryToolbar.primaryItems(toolbarOrder.active, ordinaryField: emojiAllowed) {
+            for tool in secondaryToolbar.primaryItems(
+                toolbarOrder.active, ordinaryField: emojiAllowed, rowVisible: secondaryToolbarRendered
+            ) {
                 switch tool {
                 case .emoji where emojiAllowed:
                     addTool(button("☺︎", accessibilityLabel: "Emojis", identifier: "wm.k.emoji.open", icon: "face.smiling") { [weak self] in
@@ -1274,7 +1276,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         }
         let ordinary = allowsEmoji
         let visible = secondaryToolbar.toolboxItems(
-            toolboxOrder.visible(ordinaryField: ordinary), ordinaryField: ordinary)
+            toolboxOrder.visible(ordinaryField: ordinary), ordinaryField: ordinary,
+            rowVisible: secondaryToolbarRendered)
         if !ordinary { resetToolboxFolderPanel() }
         if settingsPanel == .toolbox, ordinary, toolboxFolderPanel == .editing {
             renderToolboxFolderEditor(offset: offset)

@@ -17,6 +17,46 @@ enum WMVisualRGBAComposition {
         let pressed: Surface?
     }
 
+    struct BackdropPair: Equatable {
+        let light: SurfaceStates
+        let dark: SurfaceStates
+
+        func sample(darkMatte: Bool, pressed: Bool) -> Surface {
+            let states = darkMatte ? dark : light
+            return pressed ? states.pressed ?? states.rest : states.rest
+        }
+
+        // A separate diagnostic: what if the renderer keeps its idle label
+        // when the face is pressed, instead of switching to preview ink?
+        func retainedInkRatio(darkMatte: Bool) -> Double? {
+            let states = darkMatte ? dark : light
+            return states.pressed.map { WMVisualRGBAComposition.contrast(states.rest.ink, $0.fill) }
+        }
+
+        func differs(pressed: Bool) -> Bool {
+            sample(darkMatte: false, pressed: pressed).fill != sample(darkMatte: true, pressed: pressed).fill
+        }
+    }
+
+    /// Hold the reference theme constant across both mattes. Changing both the
+    /// palette and the matte would mix transparency with a theme change.
+    static func compareBackdrops(_ preset: WMVisualPresetCodeV2, defaults: [Role: WMThemeRGB],
+                                 keyPressOverlay: WMVisualPresetCodeV2.RGBA? = nil) -> [Role: BackdropPair]? {
+        guard let light = resolveStates(preset, defaults: defaults, matte: white, keyPressOverlay: keyPressOverlay),
+              let dark = resolveStates(preset, defaults: defaults, matte: black, keyPressOverlay: keyPressOverlay)
+        else { return nil }
+        var pairs: [Role: BackdropPair] = [:]
+        for role in Role.allCases {
+            guard let a = light[role], let b = dark[role] else { return nil }
+            pairs[role] = BackdropPair(light: a, dark: b)
+        }
+        return pairs
+    }
+
+    static func meetsNormalTextReference(_ ratio: Double) -> Bool {
+        ratio.isFinite && ratio >= 4.5
+    }
+
     // ThemeSpec.kt:1994, Android Frost wallpaper. Opt-in reference sample only;
     // neither the opacity nor the pressed artwork is encoded by WM2.
     static let frostPress = WMVisualPresetCodeV2.RGBA(red: 255, green: 255, blue: 255, alpha: 0x73)

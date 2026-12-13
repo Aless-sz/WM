@@ -277,3 +277,9 @@ Transferencia JSON solo de la apariencia de la app; el tema RGB del teclado qued
 | IA aislada | Admisión de sesión y drenaje por recursos; ignora señales de otro identificador. | Sin conexión al lifecycle de iOS, modelos, inferencia, red ni proveedores. |
 
 [Comprobaciones de este tramo](https://github.com/Aless-sz/WM/actions/runs/49081665492/job/150977851977): 461/461 Swift/Linux; activación, captura y contraste de UIKit siguen pendientes.
+
+### 13 de diciembre · Siguiente puerta de validación
+
+- Herramientas fijadas se mantienen disponibles al ocultarse la segunda fila: reaparecen en Herramientas con su agrupación anterior. Sonda aislada `test31` preparada, sin ejecución UIKit.
+- En la app, alternativos de borrador reordenables y guardados en v3; previsualización de cuadrícula sin aplicación. Contraste v2 comparado con fondos de referencia y con tinta fija al pulsar; v1 intacto.
+- Gestión IA: barrera contable de recursos en tres grupos, posterior al acuse de parada. No garantiza liberación física ni habilita ejecución. La [matriz consolidada](IOS_VALIDATION_MATRIX.md) ordena pruebas pendientes de iOS y evidencia mínima a conservar.

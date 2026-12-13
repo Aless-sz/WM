@@ -59,5 +59,38 @@ check("base manifest pins layer order, original row and exact UTF-8",
       WMDraftSymbols.baseIdentity.pages.map(\.layer) == [.numbers, .symbols, .special]
       && WMDraftSymbols.baseIdentity.pages.first?.rows.first?.first?.title == Data("1".utf8)
       && WMDraftSymbols.baseIdentity.pages.first?.rows.first?.first?.holds == ["!", "¹", "₁"].map { Data($0.utf8) })
+var ordered = WMDraftSymbols()
+let orderStart = ordered.revision
+check("only in-bounds alternate movement is offered",
+      !ordered.canMoveAlternate(at: leading, index: 0, direction: .up)
+      && ordered.canMoveAlternate(at: leading, index: 0, direction: .down)
+      && !ordered.canMoveAlternate(at: leading, index: Int.max, direction: .down)
+      && !ordered.canMoveAlternate(at: invalid, index: 0, direction: .down))
+check("out-of-bounds move does not mutate the archive or revision",
+      (try? ordered.moveAlternate(at: leading, index: Int.min, direction: .up, expecting: orderStart)) == nil
+      && ordered.revision == orderStart && ordered.archive == .empty)
+try! ordered.moveAlternate(at: leading, index: 1, direction: .up, expecting: orderStart)
+check("movement changes the first hint and survives a v3 Codable round trip",
+      ordered.key(at: leading)?.holds == ["¹", "!", "₁"]
+      && (try? JSONDecoder().decode(WMDraftSymbols.Archived.self,
+                                    from: JSONEncoder().encode(ordered.archive))) == ordered.archive
+      && (try? WMDraftSymbols.restore(ordered.archive))?.key(at: leading)?.holds == ["¹", "!", "₁"]
+      && ordered.key(at: firstSymbol)?.holds.first == "=")
+let orderEdited = ordered.revision
+check("stale reorder does not target the key from a new revision",
+      (try? ordered.moveAlternate(at: leading, index: 0, direction: .down, expecting: orderStart)) == nil
+      && ordered.revision == orderEdited && ordered.key(at: leading)?.holds.first == "¹")
+check("popup grid stays row-major with a partial final row",
+      ordered.alternatePreview(at: leading, columns: 2) == [["¹", "!"], ["₁"]]
+      && ordered.alternatePreview(at: leading) == [["¹", "!", "₁"]]
+      && ordered.alternatePreview(at: leading, columns: 1) == [["¹"], ["!"], ["₁"]])
+check("preview rejects invalid addresses or unsupported columns without mutating",
+      ordered.alternatePreview(at: leading, columns: Int.max) == nil
+      && ordered.alternatePreview(at: leading, columns: -1) == nil
+      && ordered.alternatePreview(at: invalid) == nil && ordered.revision == orderEdited
+      && restored.alternatePreview(at: leading) == [])
+try! ordered.moveAlternate(at: leading, index: 0, direction: .down, expecting: orderEdited)
+check("returning to source order drops the redundant customization",
+      ordered.archive == .empty && ordered.key(at: leading)?.holds == ["!", "¹", "₁"])
 print("Draft symbol layers: \(total - failed)/\(total) passed; \(failed) failed")
 if failed > 0 { exit(1) }

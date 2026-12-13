@@ -25,15 +25,18 @@ struct WMSecondaryToolbar {
         isEnabled && ordinaryField && typingSurface
     }
 
-    /// Moving a tool to the secondary toolbar does not rewrite either saved
-    /// ordering. In other fields, the toolbox retains its prior restrictions.
-    func toolboxItems(_ candidates: [Item], ordinaryField: Bool) -> [Item] {
-        guard isEnabled, ordinaryField else { return candidates }
+    /// Pins suppress tools on other surfaces only while the row is rendered.
+    /// Candidates already reflect the caller's ordinary/filtered field policy;
+    /// falling back restores only those candidates and never rewrites order.
+    func toolboxItems(_ candidates: [Item], ordinaryField: Bool,
+                      rowVisible: Bool) -> [Item] {
+        guard shown(ordinaryField: ordinaryField, typingSurface: rowVisible) else { return candidates }
         return candidates.filter { !items.contains($0) }
     }
 
-    func primaryItems(_ candidates: [WMToolbarItem], ordinaryField: Bool) -> [WMToolbarItem] {
-        guard shown(ordinaryField: ordinaryField, typingSurface: true) else { return candidates }
+    func primaryItems(_ candidates: [WMToolbarItem], ordinaryField: Bool,
+                      rowVisible: Bool) -> [WMToolbarItem] {
+        guard shown(ordinaryField: ordinaryField, typingSurface: rowVisible) else { return candidates }
         return candidates.filter { primary in
             switch primary {
             case .emoji: return !items.contains(.emoji)

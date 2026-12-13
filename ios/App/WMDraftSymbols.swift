@@ -32,8 +32,14 @@ struct WMDraftSymbols {
         let column: Int
     }
 
-    enum Refusal: Error, Equatable { case invalidAddress, stale, invalidAlternate, invalidArchive }
+    enum Refusal: Error, Equatable { case invalidAddress, stale, invalidAlternate, invalidArchive, invalidMove }
     static let maximumAlternates = 12
+    static let previewColumns = 1...6
+
+    enum Move: Equatable {
+        case up, down
+        fileprivate var offset: Int { self == .up ? -1 : 1 }
+    }
     private var overrides: [Address: [String]] = [:]
     private(set) var revision = UUID()
 
@@ -65,6 +71,32 @@ struct WMDraftSymbols {
         guard normalized != current else { return }
         overrides[address] = normalized == original.holds ? nil : normalized
         revision = UUID()
+    }
+
+    func canMoveAlternate(at address: Address, index: Int, direction: Move) -> Bool {
+        guard let key = key(at: address), key.holds.indices.contains(index) else { return false }
+        return key.holds.indices.contains(index + direction.offset)
+    }
+
+    mutating func moveAlternate(at address: Address, index: Int, direction: Move, expecting expected: UUID) throws {
+        guard revision == expected else { throw Refusal.stale }
+        guard let key = key(at: address) else { throw Refusal.invalidAddress }
+        guard key.holds.indices.contains(index), key.holds.indices.contains(index + direction.offset) else {
+            throw Refusal.invalidMove
+        }
+        var next = key.holds
+        next.swapAt(index, index + direction.offset)
+        try setAlternates(next, at: address, expecting: expected)
+    }
+
+    /// Read-only popup geometry. Zero is a preview default, not a saved choice.
+    func alternatePreview(at address: Address, columns requested: Int = 0) -> [[String]]? {
+        guard let values = key(at: address)?.holds else { return nil }
+        guard requested == 0 || Self.previewColumns.contains(requested) else { return nil }
+        let columns = requested == 0 ? 4 : requested
+        return stride(from: 0, to: values.count, by: columns).map {
+            Array(values[$0..<min($0 + columns, values.count)])
+        }
     }
 
     mutating func reset(_ layer: Layer) {

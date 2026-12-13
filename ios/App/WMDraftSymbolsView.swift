@@ -6,13 +6,14 @@ struct WMDraftSymbolsView: View {
     @State private var selected: WMDraftSymbols.Address?
     @State private var input = ""
     @State private var error = false
+    @State private var columns = 0
 
     init(model: Binding<WMDraftSymbols>) { _model = model }
 
     var body: some View {
         let revision = model.revision
         Section("Capas del layout") {
-            Text("Edita los alternativos de estas capas. Se conservan al guardar el borrador y nunca se activan en el teclado.")
+            Text("Edita y reordena los alternativos. El orden se conserva al guardar el borrador; la vista previa nunca se aplica al teclado.")
                 .foregroundStyle(.secondary)
             Picker("Capa", selection: $layer) {
                 ForEach(WMDraftSymbols.Layer.allCases) { item in Text(item.title).tag(item) }
@@ -23,10 +24,22 @@ struct WMDraftSymbolsView: View {
             grid
             if let selected, let key = model.key(at: selected) {
                 Text("Alternativos de «\(key.title)»")
+                if !key.holds.isEmpty {
+                    Picker("Columnas de vista previa", selection: $columns) {
+                        Text("Automático").tag(0)
+                        ForEach(WMDraftSymbols.previewColumns, id: \.self) { Text("\($0)").tag($0) }
+                    }
+                    .accessibilityIdentifier("wm.layout-draft.layer.preview.columns")
+                    popupPreview(at: selected)
+                }
                 ForEach(Array(key.holds.enumerated()), id: \.offset) { index, value in
                     HStack {
                         Text(value)
                         Spacer()
+                        moveButton("Subir", icon: "arrow.up", value: value, index: index,
+                                   address: selected, direction: .up, expecting: revision)
+                        moveButton("Bajar", icon: "arrow.down", value: value, index: index,
+                                   address: selected, direction: .down, expecting: revision)
                         Button("Quitar") {
                             var next = key.holds
                             next.remove(at: index)
@@ -43,7 +56,7 @@ struct WMDraftSymbolsView: View {
                     if update(key.holds + [input], at: selected, expecting: revision) { input = "" }
                 }
                 .disabled(input.isEmpty || key.holds.count >= WMDraftSymbols.maximumAlternates)
-                if error { Text("Alternativo inválido o repetido.").foregroundStyle(.secondary) }
+                if error { Text("No se pudo editar el alternativo. Comprueba el carácter y el orden.").foregroundStyle(.secondary) }
             }
             Button("Restaurar esta capa") {
                 guard model.revision == revision else { return }
@@ -63,6 +76,7 @@ struct WMDraftSymbolsView: View {
                         let title = rows[row][column].title
                         Button {
                             selected = address
+                            columns = 0
                             input = ""
                             error = false
                         } label: {
@@ -73,6 +87,16 @@ struct WMDraftSymbolsView: View {
                                 .frame(maxWidth: .infinity, minHeight: 38)
                                 .background(selected == address ? Color.accentColor.opacity(0.28) : Color.secondary.opacity(0.18))
                                 .clipShape(RoundedRectangle(cornerRadius: 7))
+                                .overlay(alignment: .topTrailing) {
+                                    if let hint = rows[row][column].holds.first {
+                                        Text(hint)
+                                            .font(.system(size: 8.5))
+                                            .lineLimit(1)
+                                            .padding(.horizontal, 2)
+                                            .allowsHitTesting(false)
+                                            .accessibilityHidden(true)
+                                    }
+                                }
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("wm.layout-draft.layer.key.\(layer.rawValue).\(row).\(column)")
@@ -83,8 +107,47 @@ struct WMDraftSymbolsView: View {
         }
     }
 
+    private func popupPreview(at address: WMDraftSymbols.Address) -> some View {
+        let rows = model.alternatePreview(at: address, columns: columns) ?? []
+        return VStack(alignment: .leading, spacing: 3) {
+            ForEach(rows.indices, id: \.self) { row in
+                HStack(spacing: 3) {
+                    ForEach(rows[row].indices, id: \.self) { col in
+                        Text(rows[row][col])
+                            .font(.system(size: 15))
+                            .frame(minWidth: 25, minHeight: 28)
+                            .background(Color.secondary.opacity(0.12))
+                            .clipShape(RoundedRectangle(cornerRadius: 5))
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Vista previa de alternativos")
+        .accessibilityValue(rows.map { $0.joined(separator: " ") }.joined(separator: ", "))
+    }
+
+    private func moveButton(_ title: String, icon: String, value: String, index: Int,
+                            address: WMDraftSymbols.Address, direction: WMDraftSymbols.Move,
+                            expecting revision: UUID) -> some View {
+        Button {
+            do {
+                try model.moveAlternate(at: address, index: index, direction: direction, expecting: revision)
+                error = false
+            } catch {
+                self.error = true
+            }
+        } label: {
+            Image(systemName: icon).frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("\(title) \(value)")
+        .disabled(!model.canMoveAlternate(at: address, index: index, direction: direction))
+    }
+
     private func clearSelection() {
         selected = nil
+        columns = 0
         input = ""
         error = false
     }

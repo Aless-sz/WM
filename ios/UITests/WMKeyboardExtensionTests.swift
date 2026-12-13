@@ -890,6 +890,59 @@ final class WMKeyboardExtensionTests: XCTestCase {
         XCTAssertFalse(button("wm.k.visual.restore", in: reopened).exists)
     }
 
+    /// Run as a directed probe on a clean iPhone 14 Pro simulator; the
+    /// settings and visibility checks use public UI only.
+    func test31SecondaryToolsRemainReachableWhenRowIsHidden() throws {
+        #if targetEnvironment(simulator)
+        let (app, editor) = try openHost()
+        let before = editor.value as? String
+        func showToolbarSettings() throws -> XCUIElement {
+            try tapVisible(button("wm.k.settings", in: app), in: app)
+            let settings = button("wm.k.settings.toolbar", in: app)
+            try reveal(settings, in: app, withinKeyboard: true)
+            try tapVisible(settings, in: app)
+            let toggle = button("wm.k.toolbar.second.toggle", in: app)
+            try reveal(toggle, in: app, withinKeyboard: true)
+            return toggle
+        }
+        func returnToTyping() throws {
+            try tapVisible(button("wm.k.settings.back", in: app), in: app)
+            try tapVisible(button("wm.k.done", in: app), in: app)
+        }
+        func assertFallback() throws {
+            try tapVisible(button("wm.k.toolbox", in: app), in: app)
+            XCTAssertFalse(button("wm.k.secondary-toolbar.calculator", in: app).exists)
+            let tool = button("wm.k.toolbox.calculator", in: app)
+            try reveal(tool, in: app, withinKeyboard: true)
+            XCTAssertTrue(tool.isHittable)
+            try tapVisible(tool, in: app)
+            XCTAssertTrue(button("wm.k.calc.2", in: app).waitForExistence(timeout: 4))
+            XCTAssertEqual(editor.value as? String, before, "Opening the app's local calculator must not write to the host.")
+            try tapVisible(button("wm.k.settings.back", in: app), in: app)
+            try tapVisible(button("wm.k.settings.back", in: app), in: app)
+        }
+
+        let initial = try showToolbarSettings()
+        guard !initial.isSelected else { throw XCTSkip("Use a fresh simulator with default second toolbar preferences.") }
+        try tapVisible(initial, in: app)
+        XCTAssertTrue(initial.isSelected)
+        try returnToTyping()
+        XCTAssertTrue(button("wm.k.secondary-toolbar.calculator", in: app).waitForExistence(timeout: 4))
+        try assertFallback()
+
+        let enabled = try showToolbarSettings()
+        XCTAssertTrue(enabled.isSelected, "Temporarily hiding the row must not change its preference.")
+        try tapVisible(enabled, in: app)
+        XCTAssertFalse(enabled.isSelected)
+        try returnToTyping()
+        XCTAssertFalse(button("wm.k.secondary-toolbar.calculator", in: app).exists)
+        try assertFallback()
+        XCTAssertEqual(editor.value as? String, before)
+        #else
+        throw XCTSkip("This probe changes a preference and is intended for an isolated simulator.")
+        #endif
+    }
+
     private func button(_ id: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons[id].firstMatch
     }

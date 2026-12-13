@@ -73,6 +73,37 @@ check("reference matte propagates through transparent board and letter to presse
 check("pressed preview requires a complete reference palette", C.resolveStates(preset, defaults: [.board: red], matte: blue) == nil)
 check("preview does not extend the wire format",
       preset.code.utf8.count == V.characterCount && V(code: preset.code) == preset)
+let backdrops = C.compareBackdrops(preset, defaults: defaults)
+let lightBaseline = C.resolveStates(preset, defaults: defaults, matte: C.white)
+let darkBaseline = C.resolveStates(preset, defaults: defaults, matte: C.black)
+check("backdrop audit covers all eight roles and preserves independent reference results",
+      backdrops?.count == 8 && V.ColorRole.allCases.allSatisfy {
+          backdrops?[$0]?.light == lightBaseline?[$0] && backdrops?[$0]?.dark == darkBaseline?[$0]
+      })
+check("matte dependence propagates through explicit alpha zero, but inherited and opaque faces stay fixed",
+      backdrops?[.board]?.differs(pressed: false) == true
+      && backdrops?[.letters]?.differs(pressed: false) == true
+      && backdrops?[.toolbar]?.differs(pressed: false) == false
+      && backdrops?[.modifiers]?.differs(pressed: false) == false)
+check("board is fixed in both states and has no retained-ink diagnostic",
+      backdrops?[.board]?.sample(darkMatte: false, pressed: true) == backdrops?[.board]?.light.rest
+      && backdrops?[.board]?.sample(darkMatte: true, pressed: true) == backdrops?[.board]?.dark.rest
+      && backdrops?[.board]?.retainedInkRatio(darkMatte: false) == nil)
+let whitePress = V.RGBA(red: 255, green: 255, blue: 255, alpha: 255)
+let darkDefaults = Dictionary(uniqueKeysWithValues: V.ColorRole.allCases.map { ($0, C.black) })
+let noOverrides = V(family: .allBlack, colors: [:], radii: [:])!
+let inverted = C.compareBackdrops(noOverrides, defaults: darkDefaults, keyPressOverlay: whitePress)
+check("best possible ink never conceals low contrast when idle ink is retained",
+      inverted?[.enter]?.light.pressed?.ratio == 21 && inverted?[.enter]?.retainedInkRatio(darkMatte: false) == 1
+      && inverted?[.enter]?.dark.pressed?.ink == C.black
+      && inverted?[.enter]?.retainedInkRatio(darkMatte: true) == 1)
+check("opaque press can eliminate matte dependence within interactive roles",
+      C.compareBackdrops(preset, defaults: defaults, keyPressOverlay: whitePress)?[.letters]?.differs(pressed: true) == false)
+check("normal text threshold is unrounded; reject below-border and nonfinite values",
+      !C.meetsNormalTextReference(4.49999) && C.meetsNormalTextReference(4.5)
+      && !C.meetsNormalTextReference(.infinity) && !C.meetsNormalTextReference(.nan))
+check("both backgrounds require a complete fixed palette",
+      C.compareBackdrops(preset, defaults: [.board: C.white]) == nil)
 print("RGBA preview: \(total - failed)/\(total) passed; \(failed) failed")
 if failed > 0 { exit(1) }
 
