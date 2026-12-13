@@ -20,6 +20,8 @@ private struct WMDraftPreviewFrames: PreferenceKey {
 struct WMDraftLayoutView: View {
     @State private var original: WMDraftLayout?
     @State private var draft: WMDraftLayout?
+    @State private var symbolDraft = WMDraftSymbols()
+    @State private var symbolEditorSession = UUID()
     @State private var previewFrames: WMDraftFrameSet?
     private let previewSpace = "WM-Draft-Board"
     @State private var library: WMLayoutDraftLibrary?
@@ -125,14 +127,19 @@ struct WMDraftLayoutView: View {
                 }
                 Section {
                     Button("Comprobar estructura") {
-                        do { try draft.validate(); status = "Estructura válida. No se ha activado." }
+                        do {
+                            try draft.validate()
+                            _ = try WMDraftSymbols.restore(symbolDraft.archive)
+                            status = "Estructura válida. No se ha activado."
+                        }
                         catch { status = "La estructura del borrador no es válida." }
                     }
                     Button("Descartar cambios y volver al original", role: .destructive) { requestRestore(.original) }
                         .accessibilityIdentifier("wm.layout-draft.original")
                 }
+                WMDraftSymbolsView(model: $symbolDraft)
+                    .id(symbolEditorSession)
             }
-            WMDraftSymbolsView()
         }
         .navigationTitle("Editor de layout")
         .navigationBarTitleDisplayMode(.inline)
@@ -140,7 +147,7 @@ struct WMDraftLayoutView: View {
         .onDisappear {
             draft = nil; original = nil; library = nil; activeDraftID = nil
             selected = nil; nextAlternative = ""; status = nil; pendingRestore = nil
-            recovery = nil; confirmRestore = false
+            recovery = nil; confirmRestore = false; setSymbolDraft(WMDraftSymbols())
         }
         .confirmationDialog(pendingRestore?.details.title ?? "Confirmar",
                             isPresented: $confirmRestore) {
@@ -270,7 +277,13 @@ struct WMDraftLayoutView: View {
         }
     }
 
+    private func setSymbolDraft(_ next: WMDraftSymbols) {
+        symbolDraft = next
+        symbolEditorSession = UUID()
+    }
+
     private func openEditor() {
+        setSymbolDraft(WMDraftSymbols())
         selected = nil
         nextAlternative = ""
         do {
@@ -323,7 +336,7 @@ struct WMDraftLayoutView: View {
     private func save(_ draft: WMDraftLayout, replacing id: UUID?) {
         guard var library, let original, let store else { return }
         do {
-            let saved = try library.save(draft, replacing: id)
+            let saved = try library.save(draft, symbols: symbolDraft, replacing: id)
             try store.store(library, original: original)
             self.library = library
             activeDraftID = saved
@@ -358,9 +371,15 @@ struct WMDraftLayoutView: View {
             switch pendingRestore {
             case .original:
                 draft = try original.restoring(original.archive)
+                setSymbolDraft(WMDraftSymbols())
                 activeDraftID = nil
             case .saved(let entry):
-                draft = try original.restoring(entry.snapshot)
+                guard let symbols = entry.symbols else { throw WMLayoutDraftLibrary.Issue.invalid }
+                // Validate both before publishing either part to the editor.
+                let nextDraft = try original.restoring(entry.snapshot)
+                let nextSymbols = try WMDraftSymbols.restore(symbols)
+                draft = nextDraft
+                setSymbolDraft(nextSymbols)
                 activeDraftID = entry.id
             case .remove(let id):
                 remove(id)

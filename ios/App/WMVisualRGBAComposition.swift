@@ -11,6 +11,16 @@ enum WMVisualRGBAComposition {
         let ratio: Double
     }
 
+    struct SurfaceStates: Equatable {
+        let rest: Surface
+        /// The board does not receive a press. All other roles have a sample.
+        let pressed: Surface?
+    }
+
+    // ThemeSpec.kt:1994, Android Frost wallpaper. Opt-in reference sample only;
+    // neither the opacity nor the pressed artwork is encoded by WM2.
+    static let frostPress = WMVisualPresetCodeV2.RGBA(red: 255, green: 255, blue: 255, alpha: 0x73)
+
     static let black = WMThemeRGB(red: 0, green: 0, blue: 0)
     static let white = WMThemeRGB(red: 255, green: 255, blue: 255)
 
@@ -60,4 +70,42 @@ enum WMVisualRGBAComposition {
         }
         return result
     }
+
+    /// Android's ThemeSpec fallback shades the letter face a quarter of the
+    /// way toward its label. Keys share the result, with related tool and chip
+    /// active colors following it when absent. This reference uses the
+    /// resolved face and readable ink in encoded sRGB, not Android's Compose
+    /// interpolation, theme textures or independent pressed label overrides.
+    static func resolveStates(_ preset: WMVisualPresetCodeV2, defaults: [Role: WMThemeRGB],
+                              matte: WMThemeRGB, keyPressOverlay: WMVisualPresetCodeV2.RGBA? = nil)
+        -> [Role: SurfaceStates]? {
+        guard let rest = resolve(preset, defaults: defaults, matte: matte),
+              let letters = rest[.letters] else { return nil }
+
+        let keyPress = keyPressOverlay ?? derivedPress(letters)
+        var result: [Role: SurfaceStates] = [:]
+        for role in Role.allCases {
+            guard let normal = rest[role] else { return nil }
+            let pressed: Surface?
+            switch role {
+            case .board:
+                pressed = nil
+            case .alternates:
+                // This stands in for a selected cell on the popup. The popup
+                // background itself stays fixed, like the board.
+                pressed = readable(composite(derivedPress(normal), over: normal.fill))
+            case .letters, .modifiers, .space, .enter, .toolbar, .suggestions:
+                pressed = readable(composite(keyPress, over: normal.fill))
+            }
+            result[role] = SurfaceStates(rest: normal, pressed: pressed)
+        }
+        return result
+    }
+
+    private static func derivedPress(_ normal: Surface) -> WMVisualPresetCodeV2.RGBA {
+        let fill = composite(.init(red: normal.ink.red, green: normal.ink.green, blue: normal.ink.blue, alpha: 64),
+                             over: normal.fill)
+        return .init(red: fill.red, green: fill.green, blue: fill.blue, alpha: 255)
+    }
 }
+

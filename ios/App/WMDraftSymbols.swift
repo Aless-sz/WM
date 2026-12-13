@@ -1,9 +1,9 @@
 import Foundation
 
-/// App-only rehearsal of the existing LatAm symbol pages. These edits never
-/// enter the saved letters library or run on the keyboard extension.
+/// Editable LatAm symbol layers for the app-only draft library. Neither edits
+/// nor draft files are loaded or applied by the keyboard extension.
 struct WMDraftSymbols {
-    enum Layer: String, CaseIterable, Identifiable {
+    enum Layer: String, CaseIterable, Identifiable, Codable {
         case numbers, symbols, special
         var id: Self { self }
         var title: String {
@@ -26,13 +26,13 @@ struct WMDraftSymbols {
         }
     }
 
-    struct Address: Hashable {
+    struct Address: Hashable, Codable {
         let layer: Layer
         let row: Int
         let column: Int
     }
 
-    enum Refusal: Error, Equatable { case invalidAddress, stale, invalidAlternate }
+    enum Refusal: Error, Equatable { case invalidAddress, stale, invalidAlternate, invalidArchive }
     static let maximumAlternates = 12
     private var overrides: [Address: [String]] = [:]
     private(set) var revision = UUID()
@@ -84,5 +84,71 @@ struct WMDraftSymbols {
         value.utf8.count <= 24 && value.count == 1 && value.unicodeScalars.allSatisfy {
             !CharacterSet.controlCharacters.contains($0) && !CharacterSet.whitespacesAndNewlines.contains($0)
         }
+    }
+}
+
+extension WMDraftSymbols {
+    struct BaseIdentity: Codable, Equatable {
+        struct Cell: Codable, Equatable {
+            let title: Data
+            let holds: [Data]
+        }
+
+        struct Page: Codable, Equatable {
+            let layer: Layer
+            let rows: [[Cell]]
+        }
+
+        let revision: Int
+        let pages: [Page]
+    }
+
+    // Exact bytes retain distinctions Swift's canonical equivalence would
+    // collapse. The manifest gates compatibility; it is not authentication.
+    static let baseIdentity = BaseIdentity(revision: 1, pages: Layer.allCases.map { layer in
+        BaseIdentity.Page(layer: layer, rows: layer.source.map { row in
+            row.map { BaseIdentity.Cell(title: Data($0.title.utf8), holds: $0.holds.map { Data($0.utf8) }) }
+        })
+    })
+
+    struct Archived: Codable, Equatable {
+        struct Cell: Codable, Equatable {
+            let address: Address
+            let alternates: [String]
+        }
+
+        let cells: [Cell]
+        static let empty = Self(cells: [])
+    }
+
+    var archive: Archived {
+        let cells = Layer.allCases.flatMap { layer in
+            layer.source.enumerated().flatMap { row, keys in
+                keys.indices.compactMap { column -> Archived.Cell? in
+                    let address = Address(layer: layer, row: row, column: column)
+                    return overrides[address].map { Archived.Cell(address: address, alternates: $0) }
+                }
+            }
+        }
+        return Archived(cells: cells)
+    }
+
+    static func restore(_ archive: Archived) throws -> Self {
+        let cellLimit = baseIdentity.pages.reduce(0) { $0 + $1.rows.reduce(0) { $0 + $1.count } }
+        guard archive.cells.count <= cellLimit else { throw Refusal.invalidArchive }
+        var draft = Self()
+        var seen: Set<Address> = []
+        for cell in archive.cells {
+            guard seen.insert(cell.address).inserted,
+                  let original = draft.originalKey(at: cell.address),
+                  cell.alternates != original.holds,
+                  cell.alternates.count <= maximumAlternates,
+                  cell.alternates.allSatisfy(validAlternate),
+                  cell.alternates.allSatisfy({
+                      $0.utf8.elementsEqual($0.precomposedStringWithCanonicalMapping.utf8)
+                  }) else { throw Refusal.invalidArchive }
+            try draft.setAlternates(cell.alternates, at: cell.address, expecting: draft.revision)
+        }
+        return draft
     }
 }

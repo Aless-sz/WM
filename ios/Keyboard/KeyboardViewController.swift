@@ -85,6 +85,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var draggingSpace = false
     private var cursorDrag = true
     private var toolbarOrder = WMToolbarOrder()
+    private var secondaryToolbar = WMSecondaryToolbar()
+    private var secondaryToolbarRendered = false
     private var toolboxFolder = WMToolboxFolder()
     private enum ToolboxFolderPanel { case collapsed, expanded, editing }
     private var toolboxFolderPanel: ToolboxFolderPanel = .collapsed
@@ -130,6 +132,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(toolbarOrder.order.map { $0.rawValue }, forKey: "wm.toolbarOrder")
         prefs.set(toolboxOrder.stored, forKey: "wm.toolboxOrder")
         prefs.set(toolboxFolder.stored, forKey: "wm.toolboxFolder")
+        prefs.set(secondaryToolbar.stored, forKey: "wm.secondaryToolbar.v1")
         prefs.set(toolbarOrder.active.map { $0.rawValue }, forKey: "wm.toolbarEnabled")
         prefs.set(swipeToHide, forKey: "wm.swipeToHide")
         prefs.set(toolbarSwipeAction.rawValue, forKey: "wm.toolbarSwipeDown")
@@ -241,6 +244,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         alternateHoldTiming = WMAlternateHoldTiming.restore(prefs.object(forKey: "wm.alternateHoldTiming") as? Int)
         toolboxOrder = WMToolboxOrder(stored: prefs.stringArray(forKey: "wm.toolboxOrder"))
         toolboxFolder = WMToolboxFolder(stored: prefs.stringArray(forKey: "wm.toolboxFolder"))
+        secondaryToolbar = WMSecondaryToolbar(stored: prefs.stringArray(forKey: "wm.secondaryToolbar.v1"))
         toolbarOrder = WMToolbarOrder(order: prefs.stringArray(forKey: "wm.toolbarOrder"),
                                       enabled: prefs.stringArray(forKey: "wm.toolbarEnabled"),
                                       legacyCursor: prefs.bool(forKey: "wm.toolbarCursorArrows"))
@@ -320,7 +324,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
 
     private func updateKeyboardHeight() {
-        keyboardHeight?.constant = CGFloat(sizing.height(compactVertical: traitCollection.verticalSizeClass == .compact))
+        let baseHeight = sizing.height(compactVertical: traitCollection.verticalSizeClass == .compact)
+        let extra = secondaryToolbarRendered ? WMSecondaryToolbar.rowHeight + sizing.rowGap : 0
+        keyboardHeight?.constant = CGFloat(baseHeight + extra)
     }
 
     override func viewDidLayoutSubviews() {
@@ -790,7 +796,6 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private func render(closingTo closeTarget: String? = nil) {
         alternatesPopup.dismiss()
         dark = initialRenderedTheme.isAlwaysDark || themeMode.resolvesDark(systemDark: traitCollection.userInterfaceStyle == .dark)
-        updateKeyboardHeight()
         invalidateGlide(cancelTouch: true)
         glideLetters = []
         spaceKeyView = nil
@@ -799,6 +804,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let emojiAllowed = allowsEmoji
         renderedEmojiAllowed = emojiAllowed
         if showingEmoji && !emojiAllowed { showingEmoji = false }
+        secondaryToolbarRendered = secondaryToolbar.shown(
+            ordinaryField: emojiAllowed, typingSurface: !showingSettings && !showingEmoji)
+        updateKeyboardHeight()
         let panel = showingSettings ? String(describing: settingsPanel) : (showingEmoji ? "emoji" : nil)
         let previousPanel = renderedPanel
         renderedPanel = panel
@@ -911,7 +919,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             })
         }
         if !showingSettings && !showingEmoji {
-            for tool in toolbarOrder.active {
+            for tool in secondaryToolbar.primaryItems(toolbarOrder.active, ordinaryField: emojiAllowed) {
                 switch tool {
                 case .emoji where emojiAllowed:
                     addTool(button("☺︎", accessibilityLabel: "Emojis", identifier: "wm.k.emoji.open", icon: "face.smiling") { [weak self] in
@@ -943,6 +951,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         addTool(button("Ocultar", accessibilityLabel: "Ocultar teclado", identifier: "wm.k.hide", icon: "chevron.down") { [weak self] in self?.hideKeyboard() })
         stack.addArrangedSubview(toolbar)
         toolbar.heightAnchor.constraint(equalToConstant: showingSettings ? 36 : 40).isActive = true
+        if secondaryToolbarRendered { addSecondaryToolbar() }
         if showingSettings {
             if settingsPanel == .toolboxPersonal {
                 renderPersonalEntries(offset: settingsOffset)
@@ -1264,7 +1273,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             return
         }
         let ordinary = allowsEmoji
-        let visible = toolboxOrder.visible(ordinaryField: ordinary)
+        let visible = secondaryToolbar.toolboxItems(
+            toolboxOrder.visible(ordinaryField: ordinary), ordinaryField: ordinary)
         if !ordinary { resetToolboxFolderPanel() }
         if settingsPanel == .toolbox, ordinary, toolboxFolderPanel == .editing {
             renderToolboxFolderEditor(offset: offset)
@@ -2176,6 +2186,97 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         }
     }
 
+    private func addSecondaryToolbar() {
+        let row = UIStackView()
+        row.spacing = CGFloat(sizing.columnGap)
+        row.distribution = .fillEqually
+        row.accessibilityIdentifier = "wm.k.secondary-toolbar"
+        if secondaryToolbar.items.isEmpty {
+            row.addArrangedSubview(button("Configurar segunda barra", identifier: "wm.k.secondary-toolbar.empty") { [weak self] in
+                guard let self, self.secondaryToolbarRendered, self.allowsEmoji,
+                      !self.showingSettings, !self.showingEmoji, self.view.window != nil else { return }
+                self.showingSettings = true
+                self.openSettingsPanel(.toolbar)
+            })
+        }
+        for item in secondaryToolbar.items {
+            let icon: String
+            switch item {
+            case .emoji: icon = "face.smiling"
+            case .calculator: icon = "plus.forwardslash.minus"
+            case .cursor: icon = "arrow.left.and.right"
+            case .symbols: icon = "number"
+            }
+            let control = button(item.title, identifier: "wm.k.secondary-toolbar." + item.rawValue, icon: icon) { [weak self] in
+                guard let self, self.secondaryToolbarRendered, self.allowsEmoji,
+                      !self.showingSettings, !self.showingEmoji, self.view.window != nil,
+                      self.secondaryToolbar.items.contains(item) else { return }
+                switch item {
+                case .emoji:
+                    self.showingEmoji = true
+                    self.shifted = false
+                    self.render()
+                case .calculator:
+                    self.showingSettings = true
+                    self.openSettingsPanel(.toolboxCalculator)
+                case .cursor:
+                    self.showingSettings = true
+                    self.openSettingsPanel(.toolboxCursor)
+                case .symbols:
+                    self.symbols.toggle()
+                    self.extendedSymbols = false
+                    self.render()
+                }
+            }
+            row.addArrangedSubview(drawToolCircle(behind: control))
+        }
+        row.heightAnchor.constraint(equalToConstant: CGFloat(WMSecondaryToolbar.rowHeight)).isActive = true
+        stack.addArrangedSubview(row)
+    }
+
+    private func secondaryToolbarSettings() -> [UIView] {
+        func action(_ title: String, id: String, label: String? = nil, _ perform: @escaping (inout WMSecondaryToolbar) -> Void) -> UIButton {
+            button(title, accessibilityLabel: label, identifier: "wm.k.toolbar.second." + id) { [weak self] in
+                guard let self, self.showingSettings, self.settingsPanel == .toolbar, self.view.window != nil else { return }
+                perform(&self.secondaryToolbar)
+                self.persist()
+                self.render()
+            }
+        }
+        let toggle = action(secondaryToolbar.isEnabled ? "Segunda barra: sí" : "Segunda barra: no", id: "toggle") {
+            $0.isEnabled.toggle()
+        }
+        if secondaryToolbar.isEnabled { toggle.accessibilityTraits.insert(.selected) }
+        var rows: [UIView] = [toggle]
+        guard secondaryToolbar.isEnabled else { return rows }
+        let selected = Set(secondaryToolbar.items)
+        for item in secondaryToolbar.items + WMToolboxOrder.Item.allCases.filter({ !selected.contains($0) }) {
+            let row = UIStackView()
+            row.spacing = 4
+            let included = selected.contains(item)
+            let control = action((included ? "Quitar " : "Añadir ") + item.title, id: "item." + item.rawValue) {
+                $0.toggle(item)
+            }
+            if included { control.accessibilityTraits.insert(.selected) }
+            row.addArrangedSubview(control)
+            if included {
+                for earlier in [true, false] {
+                    let move = action(earlier ? "↑" : "↓",
+                                      id: (earlier ? "up." : "down.") + item.rawValue,
+                                      label: (earlier ? "Subir " : "Bajar ") + item.title + " en segunda barra") {
+                        $0.move(item, earlier: earlier)
+                    }
+                    move.isEnabled = secondaryToolbar.canMove(item, earlier: earlier)
+                    move.alpha = move.isEnabled ? 1 : 0.42
+                    move.widthAnchor.constraint(equalToConstant: 44).isActive = true
+                    row.addArrangedSubview(move)
+                }
+            }
+            rows.append(row)
+        }
+        return rows
+    }
+
     private func renderToolbarSettings(offset: CGPoint?) {
         var rows: [UIView] = []
         for (index, tool) in toolbarOrder.order.enumerated() {
@@ -2214,6 +2315,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 self?.render()
             })
         }
+        rows.append(contentsOf: secondaryToolbarSettings())
         addSettingsScroll(rows, offset: offset)
     }
 

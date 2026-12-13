@@ -265,3 +265,13 @@ Altura compacta: opción independiente que hereda la general de fábrica. Diccio
 Transferencia JSON solo de la apariencia de la app; el tema RGB del teclado queda pendiente, sin datos privados en el respaldo. La duración de los caracteres alternativos ahora tiene cuatro valores acotados. Glide reduce memoria temporal sin cambiar el comportamiento esperado; paridad confirmada en Linux. Los [contratos IA](AI_ROADMAP.md) y el [estudio del diccionario](PERSONAL_LEXICON_SHARING.md) no habilitan funciones de red o de compartición. Las pruebas iOS se conservan sin ejecutar.
 
 [Linux Swift: 179/179](https://github.com/Aless-sz/WM/actions/runs/48744202392/job/149843632406) y control estático de permisos. [Rust: 12/12 con diccionarios](https://github.com/Aless-sz/WM/actions/runs/48744202414/job/149843632759), con el caso de 30 comparaciones exactas de glide y los puentes C/Swift aprobados. Simulador omitido; siguen pendientes los selectores de archivo, la pulsación real, AMOLED y los campos privados. Ramas Android intactas en `8fec6306`.
+
+### 13 de diciembre · Estado de las nuevas tareas
+
+| Área | Incluido en este tramo | Pendiente |
+| --- | --- | --- |
+| Borradores LatAm | Persisten letras y alternativos de números, símbolos y especiales; verifican ambas bases. Compatibilidad/reparación según v1/v2/v3. | Activación desautorizada en este tramo; edición avanzada de geometría en las capas generadas y pruebas de la app en iOS. |
+| Barra secundaria local | Opt-in apagado de fábrica; cuatro acciones compatibles, editor accesible y filtro de duplicados. | Arrastre, posición/tamaño del original y captura/uso real en 14 Pro. |
+| Color v2 | Comparación Reposo/Pulsación, contraste sobre fondos de referencia, opción de ejemplo Frost. | Aplicación real del v2, nunca desde esta vista; captura y contraste UIKit. V1 intacto. |
+| Conversor local | 107 unidades fijas en 14 categorías, dentro de la app. | Panel del IME, pares recordados, moneda y lecturas del anfitrión no implementados. |
+| IA aislada | Admisión de sesión y drenaje por recursos; ignora señales de otro identificador. | Sin conexión al lifecycle de iOS, modelos, inferencia, red ni proveedores. |

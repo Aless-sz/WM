@@ -83,11 +83,27 @@ do {
     let store = WMLayoutDraftStore(directory: temp)
     var library = try store.load(original: baseline)
     check("missing library is an empty library", library.entries.isEmpty)
-    let savedID = try library.save(draft, replacing: nil)
-    let duplicateID = try library.save(draft, replacing: nil)
+    let number = WMDraftSymbols.Address(layer: .numbers, row: 0, column: 0)
+    let symbol = WMDraftSymbols.Address(layer: .symbols, row: 0, column: 0)
+    let special = WMDraftSymbols.Address(layer: .special, row: 0, column: 0)
+    var layerDraft = WMDraftSymbols()
+    try layerDraft.setAlternates(["ñ"], at: number, expecting: layerDraft.revision)
+    try layerDraft.setAlternates([], at: symbol, expecting: layerDraft.revision)
+    try layerDraft.setAlternates(["é"], at: special, expecting: layerDraft.revision)
+    let savedID = try library.save(draft, symbols: layerDraft, replacing: nil)
+    let duplicateID = try library.save(draft, symbols: layerDraft, replacing: nil)
     try store.store(library, original: baseline)
     let loaded = try store.load(original: baseline)
     check("disk roundtrip preserves separate saved and duplicated drafts", loaded == library && savedID != duplicateID)
+    let layersOnDisk = try WMDraftSymbols.restore(loaded.entries[0].symbols!)
+    check("one saved draft reopens all three layers including an explicitly empty hold",
+          layersOnDisk.key(at: number)?.holds == ["ñ"]
+          && layersOnDisk.key(at: symbol)?.holds == []
+          && layersOnDisk.key(at: special)?.holds == ["é"]
+          && layersOnDisk.revision != layerDraft.revision)
+    layerDraft.reset(.numbers)
+    check("unsaved layer changes do not affect the copied or saved draft",
+          loaded.entries[0].symbols == loaded.entries[1].symbols && loaded.entries[0].symbols != layerDraft.archive)
     let differentBytes = try WMDraftLayout(asset: sample + Data([32]))
     check("base identity preserves format and layout versions plus exact asset bytes",
           baseline.base.formatVersion == 1 && baseline.base.layoutVersion == 2
@@ -103,9 +119,61 @@ do {
     check("admin removal removes only the selected draft",
           removable.entries.map(\.id) == [duplicateID] && rejected { try removable.remove(savedID) })
 
-    // Simulate the exact old application payload with no base manifest.
     let newBytes = try Data(contentsOf: store.file)
-    var legacyObject = try JSONSerialization.jsonObject(with: newBytes) as! [String: Any]
+    let modernObject = try JSONSerialization.jsonObject(with: newBytes) as! [String: Any]
+    var v2 = modernObject
+    v2["version"] = 2
+    v2.removeValue(forKey: "symbolBase")
+    v2["entries"] = (v2["entries"] as! [[String: Any]]).map { entry -> [String: Any] in
+        var lettersOnly = entry
+        lettersOnly.removeValue(forKey: "symbols")
+        return lettersOnly
+    }
+    let v2Bytes = try JSONSerialization.data(withJSONObject: v2)
+    try v2Bytes.write(to: store.file)
+    let compatible = try store.load(original: baseline)
+    let v2Readback = try Data(contentsOf: store.file)
+    check("v2 opens in memory without writing and supplies untouched default symbol layers",
+          compatible.entries.map(\.id) == loaded.entries.map(\.id)
+          && compatible.entries.map(\.snapshot) == loaded.entries.map(\.snapshot)
+          && compatible.entries.allSatisfy { $0.symbols == .empty }
+          && v2Readback == v2Bytes)
+    try store.store(compatible, original: baseline)
+    let explicitBytes = try Data(contentsOf: store.file)
+    let explicitV3 = try JSONSerialization.jsonObject(with: explicitBytes) as! [String: Any]
+    check("the next explicit v2 save writes format v3", explicitV3["version"] as? Int == 3)
+
+    func corruptV3(_ mutation: (inout [String: Any]) -> Void) throws -> Data {
+        var payload = modernObject
+        mutation(&payload)
+        return try JSONSerialization.data(withJSONObject: payload)
+    }
+    let changedIdentity = try corruptV3 {
+        var generated = $0["symbolBase"] as! [String: Any]
+        generated["revision"] = 999
+        $0["symbolBase"] = generated
+    }
+    try changedIdentity.write(to: store.file)
+    let wrongBaseRejected = rejected { _ = try store.load(original: baseline) }
+    let wrongBaseWriteRejected = rejected { try store.store(compatible, original: baseline) }
+    let untouchedBase = try Data(contentsOf: store.file)
+    check("changed base identity fails closed without overwriting its bytes",
+          wrongBaseRejected && wrongBaseWriteRejected && untouchedBase == changedIdentity)
+
+    let missingLayers = try corruptV3 {
+        var entries = $0["entries"] as! [[String: Any]]
+        entries[0].removeValue(forKey: "symbols")
+        $0["entries"] = entries
+    }
+    check("v3 cannot silently discard missing symbol amendments",
+          rejected { _ = try WMLayoutDraftLibrary.decode(missingLayers, original: baseline) })
+
+    let disguisedV2 = try corruptV3 { $0["version"] = 2 }
+    check("v2 discriminator cannot hide v3 layer data",
+          rejected { _ = try WMLayoutDraftLibrary.decode(disguisedV2, original: baseline) })
+
+    // Simulate the exact old application payload with no base manifest.
+    var legacyObject = v2
     legacyObject["version"] = 1
     legacyObject.removeValue(forKey: "base")
     let legacyBytes = try JSONSerialization.data(withJSONObject: legacyObject, options: [.prettyPrinted, .sortedKeys])
@@ -120,7 +188,7 @@ do {
     let preserved = try Data(contentsOf: store.recoveryFile)
     let migrationReadback = try store.load(original: baseline)
     check("explicit v1 recovery preserves exact old bytes and migrates validated drafts",
-          preserved == legacyBytes && migrated == loaded && migrationReadback == loaded)
+          preserved == legacyBytes && migrated == compatible && migrationReadback == compatible)
     try legacyBytes.write(to: store.file)
     check("an existing recovery file prevents a second recovery",
           rejected { _ = try store.recoverLegacy(original: baseline) })
@@ -133,13 +201,14 @@ do {
           restored.archive == draft.archive && restored.revision != draft.revision)
     var changed = restored
     try changed.setGeometry(height: 51, spacing: 2, expecting: changed.revision)
-    _ = try library.save(changed, replacing: savedID)
-    check("saving to one draft does not change the duplicated snapshot",
-          library.entries[0].snapshot == changed.archive && library.entries[1].snapshot == draft.archive)
+    _ = try library.save(changed, symbols: layerDraft, replacing: savedID)
+    check("saving to one draft does not change the duplicate's letters or layers",
+          library.entries[0].snapshot == changed.archive && library.entries[1].snapshot == draft.archive
+          && library.entries[0].symbols == layerDraft.archive && library.entries[1].symbols == layersOnDisk.archive)
     let beforeFull = library.entries.count
-    for _ in beforeFull..<WMLayoutDraftLibrary.limit { _ = try library.save(draft, replacing: nil) }
+    for _ in beforeFull..<WMLayoutDraftLibrary.limit { _ = try library.save(draft, symbols: layerDraft, replacing: nil) }
     check("full library fails without evicting a saved draft",
-          rejected { _ = try library.save(draft, replacing: nil) } && library.entries.count == WMLayoutDraftLibrary.limit)
+          rejected { _ = try library.save(draft, symbols: layerDraft, replacing: nil) } && library.entries.count == WMLayoutDraftLibrary.limit)
     var badRows = restored.archive.rows
     badRows[0][0] = badRows[1][0]
     let bad = WMDraftLayout.Archived(rows: badRows, keyHeight: restored.keyHeight, spacing: restored.spacing)

@@ -34,5 +34,45 @@ check("all eight resolved surfaces; absent role inherits, not transparent", exam
       && example?[.suggestions]?.fill == green && example?[.alternates]?.fill == green)
 check("contrast follows composed fill, not transparent source", example?[.letters] == C.readable(purple))
 check("incomplete reference palette rejected", C.resolve(preset, defaults: [.board: red], matte: blue) == nil)
+let regularStates = C.resolveStates(preset, defaults: defaults, matte: blue)
+check("pressed preview preserves all eight rest values exactly", regularStates?.count == 8
+      && V.ColorRole.allCases.allSatisfy { regularStates?[$0]?.rest == example?[$0] })
+check("board stays fixed; each interactive role has a pressed sample", regularStates?[.board]?.pressed == nil
+      && V.ColorRole.allCases.filter { $0 != .board }.allSatisfy { regularStates?[$0]?.pressed != nil })
+let expectedDerivation = WMThemeRGB(red: 160, green: 64, blue: 159)
+check("derived letter shade blends toward its label and is reused across keys and active chips",
+      regularStates?[.letters]?.pressed == C.readable(expectedDerivation)
+      && regularStates?[.modifiers]?.pressed?.fill == expectedDerivation
+      && regularStates?[.space]?.pressed?.fill == expectedDerivation
+      && regularStates?[.enter]?.pressed?.fill == expectedDerivation
+      && regularStates?[.toolbar]?.pressed?.fill == expectedDerivation
+      && regularStates?[.suggestions]?.pressed?.fill == expectedDerivation)
+let selectedPopup = WMThemeRGB(red: 0, green: 191, blue: 0)
+check("selected alternate derives from popup, independently of shared key press",
+      regularStates?[.alternates]?.pressed == C.readable(selectedPopup))
+let fullyTransparent = C.resolveStates(preset, defaults: defaults, matte: blue, keyPressOverlay: zero)
+check("explicit transparent press reveals each idle face, not the board or default press",
+      fullyTransparent?[.toolbar]?.pressed == example?[.toolbar]
+      && fullyTransparent?[.modifiers]?.pressed == example?[.modifiers]
+      && fullyTransparent?[.alternates]?.pressed == regularStates?[.alternates]?.pressed)
+let hardPress = C.resolveStates(preset, defaults: defaults, matte: blue, keyPressOverlay: opaque)
+check("explicit opaque press replaces key fill and chooses readable ink on final result",
+      hardPress?[.letters]?.pressed == C.readable(blue) && hardPress?[.enter]?.pressed?.ink == C.white)
+let frostStates = C.resolveStates(preset, defaults: defaults, matte: blue, keyPressOverlay: C.frostPress)
+let frostLetters = WMThemeRGB(red: 185, green: 115, blue: 185)
+let frostToolbar = WMThemeRGB(red: 115, green: 115, blue: 255)
+check("Frost source-over resolves the same opacity over different underlying role faces",
+      frostStates?[.letters]?.pressed == C.readable(frostLetters)
+      && frostStates?[.toolbar]?.pressed == C.readable(frostToolbar)
+      && frostStates?[.board] == regularStates?[.board]
+      && frostStates?[.alternates] == regularStates?[.alternates])
+let frostDark = C.resolveStates(preset, defaults: defaults, matte: C.black, keyPressOverlay: C.frostPress)
+check("reference matte propagates through transparent board and letter to pressed contrast",
+      frostDark?[.letters]?.pressed == C.readable(.init(red: 185, green: 115, blue: 115))
+      && frostDark?[.letters]?.pressed != frostStates?[.letters]?.pressed)
+check("pressed preview requires a complete reference palette", C.resolveStates(preset, defaults: [.board: red], matte: blue) == nil)
+check("preview does not extend the wire format",
+      preset.code.utf8.count == V.characterCount && V(code: preset.code) == preset)
 print("RGBA preview: \(total - failed)/\(total) passed; \(failed) failed")
 if failed > 0 { exit(1) }
+

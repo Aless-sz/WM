@@ -10,6 +10,8 @@ struct WMVisualRGBAPreviewView: View {
     @State private var preset: WMVisualPresetCodeV2?
     @State private var invalid = false
     @State private var darkMatte = false
+    @State private var showPressed = false
+    @State private var frostReference = false
 
     var body: some View {
         Form {
@@ -26,6 +28,8 @@ struct WMVisualRGBAPreviewView: View {
                         bodyCode = String(sample.code.dropFirst(WMVisualPresetCodeV2.prefix.count))
                         preset = sample
                         invalid = false
+                        showPressed = false
+                        frostReference = false
                     }
                 }
                 .accessibilityIdentifier("wm.visual-v2-preview.example")
@@ -70,22 +74,46 @@ struct WMVisualRGBAPreviewView: View {
 
             if let preset, let surfaces = resolved(preset) {
                 Section("Ocho superficies · " + preset.family.title) {
-                    ForEach(Role.allCases, id: \.rawValue) { role in
-                        if let surface = surfaces[role] { swatch(role, surface) }
+                    Picker("Estado de muestra", selection: $showPressed) {
+                        Text("Reposo").tag(false)
+                        Text("Pulsación").tag(true)
                     }
-                    Text("Contraste WCAG de referencia para texto sólido sobre el color compuesto. No certifica la interfaz final del teclado.")
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("wm.visual-v2-preview.state")
+                    if showPressed {
+                        Toggle("Capa translúcida Frost de Android", isOn: $frostReference)
+                            .accessibilityIdentifier("wm.visual-v2-preview.frost")
+                    }
+                    ForEach(Role.allCases, id: \.rawValue) { role in
+                        if let states = surfaces[role] {
+                            let pressed = showPressed ? states.pressed : nil
+                            let stateName = role == .board ? "Fondo fijo"
+                                : (!showPressed ? "Reposo" : (role == .alternates ? "Celda seleccionada" : "Pulsación"))
+                            swatch(role, pressed ?? states.rest, state: stateName)
+                        }
+                    }
+                    Text("Contraste WCAG de referencia tras componer la transparencia. Frost es una muestra temporal, no un ajuste del código. No certifica la interfaz final del teclado.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
         }
         .navigationTitle("Vista previa RGBA")
-        .onDisappear { bodyCode = ""; resetPreview() }
+        .onDisappear {
+            bodyCode = ""
+            darkMatte = false
+            resetPreview()
+        }
     }
 
-    private func resetPreview() { preset = nil; invalid = false }
+    private func resetPreview() {
+        preset = nil
+        invalid = false
+        showPressed = false
+        frostReference = false
+    }
 
-    private func resolved(_ preset: WMVisualPresetCodeV2) -> [Role: WMVisualRGBAComposition.Surface]? {
+    private func resolved(_ preset: WMVisualPresetCodeV2) -> [Role: WMVisualRGBAComposition.SurfaceStates]? {
         let dark = darkMatte || preset.family.isAlwaysDark
         let traits = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
         let palette = preset.family.palette(dark: dark)
@@ -98,11 +126,12 @@ struct WMVisualRGBAPreviewView: View {
             .enter: rgb(palette.enter), .toolbar: rgb(palette.toolFill),
             .suggestions: rgb(palette.suggestionFill ?? palette.key), .alternates: rgb(palette.popupFill)
         ]
-        return WMVisualRGBAComposition.resolve(preset, defaults: defaults,
-            matte: darkMatte ? WMVisualRGBAComposition.black : WMVisualRGBAComposition.white)
+        return WMVisualRGBAComposition.resolveStates(preset, defaults: defaults,
+            matte: darkMatte ? WMVisualRGBAComposition.black : WMVisualRGBAComposition.white,
+            keyPressOverlay: frostReference ? WMVisualRGBAComposition.frostPress : nil)
     }
 
-    private func swatch(_ role: Role, _ surface: WMVisualRGBAComposition.Surface) -> some View {
+    private func swatch(_ role: Role, _ surface: WMVisualRGBAComposition.Surface, state: String) -> some View {
         let name: String
         switch role {
         case .board: name = "Tablero"
@@ -115,16 +144,18 @@ struct WMVisualRGBAPreviewView: View {
         case .alternates: name = "Alternativos"
         }
         let ratio = surface.ratio.formatted(.number.precision(.fractionLength(2)))
-        return HStack {
-            Text(name)
-            Spacer()
-            Text(surface.fill.hex + " · " + ratio + ":1")
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(name).font(.subheadline.weight(.semibold))
+            Text(state + " · " + surface.fill.hex + " · " + ratio + ":1")
+                .font(.caption)
         }
-        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
         .foregroundStyle(color(surface.ink))
         .background(color(surface.fill), in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(name))
+        .accessibilityValue(Text("\(state); color \(surface.fill.hex); contraste \(ratio) a uno"))
         .accessibilityIdentifier("wm.visual-v2-preview.role.\(role.rawValue)")
     }
 
@@ -132,3 +163,4 @@ struct WMVisualRGBAPreviewView: View {
         Color(.sRGB, red: Double(rgb.red) / 255, green: Double(rgb.green) / 255, blue: Double(rgb.blue) / 255)
     }
 }
+

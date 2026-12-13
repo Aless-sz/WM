@@ -1,10 +1,10 @@
 import Foundation
 
-/// Local subset of Android UnitConvert: shared affine/reciprocal formulas and fixed units.
+/// Fixed Android UnitConvert catalog and affine/reciprocal formulas, in source order.
 /// No dynamic units, currencies, clipboard, history or host-document access.
 enum WMLocalUnitConverter {
     enum Category: String, CaseIterable, Identifiable {
-        case length, mass, temperature, area, volume, speed, time, fuel
+        case length, mass, temperature, area, volume, speed, time, data, energy, power, pressure, angle, frequency, fuel
         var id: Self { self }
         var label: String {
             switch self {
@@ -15,19 +15,31 @@ enum WMLocalUnitConverter {
             case .volume: return "Volumen"
             case .speed: return "Velocidad"
             case .time: return "Tiempo"
+            case .data: return "Datos"
+            case .energy: return "Energía"
+            case .power: return "Potencia"
+            case .pressure: return "Presión"
+            case .angle: return "Ángulo"
+            case .frequency: return "Frecuencia"
             case .fuel: return "Rendimiento de combustible"
             }
         }
         var units: [Unit] {
             switch self {
-            case .length: return [.centimeter, .meter, .kilometer, .inch, .foot, .mile]
-            case .mass: return [.gram, .kilogram, .ounce, .pound]
+            case .length: return [.millimeter, .centimeter, .meter, .kilometer, .inch, .foot, .yard, .mile, .nauticalMile, .micrometer, .nanometer, .lightYear]
+            case .mass: return [.milligram, .gram, .kilogram, .tonne, .ounce, .pound, .stone, .tonUS, .carat]
             case .temperature: return [.celsius, .fahrenheit, .kelvin]
-            case .area: return [.squareMeter, .hectare, .squareKilometer, .acre]
-            case .volume: return [.milliliter, .liter, .cubicMeter, .gallonUS, .gallonUK]
-            case .speed: return [.meterPerSecond, .kilometerPerHour, .milePerHour, .knot]
-            case .time: return [.second, .minute, .hour, .day, .week]
-            case .fuel: return [.litersPer100km, .kilometersPerLiter, .mpgUS]
+            case .area: return [.squareMillimeter, .squareCentimeter, .squareMeter, .hectare, .squareKilometer, .squareInch, .squareFoot, .squareYard, .acre, .squareMile, .katha, .bigha]
+            case .volume: return [.milliliter, .liter, .cubicMeter, .teaspoonUS, .tablespoonUS, .fluidOunceUS, .cupUS, .pintUS, .quartUS, .gallonUS, .gallonUK, .cubicInch, .cubicFoot]
+            case .speed: return [.meterPerSecond, .kilometerPerHour, .milePerHour, .knot, .footPerSecond, .mach]
+            case .time: return [.millisecond, .second, .minute, .hour, .day, .week, .month, .year]
+            case .data: return [.bit, .byte, .kilobyte, .megabyte, .gigabyte, .terabyte, .kibibyte, .mebibyte, .gibibyte, .tebibyte]
+            case .energy: return [.joule, .kilojoule, .calorie, .kilocalorie, .wattHour, .kilowattHour, .btu, .electronvolt]
+            case .power: return [.watt, .kilowatt, .megawatt, .horsepower, .metricHorsepower]
+            case .pressure: return [.pascal, .kilopascal, .bar, .atmosphere, .psi, .millimeterMercury]
+            case .angle: return [.degree, .radian, .gradian, .turn, .arcminute, .arcsecond]
+            case .frequency: return [.hertz, .kilohertz, .megahertz, .gigahertz, .rpm]
+            case .fuel: return [.litersPer100km, .kilometersPerLiter, .mpgUS, .mpgUK]
             }
         }
     }
@@ -41,9 +53,25 @@ enum WMLocalUnitConverter {
         case meterPerSecond = "m/s", kilometerPerHour = "km/h", milePerHour = "mph", knot = "kn"
         case second = "s", minute = "min", hour = "h", day = "d", week = "wk"
         case litersPer100km = "L/100 km", kilometersPerLiter = "km/L", mpgUS = "mpg US"
+        case millimeter = "mm", yard = "yd", nauticalMile = "nmi", micrometer = "µm", nanometer = "nm", lightYear = "ly"
+        case milligram = "mg", tonne = "t", stone = "st", tonUS = "ton", carat = "ct"
+        case squareMillimeter = "mm²", squareCentimeter = "cm²", squareInch = "in²", squareFoot = "ft²"
+        case squareYard = "yd²", squareMile = "mi²", katha, bigha
+        case teaspoonUS = "tsp", tablespoonUS = "tbsp", fluidOunceUS = "fl oz", cupUS = "cup"
+        case pintUS = "pt", quartUS = "qt", cubicInch = "in³", cubicFoot = "ft³"
+        case footPerSecond = "ft/s", mach = "Mach", millisecond = "ms", month = "mo", year = "yr"
+        case bit, byte = "B", kilobyte = "kB", megabyte = "MB", gigabyte = "GB", terabyte = "TB"
+        case kibibyte = "KiB", mebibyte = "MiB", gibibyte = "GiB", tebibyte = "TiB"
+        case joule = "J", kilojoule = "kJ", calorie = "cal", kilocalorie = "kcal"
+        case wattHour = "Wh", kilowattHour = "kWh", btu = "BTU", electronvolt = "eV"
+        case watt = "W", kilowatt = "kW", megawatt = "MW", horsepower = "hp", metricHorsepower = "PS"
+        case pascal = "Pa", kilopascal = "kPa", bar, atmosphere = "atm", psi, millimeterMercury = "mmHg"
+        case degree = "°", radian = "rad", gradian = "gon", turn, arcminute = "′", arcsecond = "″"
+        case hertz = "Hz", kilohertz = "kHz", megahertz = "MHz", gigahertz = "GHz", rpm
+        case mpgUK = "mpg UK"
         var id: Self { self }
 
-        fileprivate var isReciprocal: Bool { self == .kilometersPerLiter || self == .mpgUS }
+        fileprivate var isReciprocal: Bool { self == .kilometersPerLiter || self == .mpgUS || self == .mpgUK }
 
         fileprivate var mapping: (factor: Double, offset: Double) {
             switch self {
@@ -75,6 +103,62 @@ enum WMLocalUnitConverter {
             case .week: return (604_800, 0)
             case .kilometersPerLiter: return (100, 0)
             case .mpgUS: return (235.214583, 0)
+            case .mpgUK: return (282.480936, 0)
+            case .millimeter, .millisecond: return (0.001, 0)
+            case .yard: return (0.9144, 0)
+            case .nauticalMile: return (1852, 0)
+            case .micrometer, .milligram, .squareMillimeter: return (1e-6, 0)
+            case .nanometer: return (1e-9, 0)
+            case .lightYear: return (9.4607304725808e15, 0)
+            case .tonne, .kilobyte, .kilojoule, .kilowatt, .kilopascal, .kilohertz: return (1000, 0)
+            case .stone: return (6.35029318, 0)
+            case .tonUS: return (907.18474, 0)
+            case .carat: return (0.0002, 0)
+            case .squareCentimeter: return (1e-4, 0)
+            case .squareInch: return (0.00064516, 0)
+            case .squareFoot: return (0.09290304, 0)
+            case .squareYard: return (0.83612736, 0)
+            case .squareMile: return (2_589_988.110336, 0)
+            case .katha: return (66.8902, 0)
+            case .bigha: return (1337.803, 0)
+            case .teaspoonUS: return (0.00492892159375, 0)
+            case .tablespoonUS: return (0.01478676478125, 0)
+            case .fluidOunceUS: return (0.0295735295625, 0)
+            case .cupUS: return (0.2365882365, 0)
+            case .pintUS: return (0.473176473, 0)
+            case .quartUS: return (0.946352946, 0)
+            case .cubicInch: return (0.016387064, 0)
+            case .cubicFoot: return (28.316846592, 0)
+            case .footPerSecond: return (0.3048, 0)
+            case .mach: return (340.29, 0)
+            case .month: return (2_629_746, 0)
+            case .year: return (31_556_952, 0)
+            case .bit: return (0.125, 0)
+            case .byte, .joule, .watt, .pascal, .degree, .hertz: return (1, 0)
+            case .megabyte, .megawatt, .megahertz: return (1e6, 0)
+            case .gigabyte, .gigahertz: return (1e9, 0)
+            case .terabyte: return (1e12, 0)
+            case .kibibyte: return (1024, 0)
+            case .mebibyte: return (1_048_576, 0)
+            case .gibibyte: return (1_073_741_824, 0)
+            case .tebibyte: return (1_099_511_627_776, 0)
+            case .calorie: return (4.184, 0)
+            case .kilocalorie: return (4184, 0)
+            case .wattHour: return (3600, 0)
+            case .kilowattHour: return (3_600_000, 0)
+            case .btu: return (1055.05585262, 0)
+            case .electronvolt: return (1.602176634e-19, 0)
+            case .horsepower: return (745.69987158227, 0)
+            case .metricHorsepower: return (735.49875, 0)
+            case .bar: return (100_000, 0)
+            case .atmosphere: return (101_325, 0)
+            case .psi: return (6894.757293168, 0)
+            case .millimeterMercury: return (133.322387415, 0)
+            case .radian: return (180 / Double.pi, 0)
+            case .gradian: return (0.9, 0)
+            case .turn: return (360, 0)
+            case .arcminute, .rpm: return (1.0 / 60, 0)
+            case .arcsecond: return (1.0 / 3600, 0)
             }
         }
     }

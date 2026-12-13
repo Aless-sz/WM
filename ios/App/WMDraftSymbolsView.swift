@@ -1,15 +1,18 @@
 import SwiftUI
 
 struct WMDraftSymbolsView: View {
-    @State private var model = WMDraftSymbols()
+    @Binding private var model: WMDraftSymbols
     @State private var layer = WMDraftSymbols.Layer.symbols
     @State private var selected: WMDraftSymbols.Address?
     @State private var input = ""
     @State private var error = false
 
+    init(model: Binding<WMDraftSymbols>) { _model = model }
+
     var body: some View {
+        let revision = model.revision
         Section("Capas del layout") {
-            Text("Previsualiza y prueba alternativos. Estas capas no se guardan con los borradores de letras ni se activan.")
+            Text("Edita los alternativos de estas capas. Se conservan al guardar el borrador y nunca se activan en el teclado.")
                 .foregroundStyle(.secondary)
             Picker("Capa", selection: $layer) {
                 ForEach(WMDraftSymbols.Layer.allCases) { item in Text(item.title).tag(item) }
@@ -27,7 +30,7 @@ struct WMDraftSymbolsView: View {
                         Button("Quitar") {
                             var next = key.holds
                             next.remove(at: index)
-                            update(next, at: selected)
+                            update(next, at: selected, expecting: revision)
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Quitar \(value)")
@@ -37,12 +40,13 @@ struct WMDraftSymbolsView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button("Añadir alternativo") {
-                    if update(key.holds + [input], at: selected) { input = "" }
+                    if update(key.holds + [input], at: selected, expecting: revision) { input = "" }
                 }
                 .disabled(input.isEmpty || key.holds.count >= WMDraftSymbols.maximumAlternates)
                 if error { Text("Alternativo inválido o repetido.").foregroundStyle(.secondary) }
             }
             Button("Restaurar esta capa") {
+                guard model.revision == revision else { return }
                 model.reset(layer)
                 clearSelection()
             }
@@ -86,9 +90,9 @@ struct WMDraftSymbolsView: View {
     }
 
     @discardableResult
-    private func update(_ values: [String], at address: WMDraftSymbols.Address) -> Bool {
+    private func update(_ values: [String], at address: WMDraftSymbols.Address, expecting revision: UUID) -> Bool {
         do {
-            try model.setAlternates(values, at: address, expecting: model.revision)
+            try model.setAlternates(values, at: address, expecting: revision)
             error = false
             return true
         } catch {

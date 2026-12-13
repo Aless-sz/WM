@@ -41,5 +41,23 @@ check("restore returns the original without changing another layer",
       draft.key(at: leading)?.holds == ["!", "¹", "₁"]
       && draft.key(at: firstSymbol)?.holds.first == "="
       && draft.revision != edited)
+let amendment = WMDraftSymbols.Archived.Cell(address: leading, alternates: [])
+let recorded = WMDraftSymbols.Archived(cells: [amendment])
+let restored = try! WMDraftSymbols.restore(recorded)
+check("empty amendments survive and remain distinct from the default",
+      restored.archive == recorded && restored.key(at: leading)?.holds == [])
+let malformed: [WMDraftSymbols.Archived] = [
+    .init(cells: [amendment, amendment]),
+    .init(cells: [.init(address: invalid, alternates: [])]),
+    .init(cells: [.init(address: leading, alternates: ["e\u{0301}"])]),
+    .init(cells: [.init(address: leading, alternates: ["x", "x"])]),
+    .init(cells: [.init(address: leading, alternates: ["!","¹","₁"])])
+]
+check("archive rejects duplicate addresses, invalid or noncanonical alternates and redundant originals",
+      malformed.allSatisfy { (try? WMDraftSymbols.restore($0)) == nil })
+check("base manifest pins layer order, original row and exact UTF-8",
+      WMDraftSymbols.baseIdentity.pages.map(\.layer) == [.numbers, .symbols, .special]
+      && WMDraftSymbols.baseIdentity.pages.first?.rows.first?.first?.title == Data("1".utf8)
+      && WMDraftSymbols.baseIdentity.pages.first?.rows.first?.first?.holds == ["!", "¹", "₁"].map { Data($0.utf8) })
 print("Draft symbol layers: \(total - failed)/\(total) passed; \(failed) failed")
 if failed > 0 { exit(1) }

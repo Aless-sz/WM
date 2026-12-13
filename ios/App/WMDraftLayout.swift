@@ -278,27 +278,36 @@ struct WMLayoutDraftLibrary: Codable, Equatable {
     struct Entry: Codable, Equatable, Identifiable {
         let id: UUID
         let snapshot: WMDraftLayout.Archived
+        // Absent only in v1/v2 archives.
+        let symbols: WMDraftSymbols.Archived?
     }
 
     enum Issue: Error, Equatable {
         case full, invalid, notFound, legacy, incompatible, recoveryExists, nothingToRecover
     }
-    private var version = 2
+    private var version = 3
     private var base: WMDraftLayout.BaseIdentity?
+    private var symbolBase: WMDraftSymbols.BaseIdentity?
     private(set) var entries: [Entry] = []
 
-    init(original: WMDraftLayout) { base = original.base }
+    init(original: WMDraftLayout) {
+        base = original.base
+        symbolBase = WMDraftSymbols.baseIdentity
+    }
 
-    mutating func save(_ draft: WMDraftLayout, replacing id: UUID?) throws -> UUID {
-        guard base == draft.base else { throw Issue.incompatible }
+    mutating func save(_ draft: WMDraftLayout, symbols: WMDraftSymbols,
+                       replacing id: UUID?) throws -> UUID {
+        guard version == 3, base == draft.base, symbolBase == WMDraftSymbols.baseIdentity
+        else { throw Issue.incompatible }
         try draft.validate()
+        let snapshot = symbols.archive
         if let id {
             guard let index = entries.firstIndex(where: { $0.id == id }) else { throw Issue.notFound }
-            entries[index] = Entry(id: id, snapshot: draft.archive)
+            entries[index] = Entry(id: id, snapshot: draft.archive, symbols: snapshot)
             return id
         }
         guard entries.count < Self.limit else { throw Issue.full }
-        let entry = Entry(id: UUID(), snapshot: draft.archive)
+        let entry = Entry(id: UUID(), snapshot: draft.archive, symbols: snapshot)
         entries.append(entry)
         return entry.id
     }
@@ -316,7 +325,19 @@ struct WMLayoutDraftLibrary: Codable, Equatable {
     }
 
     static func decode(_ data: Data, original: WMDraftLayout) throws -> Self {
-        let library = try parsed(data)
+        var library = try parsed(data)
+        if library.version == 1 {
+            guard library.base == nil else { throw Issue.incompatible }
+            try library.validateLettersOnly(original)
+            throw Issue.legacy
+        }
+        if library.version == 2 {
+            guard library.base == original.base else { throw Issue.incompatible }
+            try library.validateLettersOnly(original)
+            library.upgradeLettersOnly()
+            // Reading a v2 file does not rewrite it. The first explicit
+            // save/delete writes a validated, atomically encoded v3 file.
+        }
         try library.validate(original)
         return library
     }
@@ -324,9 +345,9 @@ struct WMLayoutDraftLibrary: Codable, Equatable {
     fileprivate static func recoverLegacy(_ data: Data, original: WMDraftLayout) throws -> Self {
         var library = try parsed(data)
         guard library.version == 1, library.base == nil else { throw Issue.nothingToRecover }
-        try library.validateEntries(original)
+        try library.validateLettersOnly(original)
         library.base = original.base
-        library.version = 2
+        library.upgradeLettersOnly()
         return library
     }
 
@@ -337,13 +358,25 @@ struct WMLayoutDraftLibrary: Codable, Equatable {
     }
 
     private func validate(_ original: WMDraftLayout) throws {
-        // Older archives predate base identity; explicit review is required.
-        if version == 1, base == nil {
-            try validateEntries(original)
-            throw Issue.legacy
-        }
-        guard version == 2, base == original.base else { throw Issue.incompatible }
+        guard version == 3, base == original.base, symbolBase == WMDraftSymbols.baseIdentity
+        else { throw Issue.incompatible }
         try validateEntries(original)
+        for item in entries {
+            guard let symbols = item.symbols, (try? WMDraftSymbols.restore(symbols)) != nil
+            else { throw Issue.incompatible }
+        }
+    }
+
+    private func validateLettersOnly(_ original: WMDraftLayout) throws {
+        guard symbolBase == nil, entries.allSatisfy({ $0.symbols == nil })
+        else { throw Issue.incompatible }
+        try validateEntries(original)
+    }
+
+    private mutating func upgradeLettersOnly() {
+        entries = entries.map { Entry(id: $0.id, snapshot: $0.snapshot, symbols: .empty) }
+        symbolBase = WMDraftSymbols.baseIdentity
+        version = 3
     }
 
     private func validateEntries(_ original: WMDraftLayout) throws {
