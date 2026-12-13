@@ -118,3 +118,7 @@ Popup nativo usa 18 pt nominales como aproximación a [Android 18sp](https://git
 ### 13 de diciembre · Interrupciones de alternativos y formas de la vista v2
 
 La vista RGBA refleja radio de teclas, modificadores, Espacio/Retorno, barra y alternativos. En la barra, cero oculta la cara circular pero conserva el icono; cara transparente no equivale a eliminar el control. Las formas, contraste y etiquetas son referencias de app, no preset aplicado. En el popup nativo, un cambio a Reducir movimiento asienta la animación abierta manteniendo el control seleccionado en su centro y sin producir texto. Contrastar capturas de Android y UIKit con mismas capas y tema; giro, VoiceOver e iconos reales siguen pendientes en [matriz iOS](IOS_VALIDATION_MATRIX.md).
+
+### 13 de diciembre · Posición y tamaño de pista
+
+[Original Android](ANDROID_IOS_CROSSWALK.md#delta-de-implementación--pistas-y-alternativos): seis anclajes, con desplazamientos arbitrarios en Android que iOS no replica. iOS usa 1 pt vertical, 4 pt laterales y tamaños 7/8,5/10 pt. Son métricas de referencia, no capturas. Se mide la etiqueta en las dimensiones que recibe la tecla; si no cabe sin invadir la letra/imagen no se dibuja. Verificar legibilidad, contrastes (normal/reforzado), fila numérica, barras y sugerencias en 14 Pro/SE 3 con los mismos presets. La etiqueta decorativa no duplica el foco accesible. El popup conserva salida explícita y no redirige foco tras una cancelación del sistema.

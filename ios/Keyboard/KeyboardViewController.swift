@@ -108,6 +108,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     private var keyOutline = false
     private var largeKeyLabels = false
     private var cornerHints = true
+    private var keyHintStyle = WMKeyHintStyle()
     private var strongerKeyContrast = false
     private var animateKeys = true
     private var punctuationSpace = true
@@ -147,6 +148,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         prefs.set(strongerKeyContrast, forKey: "wm.strongerKeyContrast")
         prefs.set(largeKeyLabels, forKey: "wm.largeKeyLabels")
         prefs.set(cornerHints, forKey: "wm.cornerHints")
+        prefs.set(keyHintStyle.position.rawValue, forKey: "wm.keyHintPosition")
+        prefs.set(keyHintStyle.size.rawValue, forKey: "wm.keyHintSize")
         prefs.set(keyOutline, forKey: "wm.keyOutline")
         prefs.set(corners.rawValue, forKey: "wm.keyCorners")
         prefs.set(sizing.size.rawValue, forKey: "wm.keyboardSize")
@@ -263,6 +266,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         strongerKeyContrast = prefs.bool(forKey: "wm.strongerKeyContrast")
         largeKeyLabels = prefs.bool(forKey: "wm.largeKeyLabels")
         cornerHints = prefs.bool(forKey: "wm.cornerHints")
+        keyHintStyle = .restore(position: prefs.string(forKey: "wm.keyHintPosition"),
+                                size: prefs.string(forKey: "wm.keyHintSize"))
         keyOutline = prefs.bool(forKey: "wm.keyOutline")
         animateKeys = prefs.bool(forKey: "wm.animation")
         punctuationSpace = prefs.bool(forKey: "wm.punctuationSpace")
@@ -765,8 +770,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         return rows
     }
     private func button(_ title: String, accessibilityLabel: String? = nil, identifier: String? = nil, icon: String? = nil,
-                        action: @escaping () -> Void) -> UIButton {
-        let b = UIButton(type: .system)
+                        keyFace: Bool = false, action: @escaping () -> Void) -> UIButton {
+        let b: UIButton = keyFace ? WMHintKeyButton(type: .system) : UIButton(type: .system)
         b.setTitle(title, for: .normal)
         b.titleLabel?.font = .systemFont(ofSize: 19, weight: .medium)
         b.titleLabel?.adjustsFontSizeToFitWidth = true
@@ -1106,6 +1111,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 self.largeKeyLabels = false
                 self.strongerKeyContrast = false
                 self.cornerHints = true
+                self.keyHintStyle = WMKeyHintStyle()
                 self.animateKeys = true
             }))
             var controls: [UIView] = settings.map { title, change in
@@ -1196,7 +1202,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 case "emoji": icon = "face.smiling"
                 default: icon = nil
                 }
-                let b = button(title, identifier: identifier, icon: icon) { [weak self] in self?.press(item) }
+                let b = button(title, identifier: identifier, icon: icon, keyFace: !(item.longPress ?? []).isEmpty) { [weak self] in
+                    self?.press(item)
+                }
                 b.titleLabel?.font = .systemFont(ofSize: action == nil ? 23 : 16, weight: .regular)
                 if ["shift", "delete", "enter", "symbols", "symbols_page", "emoji", "language_switch"].contains(item.action?.type ?? "") {
                     if action == "enter" {
@@ -1271,21 +1279,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 }
                 if let values = item.longPress, !values.isEmpty {
                     alternatesPopup.register(b, glyphs: values, timing: alternateHoldTiming)
+                    b.accessibilityHint = "Mantén pulsado para ver caracteres alternativos."
                     if cornerHints, let hint = values.first, hint.count <= 2 {
-                        let label = UILabel()
-                        label.text = hint
-                        label.font = .systemFont(ofSize: 8.5)
-                        label.textColor = b.titleColor(for: .normal)?.withAlphaComponent(0.62)
-                        label.textAlignment = .right
-                        label.isAccessibilityElement = false
-                        label.isUserInteractionEnabled = false
-                        label.translatesAutoresizingMaskIntoConstraints = false
-                        b.addSubview(label)
-                        NSLayoutConstraint.activate([
-                            label.topAnchor.constraint(equalTo: b.topAnchor, constant: 1),
-                            label.trailingAnchor.constraint(equalTo: b.trailingAnchor, constant: -4),
-                        ])
-                        b.accessibilityHint = "Mantén pulsado para ver caracteres alternativos."
+                        let ink = b.titleColor(for: .normal)?.withAlphaComponent(strongerKeyContrast ? 1 : 0.62)
+                        (b as? WMHintKeyButton)?.configureHint(hint, style: keyHintStyle, ink: ink)
                     }
                 }
                 // UIKit resolves .highlighted itself and restores .normal on release
@@ -1999,9 +1996,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                 ("Borde de teclas: " + (keyOutline ? "sí" : "no"), "outline", { $0.keyOutline.toggle() }),
                 ("Animación: " + (animateKeys ? "sí" : "no"), "motion", { $0.animateKeys.toggle() }),
                 ("Pistas de caracteres: " + (cornerHints ? "sí" : "no"), "hints", { $0.cornerHints.toggle() }),
+                ("Posición de pista: " + keyHintStyle.position.label, "hints.position",
+                 { $0.keyHintStyle.position = $0.keyHintStyle.position.next }),
+                ("Tamaño de pista: " + keyHintStyle.size.label, "hints.size",
+                 { $0.keyHintStyle.size = $0.keyHintStyle.size.next }),
                 ("Letras grandes: " + (largeKeyLabels ? "sí" : "no"), "keyfont", { $0.largeKeyLabels.toggle() }),
                 ("Contraste reforzado: " + (strongerKeyContrast ? "sí" : "no"), "contrast", { $0.strongerKeyContrast.toggle() }),
-                ("Restablecer estilo de teclas", "style.reset", { $0.corners = .standard; $0.shapeOverrides = WMThemeShapeOverrides(); $0.keyOutline = false; $0.largeKeyLabels = false; $0.strongerKeyContrast = false; $0.cornerHints = true; $0.animateKeys = true })
+                ("Restablecer estilo de teclas", "style.reset", { $0.corners = .standard; $0.shapeOverrides = WMThemeShapeOverrides(); $0.keyOutline = false; $0.largeKeyLabels = false; $0.strongerKeyContrast = false; $0.cornerHints = true; $0.keyHintStyle = WMKeyHintStyle(); $0.animateKeys = true })
             ]
         case .writing:
             settings = [
@@ -2051,6 +2052,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
             }
             if entry.id.hasPrefix("shape."), entry.id != "shape.reset" {
                 row.accessibilityHint = "Cambia el radio y actualiza la vista previa."
+            } else if entry.id == "hints.position" || entry.id == "hints.size" {
+                row.accessibilityHint = "Cambia la pista visual, no el carácter ni su menú de alternativos."
             } else if entry.id == "alternate.timing" {
                 row.accessibilityHint = "Cambia el tiempo para mostrar el menú de caracteres alternativos."
             } else if entry.id == "size.compact" {

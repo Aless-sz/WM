@@ -144,3 +144,82 @@ enum WMPanelRevealGeometry {
                      maskStart: CGRect(x: left, y: top, width: right - left, height: bottom - top))
     }
 }
+
+/// Local presets for the hint lane; neither the typed value nor the
+/// alternates menu changes. No arbitrary offsets can move it off a key.
+struct WMKeyHintStyle {
+    enum Position: String, CaseIterable {
+        case topEnd, bottomEnd, topStart, bottomStart, topCenter, bottomCenter
+
+        var label: String {
+            switch self {
+            case .topEnd: return "arriba a la derecha"
+            case .bottomEnd: return "abajo a la derecha"
+            case .topStart: return "arriba a la izquierda"
+            case .bottomStart: return "abajo a la izquierda"
+            case .topCenter: return "arriba al centro"
+            case .bottomCenter: return "abajo al centro"
+            }
+        }
+
+        var next: Self {
+            let index = Self.allCases.firstIndex(of: self) ?? 0
+            return Self.allCases[(index + 1) % Self.allCases.count]
+        }
+    }
+
+    enum Size: String, CaseIterable {
+        case standard, large, small
+        var points: CGFloat {
+            switch self {
+            case .standard: return 8.5
+            case .large: return 10
+            case .small: return 7
+            }
+        }
+
+        var label: String {
+            switch self {
+            case .standard: return "estándar"
+            case .large: return "grande"
+            case .small: return "pequeña"
+            }
+        }
+
+        var next: Self {
+            let index = Self.allCases.firstIndex(of: self) ?? 0
+            return Self.allCases[(index + 1) % Self.allCases.count]
+        }
+    }
+
+    var position: Position = .topEnd
+    var size: Size = .standard
+
+    static func restore(position: String?, size: String?) -> Self {
+        Self(position: position.flatMap(Position.init(rawValue:)) ?? .topEnd,
+             size: size.flatMap(Size.init(rawValue:)) ?? .standard)
+    }
+
+    func frame(keySize: CGSize, hintSize: CGSize, primary: CGRect) -> CGRect? {
+        let w = keySize.width, h = keySize.height
+        let hw = hintSize.width.rounded(.up), hh = hintSize.height.rounded(.up)
+        guard w.isFinite, h.isFinite, hw.isFinite, hh.isFinite,
+              primary.minX.isFinite, primary.maxX.isFinite,
+              primary.minY.isFinite, primary.maxY.isFinite,
+              w > 0, h > 0, hw > 0, hh > 0, hw <= w - 8, hh <= h - 2 else { return nil }
+        let x: CGFloat
+        switch position {
+        case .topStart, .bottomStart: x = 4
+        case .topEnd, .bottomEnd: x = w - 4 - hw
+        case .topCenter, .bottomCenter: x = (w - hw) / 2
+        }
+        let y: CGFloat
+        switch position {
+        case .topEnd, .topStart, .topCenter: y = 1
+        case .bottomEnd, .bottomStart, .bottomCenter: y = h - 1 - hh
+        }
+        let result = CGRect(x: x, y: y, width: hw, height: hh)
+        // Prioritize the actual key label in compact rows or large-text mode.
+        return !primary.isEmpty && result.intersects(primary.insetBy(dx: -1, dy: -1)) ? nil : result
+    }
+}

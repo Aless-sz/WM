@@ -49,6 +49,7 @@ final class WMAlternatesPopup: NSObject {
     private var index: Int?
     private var style: Style?
     private var motionObserver: NSObjectProtocol?
+    private var openedViaAccessibility = false
 
     private let theme: () -> Style?
     private let displayed: (String) -> String
@@ -125,6 +126,22 @@ final class WMAlternatesPopup: NSObject {
         style = nil
         index = nil
         steering = false
+        openedViaAccessibility = false
+    }
+
+    private func restoreAccessibilityFocus(to key: UIButton?) {
+        // A canceled host interaction (rotation, field change, pressure, or
+        // panel teardown) calls dismiss() directly and must not steal focus.
+        guard overlay == nil, let host, let window = host.window, let key,
+              key.window === window, key.isDescendant(of: host), !key.isHidden,
+              key.isAccessibilityElement else { return }
+        UIAccessibility.post(notification: .layoutChanged, argument: key)
+    }
+
+    private func cancelFromOverlay() {
+        let previousKey = openedViaAccessibility ? button : nil
+        dismiss()
+        restoreAccessibilityFocus(to: previousKey)
     }
 
     @objc private func held(_ sender: UILongPressGestureRecognizer) {
@@ -146,7 +163,8 @@ final class WMAlternatesPopup: NSObject {
     }
 
     private func present(_ key: UIButton, choices: [String], hold: Hold?, origin point: CGPoint?) -> Bool {
-        guard let host, let window = host.window, key.window === window, let theme = theme() else { return false }
+        guard let host, let window = host.window, key.window === window,
+              key.isDescendant(of: host), let theme = theme() else { return false }
         dismiss()
         onOpen()
         host.layoutIfNeeded()
@@ -159,13 +177,20 @@ final class WMAlternatesPopup: NSObject {
         style = theme
         origin = point ?? CGPoint(x: layout.anchor.midX, y: layout.anchor.midY)
         activeHold = hold
+        openedViaAccessibility = hold == nil
 
         let shield = Overlay(frame: host.bounds)
         shield.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         shield.accessibilityViewIsModal = true
         shield.isAccessibilityElement = false
-        shield.onEscape = { [weak self] in self?.dismiss() }
-        shield.addAction(UIAction { [weak self] _ in self?.dismiss() }, for: .touchUpInside)
+        shield.onEscape = { [weak self, weak shield] in
+            guard let self, let shield, self.overlay === shield else { return }
+            self.cancelFromOverlay()
+        }
+        shield.addAction(UIAction { [weak self, weak shield] _ in
+            guard let self, let shield, self.overlay === shield else { return }
+            self.cancelFromOverlay()
+        }, for: .touchUpInside)
         host.addSubview(shield)
 
         let bubble = UIView(frame: layout.panel)
@@ -199,7 +224,10 @@ final class WMAlternatesPopup: NSObject {
             item.titleLabel?.minimumScaleFactor = 0.55
             item.accessibilityLabel = output
             item.accessibilityIdentifier = "wm.k.alternate." + glyph
-            item.addAction(UIAction { [weak self] _ in self?.choose(i) }, for: .touchUpInside)
+            item.addAction(UIAction { [weak self, weak shield] _ in
+                guard let self, let shield, self.overlay === shield else { return }
+                self.choose(i)
+            }, for: .touchUpInside)
             bubble.addSubview(item)
             entries.append(item)
         }
@@ -256,12 +284,17 @@ final class WMAlternatesPopup: NSObject {
     }
 
     private func choose(_ index: Int) {
-        guard let host, let window = host.window, button?.window === window, glyphs.indices.contains(index) else {
+        guard let host, let window = host.window, let button, button.window === window,
+              button.isDescendant(of: host), glyphs.indices.contains(index) else {
             dismiss()
             return
         }
         let output = glyphs[index]
+        let previousKey = openedViaAccessibility ? button : nil
         dismiss()
         onInsert(output)
+        // Selecting a capitalized or alternate-layer key may redraw the board.
+        // Never send an accessibility event targeting the discarded key.
+        restoreAccessibilityFocus(to: previousKey)
     }
 }

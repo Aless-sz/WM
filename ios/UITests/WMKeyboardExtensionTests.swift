@@ -1003,6 +1003,40 @@ final class WMKeyboardExtensionTests: XCTestCase {
         #endif
     }
 
+    /// Run alone on a clean simulator; the screenshots are visual evidence
+    /// to inspect, not an assertion of Android/iOS pixel parity.
+    func test34SecondaryHintControlsPreserveTyping() throws {
+        #if targetEnvironment(simulator)
+        let (app, editor) = try openHost()
+        let initial = editor.value as? String
+        try tapVisible(button("wm.k.settings", in: app), in: app)
+        let appearance = button("wm.k.settings.appearance", in: app)
+        try reveal(appearance, in: app, withinKeyboard: true)
+        try tapVisible(appearance, in: app)
+        let position = button("wm.k.editor.hints.position", in: app)
+        let size = button("wm.k.editor.hints.size", in: app)
+        for (option, before, after) in [
+            (position, "Posición de pista: arriba a la derecha", "Posición de pista: abajo a la derecha"),
+            (size, "Tamaño de pista: estándar", "Tamaño de pista: grande")
+        ] {
+            let hit = try writingOptionHitPoint(option, in: app)
+            XCTAssertEqual(option.label, before, "Requires fresh keyboard preferences")
+            coordinate(hit, in: app).tap()
+            let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", after), object: option)
+            _ = XCTWaiter.wait(for: [expectation], timeout: 4)
+            XCTAssertEqual(option.label, after)
+        }
+        XCTAssertEqual(editor.value as? String, initial)
+        try tapVisible(button("wm.k.settings.back", in: app), in: app)
+        try tapVisible(button("wm.k.done", in: app), in: app)
+        try tapVisible(button("wm.k.letter.ñ", in: app), in: app)
+        assertValue("ñ", editor)
+        snapshot("HINTSBOTTOMLARGE", activity: "Fictitious first key after changing secondary hints")
+        #else
+        throw XCTSkip("Use an isolated simulator for secondary hint controls.")
+        #endif
+    }
+
     private func button(_ id: String, in app: XCUIApplication) -> XCUIElement {
         app.buttons[id].firstMatch
     }

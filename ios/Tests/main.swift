@@ -945,6 +945,31 @@ check("toolbox subset reorder rejects stale or duplicate positions",
       && !toolboxSubset.rearrange(visible: [.cursor, .emoji], arranged: [.emoji, .emoji])
       && toolboxSubset.items == orderBeforeStaleRequest)
 
+let defaultHints = WMKeyHintStyle.restore(position: nil, size: nil)
+check("key hints preserve the legacy default", defaultHints.position == .topEnd && defaultHints.size.points == 8.5)
+let invalidHints = WMKeyHintStyle.restore(position: "untrusted", size: "large")
+check("key hints reject invalid stored positions independently", invalidHints.position == .topEnd && invalidHints.size.points == 10)
+let restoredHints = WMKeyHintStyle.restore(position: "bottomStart", size: "invalid")
+check("key hints reject invalid stored sizes independently", restoredHints.position == .bottomStart && restoredHints.size == .standard)
+let hintBox = CGSize(width: 30, height: 40)
+let hintGlyph = CGSize(width: 6.1, height: 10.1)
+for (position, x, y) in [(WMKeyHintStyle.Position.topEnd, 19.0, 1.0), (.bottomEnd, 19, 28),
+                          (.topStart, 4, 1), (.bottomStart, 4, 28), (.topCenter, 11.5, 1), (.bottomCenter, 11.5, 28)] {
+    let hint = WMKeyHintStyle(position: position).frame(keySize: hintBox, hintSize: hintGlyph, primary: .zero)
+    check("key hint stays inside the key: " + position.rawValue, hint == CGRect(x: x, y: y, width: 7, height: 11))
+}
+check("key hint yields to the primary glyph", defaultHints.frame(keySize: hintBox, hintSize: hintGlyph,
+      primary: CGRect(x: 12, y: 10, width: 8, height: 13)) == nil)
+check("key hint keeps a clear corner", defaultHints.frame(keySize: hintBox, hintSize: hintGlyph,
+      primary: CGRect(x: 10, y: 15, width: 8, height: 13)) != nil)
+check("key hint rejects insufficient size and nonfinite values",
+      defaultHints.frame(keySize: CGSize(width: 12, height: 14), hintSize: hintGlyph, primary: .zero) == nil
+      && defaultHints.frame(keySize: CGSize(width: CGFloat.infinity, height: 40), hintSize: hintGlyph, primary: .zero) == nil)
+check("key hint position cycles through all six options",
+      Set(WMKeyHintStyle.Position.allCases.map { $0.next }).count == 6
+      && WMKeyHintStyle.Position.bottomCenter.next == .topEnd)
+check("key hint size cycles back to the legacy default", WMKeyHintStyle.Size.standard.next.next.next == .standard)
+
 let total = cases.count + extraCount
 print("\(total - failures)/\(total) passed; \(failures) failed")
 exit(failures == 0 ? 0 : 1)

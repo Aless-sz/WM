@@ -197,7 +197,7 @@ private enum WMSettingsRoute: String, Hashable {
                     ("Deslizamiento experimental", "Disponible en español cuando la compilación incluye el motor local. Solo inserta al tocar una candidata.")]
         case .keypress:
             return [("Caracteres secundarios", "Mantén pulsada una tecla con alternativas. Para cambiar el tiempo, abre Ajustes → Escritura y gestos → Pulsación para alternativos."),
-                    ("Animación y pistas", "Abre Ajustes → Editor de tema para «Animación» o «Pistas de caracteres».")]
+                    ("Animación y pistas", "Abre Ajustes → Editor de tema para «Animación», «Pistas de caracteres», «Posición de pista» o «Tamaño de pista».")]
         case .appearance:
             return [("Temas", "En Ajustes del teclado, abre «Galería de temas» para elegir una paleta."),
                     ("Editor de tema", "Personaliza los colores por rol, el contraste, la forma y el borde desde el teclado."),
