@@ -935,7 +935,7 @@
     </plurals>
     <string name="ime_clip_zawgyi_none_toast">No había nada en estos clips que necesitara conversión</string>
     <string name="ime_clipboard_clear_desc">Borrar todos los clips no fijados</string>
-    <string name="ime_clipboard_clips_section">Clips</string>
+    <string name="ime_clipboard_clips_section">Fragmentos</string>
     <string name="ime_clipboard_empty">El historial del portapapeles está vacío.\n      El texto copiado aparecerá aquí.</string>
     <string name="ime_clipboard_filter_desc">Filtrar y ordenar los clips</string>
     <string name="ime_clipboard_height_desc">Altura del panel del portapapeles. Arrastra hacia arriba o hacia abajo</string>
@@ -4373,7 +4373,7 @@
     <string name="ime_tool_picker_close_desc">Cerrar la lista de teclas</string>
     <string name="ime_tool_picker_help">%1$s para todas las teclas</string>
     <string name="ime_tool_picker_leader">%1$s, luego:</string>
-    <string name="ime_tool_plugins">Plugins</string>
+    <string name="ime_tool_plugins">Complementos</string>
     <string name="ime_tool_power_saving">Ahorro de energía</string>
     <string name="ime_tool_privacy_shade">Filtro de privacidad</string>
     <string name="ime_tool_qr_gen">Código QR</string>
@@ -4397,7 +4397,7 @@
     <string name="ime_tool_speed_test">Prueba de velocidad</string>
     <string name="ime_tool_split">Dividir</string>
     <string name="ime_tool_statistics">Estadísticas</string>
-    <string name="ime_tool_sticker">Stickers</string>
+    <string name="ime_tool_sticker">Pegatinas</string>
     <string name="ime_tool_suggestion_bar">Mostrar u ocultar sugerencias</string>
     <string name="ime_tool_symbols">Símbolos</string>
     <string name="ime_tool_system_back">Volver</string>
