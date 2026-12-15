@@ -1362,7 +1362,7 @@
     <string name="ime_dynsticker_drawing">Dibujando la pegatina...</string>
     <string name="ime_dynsticker_edit">Editar en el creador</string>
     <string name="ime_dynsticker_empty">No hay plantillas activadas. Activa algunas u obtén más en la configuración de pegatinas dinámicas.</string>
-    <string name="ime_dynsticker_empty_action">Configuración de pegatinas dinámicas</string>
+    <string name="ime_dynsticker_empty_action">Configuración de stickers dinámicos</string>
     <string name="ime_dynsticker_empty_filtered">Nada aquí acepta estas palabras. Prueba con menos palabras u otro chip.</string>
     <string name="ime_dynsticker_favourite_add">Añadir a favoritos</string>
     <string name="ime_dynsticker_favourite_remove">Eliminar de favoritos</string>
@@ -1376,12 +1376,12 @@
     <string name="ime_dynsticker_font_own">Propia</string>
     <string name="ime_dynsticker_font_script">Manuscrita</string>
     <string name="ime_dynsticker_font_serif">Con serifa</string>
-    <string name="ime_dynsticker_pack_name">Pegatinas de texto</string>
+    <string name="ime_dynsticker_pack_name">Stickers de texto</string>
     <string name="ime_dynsticker_photo">foto</string>
     <string name="ime_dynsticker_photo_change">Cambiar %1$s</string>
     <string name="ime_dynsticker_photo_pick">Elige un %1$s</string>
     <string name="ime_dynsticker_render_failed">No se pudo dibujar ese adhesivo</string>
-    <string name="ime_dynsticker_save_to_stickers">Guardar en mis pegatinas</string>
+    <string name="ime_dynsticker_save_to_stickers">Guardar en mis stickers</string>
     <string name="ime_dynsticker_search_hint">Escribe las palabras para tus pegatinas</string>
     <string name="ime_dynsticker_send">Enviar</string>
     <string name="ime_dynsticker_send_still">Enviar imagen fija</string>
@@ -3925,7 +3925,7 @@
     <string name="ime_service_selection_actions_off_toast">Las acciones de selección están desactivadas</string>
     <string name="ime_service_selection_actions_on_toast">Las acciones de selección están activadas</string>
     <string name="ime_service_sticker_missing_toast">El archivo de ese sticker ha desaparecido</string>
-    <string name="ime_service_sticker_pack_default_name">Mis pegatinas</string>
+    <string name="ime_service_sticker_pack_default_name">Mis stickers</string>
     <string name="ime_service_sticker_pack_full_toast">Ese paquete está lleno</string>
     <string name="ime_service_sticker_pack_missing_toast">Ese paquete ya no existe</string>
     <string name="ime_service_sticker_save_error_toast">El teclado no puede guardar ese sticker</string>
@@ -4091,13 +4091,13 @@
     <string name="ime_status_stopwatch_desc">El cronómetro está en marcha</string>
     <string name="ime_status_timer_desc">Un temporizador está en ejecución</string>
     <string name="ime_status_todo_desc">Vencimiento: %1$s</string>
-    <string name="ime_sticker_add_desc">Añadir pegatinas</string>
+    <string name="ime_sticker_add_desc">Añadir stickers</string>
     <string name="ime_sticker_add_to_pack_action">Añadir a %1$s</string>
     <string name="ime_sticker_change_failed_toast">No se pudo cambiar el adhesivo. Inténtalo de nuevo.</string>
     <string name="ime_sticker_copied_toast">Copiado a %1$s</string>
     <string name="ime_sticker_copy_action">Copiar a otro paquete</string>
     <string name="ime_sticker_copy_to_pack_action">Copiar a %1$s</string>
-    <string name="ime_sticker_create_desc">Crear una pegatina a partir de un aviso</string>
+    <string name="ime_sticker_create_desc">Crear un sticker a partir de una descripción</string>
     <plurals name="ime_sticker_deleted">
         <item quantity="one">%1$d pegatina eliminada</item>
         <item quantity="other">%1$d pegatinas eliminadas</item>
@@ -4397,7 +4397,7 @@
     <string name="ime_tool_speed_test">Prueba de velocidad</string>
     <string name="ime_tool_split">Dividir</string>
     <string name="ime_tool_statistics">Estadísticas</string>
-    <string name="ime_tool_sticker">Pegatinas</string>
+    <string name="ime_tool_sticker">Stickers</string>
     <string name="ime_tool_suggestion_bar">Mostrar u ocultar sugerencias</string>
     <string name="ime_tool_symbols">Símbolos</string>
     <string name="ime_tool_system_back">Volver</string>
