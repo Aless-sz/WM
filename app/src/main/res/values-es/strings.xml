@@ -570,7 +570,7 @@
     <string name="animations_key_popup_subtitle">Cómo se abre la burbuja sobre una tecla presionada</string>
     <string name="animations_key_popup_title">Ventana emergente de tecla</string>
     <string name="animations_key_press_from_theme">Del tema</string>
-    <string name="animations_key_press_info">Un tema puede tener su propio movimiento de teclas en su secci$n de floraci$n t$ctil. Elija uno aqu$ para usarlo en cada tema en lugar del del tema. Con \"Del tema\", las teclas se mueven solo si el tema lo dice. Hundirse tambi$n mueve las teclas alrededor de su dedo.</string>
+    <string name="animations_key_press_info">Un tema puede incluir su propia animación de teclas en la sección de efecto táctil. Elige una aquí para utilizarla en todos los temas en lugar de la animación del tema. Con \"Del tema\", las teclas solo se mueven si el tema lo indica. La animación Hundirse también mueve las teclas alrededor de tu dedo.</string>
     <string name="animations_key_press_strength_subtitle">Distancia que se desplaza la tecla</string>
     <string name="animations_key_press_strength_title">Intensidad de pulsación de tecla</string>
     <string name="animations_key_press_subtitle">Cómo se mueve una tecla bajo tu dedo, en cada tema</string>
@@ -579,7 +579,7 @@
     <string name="animations_key_wave_zoom_label">Ondulación de tecla con zoom</string>
     <string name="animations_layers_info">Se reproduce cuando las teclas cambian a símbolos, números u otra distribución, y viceversa. Mayús no la reproduce. Cuando \"Animar cambio de idioma\" está activado en Accesibilidad, un cambio de idioma reproduce esa animación y no esta.</string>
     <string name="animations_layers_subtitle">Cómo cambian las teclas al alternar entre ellas</string>
-    <string name="animations_layers_title">Letras, s$mbolos y n$meros</string>
+    <string name="animations_layers_title">Letras, símbolos y números</string>
     <string name="animations_opening_info">Se reproduce una vez cada vez que aparece el teclado. Puedes escribir antes de que termine: una tecla registra tu toque en su propia posición, dondequiera que se dibuje.</string>
     <string name="animations_opening_subtitle">Cómo aparecen las teclas al abrir el teclado</string>
     <string name="animations_opening_title">Apertura del teclado</string>
@@ -597,7 +597,7 @@
     <string name="animations_speed_subtitle">Para todo en esta página excepto la pulsación de tecla, que sigue a tu dedo</string>
     <string name="animations_speed_title">Velocidad de animación</string>
     <string name="animations_spring_label">Lanzamiento de resorte</string>
-    <string name="animations_subtitle">C$mo se mueven las palabras, las teclas y los paneles</string>
+    <string name="animations_subtitle">Cómo se mueven las palabras, las teclas y los paneles</string>
     <string name="animations_suggestions_info">Se reproduce en cada palabra de la barra de sugerencias cuando esta cambia, una palabra un momento después de la otra. Una palabra que permanece igual se queda quieta. Puedes tocar una palabra mientras se mueve.</string>
     <string name="animations_suggestions_sample">la nueva forma</string>
     <string name="animations_suggestions_subtitle">Cómo aparece una palabra nueva en la barra de sugerencias</string>
@@ -2293,7 +2293,7 @@
     <string name="clock_alarm_sound_title">Sonido de alarma</string>
     <string name="clock_alarms_group">Alarmas y temporizadores</string>
     <string name="clock_all_format_info">Inserta todos los relojes y el tipo de inserción del planificador para todas las ciudades a la vez. Utilizan una línea con un signo igual entre las ciudades, o un formato propio, una vez por cada ciudad. Termina tu formato con \\n para que cada ciudad tenga su propia línea.</string>
-    <string name="clock_all_format_line">Una l$nea</string>
+    <string name="clock_all_format_line">Una línea</string>
     <string name="clock_all_format_subtitle">Insertar todos los relojes y el tipo de planificador para cada ciudad</string>
     <string name="clock_all_format_title">Formato para todos los relojes</string>
     <string name="clock_all_relative_info">Agrega cuán desfasada está la hora después de las ciudades cuando el planificador escribe una hora. La hora actual no muestra nada después.</string>
@@ -2634,7 +2634,7 @@
     <string name="custombuttons_screen_search_hint">Buscar aplicaciones y pantallas</string>
     <string name="custombuttons_setting_row_subtitle">El botón se ilumina mientras está encendido</string>
     <string name="custombuttons_shortcut_empty">Ninguna aplicación ofrece un acceso directo que el teclado pueda abrir</string>
-    <string name="custombuttons_shortcut_limited_body">Android solo permite que la pantalla de inicio lea los accesos directos de cada aplicaci$o\'n. Se enumeran aqu$\' los que las aplicaciones declaran para que cualquiera los abra, y debajo de ellos las aplicaciones que crean un acceso directo cuando se solicita.</string>
+    <string name="custombuttons_shortcut_limited_body">Android solo permite que el lanzador de inicio lea los atajos de todas las aplicaciones. Aquí se muestran los atajos que las aplicaciones permiten abrir a cualquiera y, más abajo, las aplicaciones que crean un atajo cuando se les solicita.</string>
     <string name="custombuttons_shortcut_limited_title">Solo se muestran algunos atajos</string>
     <string name="custombuttons_shortcut_more_action">Pantallas de aplicaciones</string>
     <string name="custombuttons_shortcut_search_hint">Buscar accesos directos</string>
@@ -4343,7 +4343,7 @@
     </plurals>
     <string name="hardware_sound_pack_with_release">%1$s • sonido de teclas al soltar</string>
     <string name="hardware_sound_pitch_info">Reproduce cada pulsación de tecla con un tono ligeramente diferente, elegido al azar, para que el mismo sonido escuchado cientos de veces seguidas no canse el oído. El control deslizante determina cuánto puede subir o bajar el tono. Desactivado (por defecto), reproduce cada pulsación tal como fue grabada.</string>
-    <string name="hardware_sound_pitch_subtitle">Reproducir cada pulsaci$n de tecla un poco m$s alta o m$s baja</string>
+    <string name="hardware_sound_pitch_subtitle">Reproduce cada pulsación de tecla con un tono un poco más agudo o más grave</string>
     <string name="hardware_sound_pitch_title">Variación de tono</string>
     <string name="hardware_sound_pitch_value">±%1$d%%</string>
     <string name="hardware_sound_selected_desc">Seleccionado</string>
@@ -4624,7 +4624,7 @@
     <string name="import_futo_theme_dropped_shader">El tema dibuja un patrón animado detrás de las teclas, el cual esta aplicación no dibuja.</string>
     <string name="import_futo_theme_dropped_states">El tema tiene imágenes para estados que esta aplicación no dibuja con una imagen: una tecla de mayúsculas activada, un icono mantenido o la ventana emergente de pulsación larga. Esos estados usan los colores del tema.</string>
     <string name="import_futo_theme_dropped_wallpaper">El tema toma algunos colores del fondo de pantalla. Esta aplicación no puede leerlos, por lo que calcula sus propios colores para esas partes.</string>
-    <string name="import_futo_theme_dropped_wallpaper_stand_in">El tema toma algunos colores del fondo de pantalla. Este tel$\'fono no tiene colores de fondo de pantalla, por lo que la aplicaci$o\'n utiliza los colores Material est$\'ndar para esas partes.</string>
+    <string name="import_futo_theme_dropped_wallpaper_stand_in">El tema toma algunos colores del fondo de pantalla. Este teléfono no proporciona esos colores, por lo que la aplicación utiliza los colores Material estándar en esas partes.</string>
     <string name="import_futo_theme_title">Tema del teclado FUTO</string>
     <string name="import_futo_theme_unreadable_body">La aplicación no puede leer eso como un tema de FUTO Keyboard. Selecciona el archivo .zip del tema, el que contiene theme.txt o config.json.</string>
     <string name="import_gboard_body">La aplicación puede usar %1$d de las %2$d reglas de estilo en este tema. Los temas de Gboard configuran partes de un teclado que esta aplicación dibuja de una manera diferente. La aplicación guarda el tema pero no lo activa, para que pueda verlo primero.</string>
@@ -11048,7 +11048,7 @@
     <string name="search_kw_keypress_long_press_delay">tiempo de espera duración</string>
     <string name="search_kw_keypress_long_press_hints">marcas de etiquetas secundarias</string>
     <string name="search_kw_keypress_long_press_system">accesibilidad del sistema toque y mantenga presionado retraso tiempo de espera de pulsación larga motor</string>
-    <string name="search_kw_keypress_multitap_timeout">multitap multi tap cycle timeout cheonjiin t9 keypad feature phone</string>
+    <string name="search_kw_keypress_multitap_timeout">pulsación pulsacion múltiple multiple multitap intervalo ciclo espera cheonjiin t9 teclado numérico numerico teléfono telefono</string>
     <string name="search_kw_keypress_native_letters">umlaut acento diacríticos orden pulsación larga número alemán</string>
     <string name="search_kw_keypress_other_languages_letters">multilingüe acentos cedilla pulsación larga segundo idioma</string>
     <string name="search_kw_keypress_pop_text">animación flotar elevación desvanecimiento efecto palabra anysoftkeyboard</string>
@@ -11292,7 +11292,7 @@
     <string name="search_shortcuts_target_contacts">Contactos</string>
     <string name="search_shortcuts_target_label">Búsquedas</string>
     <string name="search_shortcuts_title">Buscar atajos</string>
-    <string name="search_stop_words">a an and are as at be by for from in is it me my of on or the to with you your</string>
+    <string name="search_stop_words">a al ante con de del el en entre es la las lo los me mi mis o para por que se sin su sus te tu tus un una unos unas y</string>
     <string name="selection_macros_actions_count">%1$d de %2$d activado</string>
     <string name="selection_macros_actions_group">Acciones</string>
     <string name="selection_macros_actions_results_title">Resultados</string>
@@ -14110,7 +14110,7 @@
     <string name="toolai_ai_translate_to_label">Idioma de destino para la acción de traducir</string>
     <string name="toolai_api_key_yours_hint">La aplicación utiliza tu clave</string>
     <string name="toolai_assistant_info">Lista WM Keyboard entre las aplicaciones de asistente digital de Android. Al seleccionarla, una pulsación larga en el botón de inicio o de encendido, o deslizar hacia arriba desde una esquina inferior, abre un menú corto sobre la aplicación en la que estás: pregunta sobre la pantalla, explícala, tradúcela, pregunta por voz o inicia un chat. Cada una abre el chat de IA con los modelos y herramientas de la herramienta de IA, y no se envía nada hasta que lo hagas. El texto de la pantalla solo se incluye cuando la opción Usar texto de la pantalla está activada en la configuración del asistente de Android. Mientras WM Keyboard es el asistente, también es el reconocedor de voz del teléfono, utilizando los motores de la pantalla de Escritura por voz. Activar esto no cambia el asistente: selecciona WM Keyboard en la fila de abajo.</string>
-    <string name="toolai_assistant_pick_hint">Toca la aplicaci$o\'n de asistente digital en esta p$\'gina y selecciona WM Keyboard</string>
+    <string name="toolai_assistant_pick_hint">Toca la opción de aplicación de asistente digital en esta página y selecciona WM Keyboard</string>
     <string name="toolai_assistant_pick_subtitle">Abre la configuración de Android, donde se puede seleccionar WM Keyboard</string>
     <string name="toolai_assistant_pick_title">Elije el asistente del teléfono</string>
     <string name="toolai_assistant_subtitle">El gesto del asistente abre un menú de acciones de chat de IA</string>
@@ -14537,7 +14537,7 @@
     <string name="tooldetail_calendar_weather_subtitle">El pronóstico para la hora y el lugar de cada evento, hasta 16 días antes</string>
     <string name="tooldetail_calendar_weather_title">Clima en los eventos</string>
     <string name="tooldetail_calendar_week_start_info">Por defecto, el calendario comienza cada semana en el día que usa la región de tu teléfono, por ejemplo, el lunes en la mayor parte de Europa y el domingo en EE. UU. Elige un día para que comience cada semana en su lugar. Esto cambia la cuadrícula del mes, los meses pequeños en el editor de eventos y la fila de días de la semana de un evento recurrente.</string>
-    <string name="tooldetail_calendar_week_start_phone">Igual que el tel$fono (%1$s)</string>
+    <string name="tooldetail_calendar_week_start_phone">Igual que el teléfono (%1$s)</string>
     <string name="tooldetail_calendar_week_start_subtitle">Dónde comienza cada semana en la cuadrícula del mes</string>
     <string name="tooldetail_calendar_week_start_title">Primer día de la semana</string>
     <string name="tooldetail_camera_feedback_group">Comentarios</string>
@@ -14853,7 +14853,7 @@
     <string name="tooldetail_handwriting_models_header">Modelos de reconocimiento</string>
     <string name="tooldetail_handwriting_models_info">Un modelo para cada idioma en el que escribes. El reconocimiento se ejecuta completamente en tu dispositivo con Google ML Kit. Cada idioma necesita una descarga única de unos 20 MB. Después de eso, la escritura a mano funciona sin conexión.</string>
     <string name="tooldetail_handwriting_onyx_pen_info">Para dispositivos de papel electrónico BOOX. Otras superficies de escritura a mano siguen usando el renderizador normal. Desactiva esto si los botones de la barra de herramientas, la tinta completada o el texto reconocido no se actualizan correctamente. Esta configuración se mantiene en este dispositivo.</string>
-    <string name="tooldetail_handwriting_onyx_pen_subtitle">Usar la renderizaci$n de l$piz nativa de Onyx en el panel de escritura a mano acoplado</string>
+    <string name="tooldetail_handwriting_onyx_pen_subtitle">Usar el trazado directo del lápiz de Onyx en el panel de escritura a mano acoplado</string>
     <string name="tooldetail_handwriting_onyx_pen_title">Tinta de baja latencia BOOX</string>
     <string name="tooldetail_handwriting_pause_info">Una pausa más corta se siente más rápida, pero puede cortar a la mitad letras de varios trazos y conjunciones bengalíes. Una pausa más larga te da más tiempo entre trazos. Gboard usa aproximadamente medio segundo.</string>
     <string name="tooldetail_handwriting_pause_subtitle">Cuánto tiempo espera el teclado después del último trazo antes de reconocer la palabra</string>
@@ -16878,8 +16878,8 @@
     <string name="typing_hw_panel_nav_title">Las teclas de flecha mueven un resaltado</string>
     <string name="typing_hw_physical_layout_info">Android normalmente decide lo que escribe cada tecla de un teclado conectado, según la distribución que elijas en la configuración del teléfono. Si tu distribución no está en esa lista, elígela aquí y el teclado leerá las teclas por sí mismo, con AltGr y las teclas de acento.\n\n      El portugués (Portugal) es la distribución que usa Windows y la que está impresa en los teclados vendidos allí: AltGr+2 es @, AltGr+E es €, AltGr+7, 8, 9 y 0 son { [ ] }.\n\n      Con la opción \"Las teclas de letras siguen la distribución en pantalla\" activada, la distribución en pantalla toma el control en los idiomas que no usan letras latinas.</string>
     <string name="typing_hw_physical_layout_phone">Configurar en el teléfono</string>
-    <string name="typing_hw_physical_layout_subtitle">Lo que est$ impreso en las teclas, si el tel$fono se equivoca</string>
-    <string name="typing_hw_physical_layout_title">Disposici$n del teclado f$sico</string>
+    <string name="typing_hw_physical_layout_subtitle">Lo que está impreso en las teclas, si el teléfono se equivoca</string>
+    <string name="typing_hw_physical_layout_title">Distribución del teclado físico</string>
     <string name="typing_hw_pick_mode_key_capture_body">O presiona una tecla en el teclado conectado. Una tecla con Ctrl, Alt, Shift o Meta funciona, al igual que F1 a F12 e Insert por sí solas.</string>
     <string name="typing_hw_pick_mode_key_clear_action">Sin tecla</string>
     <string name="typing_hw_pick_mode_key_leader_error">%1$s ya abre las herramientas. Elige otra tecla.</string>
@@ -18223,7 +18223,7 @@
     <string name="voice_moonshine_model_info">Moonshine Tiny es un pequeño modelo de reconocimiento de voz en inglés que se ejecuta en este teléfono. Está diseñado para frases cortas en dispositivos pequeños: solo lee tanto audio como hayas dicho, por lo que una frase corta es rápida. Una frase se transcribe una vez que te detienes y puede durar hasta 30 segundos. Mientras se utiliza un diseño en otro idioma, el dictado utiliza el reconocedor del sistema. El modelo se descarga de Hugging Face una vez y, después de eso, ningún audio sale del teléfono.</string>
     <string name="voice_offline_engine_auto">Automático</string>
     <string name="voice_offline_engine_info">El motor que dicta en lugar de un servidor de transcripción o Gemini cuando no hay conexión, con Usar modelos en el dispositivo sin conexión activado en Ahorro de datos, y en incógnito con Mantener en el teléfono en incógnito activado.\n\n      Automático toma el primer modelo descargado que conoce el idioma: Whistle, luego los otros motores y después Whisper. Si seleccionas un motor y no conoce el idioma, Automático elegirá uno.\n\n      Selecciona un motor aquí y también tomará el relevo del reconocedor del teléfono cuando no haya conexión.</string>
-    <string name="voice_offline_engine_subtitle">Toma el control cuando sus palabras no pueden, o no deben, salir del tel$fono</string>
+    <string name="voice_offline_engine_subtitle">Se encarga del dictado cuando tus palabras no pueden o no deben salir del teléfono</string>
     <string name="voice_offline_engine_title">Motor en el dispositivo como alternativa</string>
     <string name="voice_offline_engine_unused_subtitle">No se está usando: activa «Mantener en el teléfono en incógnito» aquí o «Usar modelos locales sin conexión» en «Ahorro de datos»</string>
     <string name="voice_offline_group">Transcripción sin conexión</string>
