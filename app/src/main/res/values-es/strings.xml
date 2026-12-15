@@ -760,7 +760,7 @@
     <string name="appearance_suggestion_spacing_info">Redúcelo para que quepa más parte de una palabra larga antes de que tenga que encogerse, o para incluir más sugerencias en una pantalla estrecha. Auméntalo para evitar que las palabras vecinas se lean como una sola cuando la tira se desplaza. Esta configuración es de 6 dp por defecto.</string>
     <string name="appearance_suggestion_spacing_subtitle">El espacio a cada lado de una palabra en la barra de sugerencias</string>
     <string name="appearance_suggestion_spacing_title">Espaciado de sugerencias</string>
-    <string name="appearance_suggestion_text_size_info">Las etiquetas de las teclas tienen su propio ajuste de tamaño, pero las sugerencias sobre ellas no, por lo que las teclas grandes podían tener sugerencias pequeñas. Esto también ajusta el tamaño de la fila de candidatos para la entrada en chino, japonés y cantonés, ya que es la misma fila en un modo diferente. Este ajuste está al 100% de forma predeterminada.</string>
+    <string name="appearance_suggestion_text_size_info">Las etiquetas de las teclas tienen su propio ajuste de tamaño, pero antes las sugerencias no lo tenían, por lo que podían verse pequeñas incluso con teclas grandes. Este ajuste también cambia el tamaño de la fila de sugerencias para la escritura en chino, japonés y cantonés, ya que es la misma fila en otro modo. Por encima del 160%, las palabras solo crecen hasta donde lo permitan la altura de la fila y el ancho disponible. Para ver palabras más grandes, aumenta la altura de la barra de herramientas en Diseño y tamaño, o arrastra la barra con la herramienta de cambio de tamaño. Cada idioma puede tener su propio tamaño, configurado en su página de Idiomas. El valor predeterminado es 100%.</string>
     <string name="appearance_suggestion_text_size_subtitle">Qué tan grandes son las palabras en la barra de sugerencias</string>
     <string name="appearance_suggestion_text_size_title">Tamaño del texto de sugerencia</string>
     <string name="appearance_theme_pinned_subtitle">Establecido por tu tema \"%1$s\". Cámbialo allí, en Diseño para este tema.</string>
@@ -9851,7 +9851,7 @@
     <string name="plugins_log_clear_action">Eliminar el registro</string>
     <string name="plugins_log_info">El registro muestra lo que imprimió el complemento y sus errores. Esto ayuda cuando escribes un complemento.</string>
     <string name="plugins_log_title">Registro</string>
-    <string name="plugins_module_title">Plugins</string>
+    <string name="plugins_module_title">Complementos</string>
     <string name="plugins_new_since_update">La última actualización agregó: %1$s. Están desactivados hasta que los enciendas.</string>
     <string name="plugins_not_a_plugin_error">Ese archivo no es un complemento de WM Keyboard.</string>
     <string name="plugins_parked_delete">Eliminar los datos guardados por %1$s</string>
@@ -12723,7 +12723,7 @@
     <string name="theme_assets_slot_popup">Ventana emergente de tecla</string>
     <string name="theme_assets_slot_pressed">Tecla presionada</string>
     <string name="theme_assets_slot_space">Barra espaciadora</string>
-    <string name="theme_assets_slot_sticker">Sticker</string>
+    <string name="theme_assets_slot_sticker">Pegatina</string>
     <string name="theme_assets_subtitle">Tamaños para fondos, imágenes de teclas y stickers, con plantillas para dibujar</string>
     <string name="theme_assets_template_label_area">Etiqueta</string>
     <string name="theme_assets_template_nav_bar">Debajo de la barra de navegación</string>
@@ -13068,7 +13068,7 @@
     <string name="theme_glass_subtitle">Superficies transparentes sobre un fondo desenfocado, con borde y grano</string>
     <string name="theme_glass_surface_bars">Barras</string>
     <string name="theme_glass_surface_cards">Tarjetas</string>
-    <string name="theme_glass_surface_chips">Chips</string>
+    <string name="theme_glass_surface_chips">Botones de sugerencias</string>
     <string name="theme_glass_surface_enter_key">Tecla Intro</string>
     <string name="theme_glass_surface_keys">Teclas de letras</string>
     <string name="theme_glass_surface_menus">Menús</string>
@@ -13300,7 +13300,7 @@
     <string name="theme_key_shape_soft_burst_label">Estallido suave</string>
     <string name="theme_key_shape_squircle_label">Cuadrado redondeado</string>
     <string name="theme_key_shape_sunny_label">Sol</string>
-    <string name="theme_key_shape_ticket_label">Ticket</string>
+    <string name="theme_key_shape_ticket_label">Boleto</string>
     <string name="theme_key_shape_title">Forma de la tecla</string>
     <string name="theme_key_shape_triangle_label">Triángulo</string>
     <string name="theme_key_shape_very_sunny_label">Muy soleado</string>
@@ -16772,7 +16772,7 @@
     <string name="typing_group_corrections_title">Correcciones automáticas</string>
     <string name="typing_group_enter_title">Tecla Intro</string>
     <string name="typing_group_finger_swipes_title">Deslizamientos con varios dedos</string>
-    <string name="typing_group_flicks_title">Flicks</string>
+    <string name="typing_group_flicks_title">Deslizamientos rápidos</string>
     <string name="typing_group_gestures_subtitle">Escritura por deslizamiento, deslizamientos en la barra espaciadora y escritura a mano</string>
     <string name="typing_group_gestures_title">Gestos</string>
     <string name="typing_group_glide_title">Escritura por deslizamiento</string>
