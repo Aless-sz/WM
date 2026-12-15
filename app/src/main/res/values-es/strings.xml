@@ -2942,7 +2942,7 @@
     <string name="dynsticker_builder_strength">Intensidad</string>
     <string name="dynsticker_builder_stroke">Contorno</string>
     <string name="dynsticker_builder_stroke_width">Ancho del contorno</string>
-    <string name="dynsticker_builder_title">Creador de pegatinas</string>
+    <string name="dynsticker_builder_title">Creador de stickers</string>
     <string name="dynsticker_builder_tracking">Espaciado entre letras</string>
     <string name="dynsticker_builder_typed_here">Las palabras escritas van aquí</string>
     <string name="dynsticker_builder_untitled">Mi pegatina</string>
@@ -2967,7 +2967,7 @@
     <string name="dynsticker_edit_copy_action">Editar una copia en el creador</string>
     <string name="dynsticker_enabled_info">Las plantillas se generan en tu teléfono con las palabras que escribes: un \"Gracias\" decorado, una pancarta de cumpleaños, un meme con tu texto. No se envía nada de lo que escribes a ningún sitio para crearlos. El panel de pegatinas incluye un chip de texto que rellena cada plantilla con las palabras de su cuadro de búsqueda, y la fila sobre las teclas puede ofrecer las que se adapten a tu mensaje.</string>
     <string name="dynsticker_enabled_subtitle">Un chip de texto en el panel de pegatinas y pegatinas para lo que escribas</string>
-    <string name="dynsticker_enabled_title">Pegatinas dinámicas</string>
+    <string name="dynsticker_enabled_title">Stickers dinámicos</string>
     <string name="dynsticker_exact_always">Todo</string>
     <string name="dynsticker_exact_imported">Paquetes importados</string>
     <string name="dynsticker_exact_info">El motor exacto dibuja las plantillas hechas para él exactamente como pretendían sus creadores. Los paquetes importados lo usan para los paquetes de fuentes y la tienda de complementos, y el motor propio del teclado para el resto.</string>
@@ -3024,7 +3024,7 @@
     <string name="dynsticker_in_tray_subtitle">En la fila de pegatinas, en los campos que aceptan imágenes</string>
     <string name="dynsticker_in_tray_title">Ofrecerlos al escribir</string>
     <string name="dynsticker_kind_meme">Meme</string>
-    <string name="dynsticker_kind_sticker">Pegatina</string>
+    <string name="dynsticker_kind_sticker">Sticker</string>
     <string name="dynsticker_match_feelings_info">Las plantillas llevan los sentimientos y las cosas de las que tratan. Un emoji en tu mensaje, o una palabra que representa un emoji, los encuentra.</string>
     <string name="dynsticker_match_feelings_subtitle">A partir del emoji y las palabras que contiene: 😂, amor, cumpleaños</string>
     <string name="dynsticker_match_feelings_title">Plantillas para lo que significa</string>
@@ -4538,7 +4538,7 @@
     <string name="hue_pair_ok">Emparejado con el puente.</string>
     <string name="hue_pair_subtitle">Presiona el botón redondo en el puente, luego toca Emparejar en treinta segundos. El puente le da al teclado su propia clave.</string>
     <string name="hue_paired">Emparejado. El certificado del puente está anclado: se rechazará un puente diferente en esta dirección.</string>
-    <string name="imagegen_module_title">Generador de pegatinas</string>
+    <string name="imagegen_module_title">Generador de stickers</string>
     <string name="ime_name">Teclado WM</string>
     <string name="import_anki_body">Este es un mazo de Anki. La aplicación lo convierte en un paquete de vocabulario.</string>
     <string name="import_anki_title">¿Importar tarjetas de memoria?</string>
@@ -4710,7 +4710,7 @@
     <string name="import_hub_sounds_subtitle">Sonidos de teclas y paquetes de sonidos</string>
     <string name="import_hub_sounds_title">Sonidos</string>
     <string name="import_hub_stickers_subtitle">Paquetes y conjuntos de Signal, WhatsApp y Telegram</string>
-    <string name="import_hub_stickers_title">Pegatinas</string>
+    <string name="import_hub_stickers_title">Stickers</string>
     <string name="import_hub_subtitle">Cada importación en un solo lugar, para configurar después de una instalación</string>
     <string name="import_hub_themes_subtitle">Tus propios archivos y temas de otros teclados</string>
     <string name="import_hub_themes_title">Temas</string>
@@ -9199,7 +9199,7 @@
     <string name="panel_name_gif">Panel de GIF</string>
     <string name="panel_name_handwriting">Panel de escritura a mano</string>
     <string name="panel_name_numpad">Teclado numérico</string>
-    <string name="panel_name_sticker">Panel de pegatinas</string>
+    <string name="panel_name_sticker">Panel de stickers</string>
     <string name="panel_name_text_edit">Panel de edición de texto</string>
     <string name="panel_name_trackpad">Panel de trackpad</string>
     <string name="paperless_after_ask">Preguntar cada vez</string>
@@ -10710,7 +10710,7 @@
     <string name="rows_bar_second_toolbar_title">Segunda barra de herramientas</string>
     <string name="rows_bar_stickers_button_subtitle">Se abre desde el chip de stickers en la barra de sugerencias</string>
     <string name="rows_bar_stickers_subtitle">Se muestra cuando lo que escribes coincide con uno de tus stickers</string>
-    <string name="rows_bar_stickers_title">Sugerencias de pegatinas</string>
+    <string name="rows_bar_stickers_title">Sugerencias de stickers</string>
     <string name="rows_bar_tools_button_subtitle">Detrás del botón de flecha en la barra de sugerencias</string>
     <string name="rows_bar_tools_title">Fila de herramientas</string>
     <string name="rows_bar_topbar_suggestions_title">Sugerencias</string>
@@ -11448,7 +11448,7 @@
     <string name="semantic_status_ready">Listo. El teclado añade coincidencias por significado a medida que aprende tus clips, notas y fragmentos, unos pocos a la vez en segundo plano.</string>
     <string name="semantic_tag_stickers_info">Los adhesivos que no tienen palabras clave obtienen algunas a partir de lo que muestra la imagen, procesado en este teléfono. Esos adhesivos se pueden sugerir mientras escribes. Este ajuste está activado de forma predeterminada.</string>
     <string name="semantic_tag_stickers_subtitle">Las pegatinas sin palabras clave obtienen algunas de lo que muestran, para que aparezcan mientras escribes</string>
-    <string name="semantic_tag_stickers_title">Etiquetar mis pegatinas</string>
+    <string name="semantic_tag_stickers_title">Etiquetar mis stickers</string>
     <string name="send_after_ask">Preguntar</string>
     <string name="send_after_copy">Copiar</string>
     <string name="send_after_info">Lo que le ocurre a un enlace en el momento en que finaliza la subida. Insertar escribe el enlace en tu texto. Copiar lo pone en el portapapeles. Mostrarlo muestra el enlace en el panel. Preguntar te deja elegir cada vez. El predeterminado es Insertar.</string>
@@ -12216,7 +12216,7 @@
     <string name="stickergen_style_line">Arte lineal</string>
     <string name="stickergen_style_none">Sin estilo</string>
     <string name="stickergen_style_pixel">Arte de píxeles</string>
-    <string name="stickergen_style_sticker">Pegatina</string>
+    <string name="stickergen_style_sticker">Sticker</string>
     <string name="stickergen_title">Crear stickers</string>
     <string name="stickergen_tokens">%1$d de %2$d tokens</string>
     <string name="stickergen_tokens_ignored">Demasiado largo; el modelo no lee: %1$s</string>
