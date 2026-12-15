@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish translations reviewed manually. -->
+<resources>
+    <string name="common_module_failed_opt_in">Esta función necesita una biblioteca adicional y las descargas de bibliotecas de funciones están desactivadas. Actívalas en Ajustes › Privacidad › Descargar bibliotecas de funciones y vuelve a intentarlo.</string>
+    <string name="common_module_failed_licence">Esta función necesita una biblioteca cuya licencia aún no has aceptado. Acéptala en Ajustes › Privacidad › Descargas y vuelve a intentarlo.</string>
+    <string name="common_module_failed_play_unavailable">Google Play no descargará el componente necesario para esta instalación (error %1$s). Esto ocurre cuando la aplicación no se instaló desde Play Store, Google Play no está disponible o no has iniciado sesión, o Google Play no reconoce la instalación como tuya, como sucede con Google Play aislado en GrapheneOS. Vuelve a instalar la aplicación desde Play Store o instala la versión de GitHub, que no necesita Google Play.</string>
+    <string name="common_module_failed_unreachable">El teléfono tiene conexión a Internet, pero %1$s, donde se aloja el componente necesario, no respondió. Algunas redes y países bloquean o ralentizan el acceso. Prueba otra red o una VPN, o configura un servidor espejo de GitHub en Ajustes › Privacidad › Descargas y vuelve a intentarlo.</string>
+</resources>
