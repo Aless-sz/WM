@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish translations reviewed manually. -->
+<resources>
+    <string name="core_plugins_error_needs_grant">Este complemento necesita un permiso que no has activado: %1$s</string>
+    <string name="core_plugins_error_risky_off">Los permisos de riesgo están desactivados para todos los complementos.</string>
+    <string name="core_plugins_error_protected_field">Los complementos no pueden leer ni modificar campos de contraseña ni texto en modo incógnito.</string>
+    <string name="core_plugins_error_data_saver">El ahorro de datos está activado, por lo que los complementos no pueden acceder a Internet.</string>
+    <string name="core_plugins_error_host_not_listed">Este complemento no tiene permiso para conectarse a %1$s.</string>
+    <string name="core_plugins_ui_back">Atrás</string>
+    <string name="core_plugins_ui_access_mark">Este complemento puede acceder a Internet o leer texto</string>
+</resources>
