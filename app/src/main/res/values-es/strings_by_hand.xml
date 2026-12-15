@@ -227,4 +227,37 @@
         <item quantity="other">%1$d distribuciones adicionales del proyecto Keyman</item>
     </plurals>
     <string name="theme_glass_fallback_body">Opacidad mínima del teclado cuando el teléfono no puede desenfocar el fondo: en versiones antiguas de Android, con ahorro de batería o con el teclado flotante. Las teclas se diseñaron para un fondo desenfocado, y este ajuste permite mantenerlas legibles sin él. Las ventanas emergentes y los menús de cristal también usan esta opacidad cuando las teclas que tienen detrás no están desenfocadas.</string>
+    <string name="app_language_pack_downloading">Descargando el idioma…</string>
+    <string name="app_language_pack_import">Esta versión sin conexión no puede descargar idiomas. En otro dispositivo, consigue %1$s desde la página de publicación de esta versión e impórtalo en Ajustes › Acerca de › Almacenamiento. Hasta entonces, la aplicación permanecerá en inglés. También puedes instalar encima la versión estándar desde la misma página, que lo descarga automáticamente. Se conservan tus ajustes y palabras aprendidas.</string>
+    <string name="app_language_pack_failed">No se pudo descargar el idioma. La aplicación permanece en inglés. Comprueba la conexión y selecciona nuevamente el idioma.</string>
+    <string name="about_all_languages_download_subtitle">Versión %1$s, %2$s, de GitHub</string>
+    <string name="about_all_languages_install_subtitle">La aplicación y el teclado se reinician una vez. Se conservan tus ajustes</string>
+    <string name="about_all_languages_retry_subtitle">Pulsa para volver a intentarlo</string>
+    <string name="about_bundled_kokoro_used">Lee en voz alta inglés, español, francés, italiano, portugués de Brasil y mandarín para la función Leer en voz alta y los botones de altavoz, una vez descargado</string>
+    <string name="supporters_support_title">Apoya a WM Keyboard</string>
+    <string name="supporters_support_subtitle">Haz un aporte único o mensual en SupportKori. Tu nombre aparecerá en la lista de abajo.</string>
+    <string name="supporters_coffee_button">Invitar a un café</string>
+    <string name="supporters_member_button">Hazte miembro mensual</string>
+    <string name="tools_file_manager_subtitle">Las herramientas seleccionan archivos dentro del teclado. Si se desactiva, abren el selector de Android</string>
+    <string name="tools_file_manager_info">Cuando una herramienta necesita un archivo, lo seleccionas de una lista dentro del teclado. Con esta opción desactivada, la herramienta abre el selector de archivos de Android. Activado de forma predeterminada.</string>
+    <string name="rboard_caption">Rboard es una colección comunitaria de temas de Gboard. La aplicación obtiene la lista del repositorio de Rboard en GitHub cuando abres esta pantalla y solo descarga un paquete cuando lo pulsas. Los temas siguen siendo obra de sus respectivos creadores.</string>
+    <string name="rboard_list_error">La aplicación no puede leer la lista de Rboard. Es posible que el repositorio haya cambiado.</string>
+    <string name="rboard_packs_section_title">Paquetes de temas</string>
+    <string name="rboard_pack_subtitle">%1$s, de %2$s</string>
+    <string name="rboard_pack_downloading">Descargando %1$s…</string>
+    <string name="rboard_pack_mismatch">El paquete recibido no coincide con el que describe la lista, por lo que la aplicación no lo abrió.</string>
+    <string name="rboard_pack_empty">La aplicación no puede leer ningún tema de este paquete.</string>
+    <string name="rboard_back_to_list">Todos los paquetes</string>
+    <plurals name="about_app_language_english_only">
+        <item quantity="one">Esta descarga de la aplicación solo incluye inglés. Pulsa para obtener la versión con %1$d idioma adicional</item>
+        <item quantity="other">Esta descarga de la aplicación solo incluye inglés. Pulsa para obtener la versión con %1$d idiomas adicionales</item>
+    </plurals>
+    <plurals name="about_all_languages_dialog_body">
+        <item quantity="one">La aplicación descarga desde GitHub la versión de WM Keyboard con %1$d idioma adicional. Es la misma aplicación, así que se instala encima de esta y conserva tus ajustes, palabras y temas. Cuando termine la descarga, pulsa Instalar. La aplicación y el teclado se reiniciarán una vez.</item>
+        <item quantity="other">La aplicación descarga desde GitHub la versión de WM Keyboard con %1$d idiomas adicionales. Es la misma aplicación, así que se instala encima de esta y conserva tus ajustes, palabras y temas. Cuando termine la descarga, pulsa Instalar. La aplicación y el teclado se reiniciarán una vez.</item>
+    </plurals>
+    <plurals name="rboard_pack_theme_count">
+        <item quantity="one">%1$d tema</item>
+        <item quantity="other">%1$d temas</item>
+    </plurals>
 </resources>
