@@ -486,4 +486,66 @@
     <string name="vocab_pack_translations_caption">Traducciones</string>
     <string name="vocab_word_origin_label">Origen</string>
     <string name="vocab_word_mnemonic_label">Ayuda para memorizar</string>
+    <string-array name="search_word_groups">
+        <item>haptics haptic vibration vibrate vibrations vibrator buzz rumble vibración vibracion vibrar vibraciones vibrador háptica haptica táctil tactil</item>
+        <item>sound sounds audio volume beep loud mute silent sonido sonidos audio volumen pitido silencio silenciar mudo</item>
+        <item>press tap taps tapping click clicks touch hit pulsar pulsación pulsacion toque tocar clic presión presion</item>
+        <item>colour color colours colors coloured colored color colores coloreado coloreada</item>
+        <item>dark night amoled oled oscuro noche negro</item>
+        <item>light day bright claro día dia brillante luminoso</item>
+        <item>background wallpaper backdrop fondo fondos papel tapiz</item>
+        <item>photo photos picture pictures image images foto fotos imagen imágenes imagenes fotografía fotografia</item>
+        <item>font fonts typeface typefaces typography lettering fuente fuentes tipografía tipografia letra letras</item>
+        <item>glide swipe swiping gesture gestures trace deslizar deslizamiento gestos gesto trazo</item>
+        <item>autocorrect autocorrection correction corrections spellcheck spelling spell typo typos mistake mistakes autocorrección autocorreccion corrector corrección correccion ortografía ortografia errores</item>
+        <item>suggestion suggestions prediction predictions predictive autocomplete autocompletion candidates sugerencia sugerencias predicción prediccion predictivo autocompletar candidatos</item>
+        <item>emoji emojis emoticon emoticons smiley smileys emoji emojis emoticón emoticon emoticonos caritas</item>
+        <item>clipboard clip clips copy paste portapapeles recorte recortes copiar pegar</item>
+        <item>snippet snippets shortcut shortcuts abbreviation abbreviations macro macros expansion phrase phrases fragmento fragmentos atajo atajos abreviatura abreviaturas macro macros expansión expansion frase frases</item>
+        <item>dictionary dictionaries wordlist wordlists lexicon vocabulary diccionario diccionarios vocabulario léxico lexico</item>
+        <item>language languages locale locales idioma idiomas lengua lenguas español espanol</item>
+        <item>layout layouts keymap keymaps qwerty azerty dvorak colemak distribución distribucion distribuciones disposición disposicion mapa teclas</item>
+        <item>number numbers numeric numeral numerals digit digits número numero números numeros numérico numerico dígito digito dígitos digitos</item>
+        <item>symbol symbols punctuation símbolo simbolo símbolos simbolos puntuación puntuacion</item>
+        <item>incognito private privacy anonymous incógnito incognito privado privacidad anónimo anonimo</item>
+        <item>backup backups restore export exports import imports migrate transfer respaldo respaldos copia copias seguridad restaurar exportar importar migrar transferir</item>
+        <item>voice speech dictation dictate microphone mic speak spoken transcription voz habla dictado dictar micrófono microfono hablar transcripción transcripcion</item>
+        <item>accessibility talkback screenreader accesibilidad lector pantalla</item>
+        <item>cursor caret cursor</item>
+        <item>delete backspace erase remove borrar retroceso eliminar suprimir</item>
+        <item>spacebar space espacio espaciadora</item>
+        <item>capitals capital capitalise capitalize uppercase caps mayúsculas mayusculas mayúscula mayuscula capitalización capitalizacion</item>
+        <item>popup popups bubble ventana emergente burbuja</item>
+        <item>ai llm gpt chatgpt claude gemini chatbot assistant ia inteligencia artificial asistente</item>
+        <item>otp 2fa verification código codigo verificación verificacion</item>
+        <item>power battery energy energía energia batería bateria ahorro</item>
+        <item>handwriting handwrite stylus pen ink scribble manuscrita manuscrito escritura mano lápiz lapiz tinta</item>
+        <item>calculator calc math maths arithmetic calculadora cálculo calculo matemáticas matematicas aritmética aritmetica</item>
+        <item>flashlight torch linterna</item>
+        <item>currency money exchange moneda monedas dinero cambio divisas</item>
+        <item>password passwords passphrase contraseña contraseñas clave claves</item>
+        <item>qr barcode código codigo barras</item>
+        <item>plugin plugins addon addons extension extensions complemento complementos extensión extension extensiones</item>
+        <item>grammar proofread proofreading gramática gramatica revisar revisión revision</item>
+        <item>animation animations motion transition transitions animación animacion animaciones movimiento transición transicion transiciones</item>
+        <item>radius corner corners rounded round radio esquina esquinas redondeado redondeadas</item>
+        <item>gap gaps spacing padding margin separación separacion espaciado margen relleno</item>
+        <item>opacity transparency alpha translucent opacidad transparencia alfa translúcido translucido</item>
+        <item>size sizes scale zoom tamaño tamanos tamaños escala ampliar</item>
+        <item>toolbar toolbox barra herramientas</item>
+        <item>sticker stickers pegatina pegatinas calcomanía calcomania</item>
+        <item>gif gifs gif gifs</item>
+        <item>enable disable turn activate deactivate activar desactivar habilitar inhabilitar</item>
+        <item>hide show display visibility ocultar mostrar visualizar visibilidad</item>
+        <item>keyboard ime teclado</item>
+        <item>update updates upgrade version actualizar actualización actualizacion actualizaciones versión version</item>
+        <item>search find lookup buscar búsqueda busqueda encontrar consultar</item>
+        <item>translate translation translator traducir traducción traduccion traductor</item>
+        <item>notification notifications notificación notificacion notificaciones</item>
+        <item>contact contacts addressbook contacto contactos agenda</item>
+        <item>trail trace tail rastro trazo estela</item>
+        <item>sensitive password secret sensible confidencial contraseña secreto</item>
+        <item>offensive swear swearing swearwords curse cursing profanity profane rude vulgar ofensivo insulto insultos grosería groseria palabrotas vulgar</item>
+        <item>hold long mantener prolongada larga</item>
+    </string-array>
 </resources>
