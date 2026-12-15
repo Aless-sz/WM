@@ -1,0 +1,66 @@
+name: WM-ES - build y firma de actualización 520
+on:
+  push:
+    branches: [qa/wm-es-signature-520]
+    paths: [.github/workflows/wm-es-qa-signature.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wm-es-signature-520
+  cancel-in-progress: true
+jobs:
+  signature:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      WMKB_ENABLE_PLAY_STORE: "false"
+      WMKB_ENABLE_GMS: "false"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx7g -Dorg.gradle.daemon=false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49588076961
+          name: apk-standard-intl-debug
+          path: ${{ runner.temp }}/wm-es-installed
+          github-token: ${{ github.token }}
+      - name: Compilar solo la variante internacional
+        shell: bash
+        run: ./gradlew :app:assembleIntlDebug --stacktrace
+      - name: Verificar paquete, versión, notas y certificados
+        shell: bash
+        run: |
+          export LC_ALL=C.UTF-8
+          mapfile -t old < <(find "$RUNNER_TEMP/wm-es-installed" -type f -name '*.apk')
+          mapfile -t new < <(find app/build/outputs/apk/intl/debug -type f -name '*.apk')
+          test "${#old[@]}" = 1
+          test "${#new[@]}" = 1
+          mapfile -t sdk_tools < <(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V)
+          test "${#sdk_tools[@]}" -gt 0
+          signer="${sdk_tools[-1]}"
+          aapt="${signer%/*}/aapt"
+          for apk in "${old[0]}" "${new[0]}"; do
+            sha256sum "$apk"
+            "$aapt" dump badging "$apk" | sed -n '1p'
+            "$signer" verify --print-certs "$apk"
+          done
+          "$aapt" dump badging "${old[0]}" | sed -n '1p' | grep -F "name='com.wasimaster.wmkeyboard.es' versionCode='510' versionName='0.6.9'"
+          "$aapt" dump badging "${new[0]}" | sed -n '1p' | grep -F "name='com.wasimaster.wmkeyboard.es' versionCode='520' versionName='0.6.9'"
+          asset=assets/release-notes-es/0.6.9.md
+          cmp "app/src/main/$asset" <(unzip -p "${new[0]}" "$asset")
+          old_hash=$("$signer" verify --print-certs "${old[0]}" | sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p')
+          new_hash=$("$signer" verify --print-certs "${new[0]}" | sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p')
+          test -n "$old_hash"
+          test -n "$new_hash"
+          if [[ "$old_hash" != "$new_hash" ]]; then
+            echo 'La APK 520 de prueba tiene otra firma. No distribuir ni intentar instalar encima.'
+            exit 1
+          fi
+          echo 'Firmas iguales. La instalación y la conservación de datos quedan pendientes de una prueba Android.'
