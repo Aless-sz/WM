@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_tools_clock_full_screen_lost_title">Las alarmas no pueden encender la pantalla de bloqueo</string>
+    <string name="core_tools_clock_full_screen_lost_text">Android desactivó las alertas de pantalla completa de WM Keyboard con la actualización. Hasta que vuelvas a activarlas, las alarmas sonarán pero solo aparecerán como notificaciones. Toca para activarlas nuevamente.</string>
+    <string name="core_tools_clock_full_screen_allow">Permitir</string>
+    <string name="core_tools_provider_metasearch_desc">El buscador propio del teclado consulta Mwmbl, Marginalia, Wikipedia y Wiby al mismo tiempo y combina los resultados en tu teléfono. Las imágenes provienen de Wikimedia Commons o de Openverse cuando Commons no responde. No necesita clave ni configuración.</string>
+</resources>
