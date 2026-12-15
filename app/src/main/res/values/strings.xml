@@ -2,7 +2,7 @@
     <string name="app_name">WM Keyboard ES</string>
     <!-- The launcher label when About › Short app name is on (#140). A name,
          not a word, so no language translates it. -->
-    <string name="app_name_short" translatable="false">WMK ES</string>
+    <string name="app_name_short" translatable="false">WMK</string>
     <!-- Digital Asset Links statement read by Chrome for
          navigator.getInstalledRelatedApps() on the docs site. The site is
          DOCS_URL in AboutScreens.kt; change both together.
