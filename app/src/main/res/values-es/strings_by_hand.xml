@@ -226,4 +226,5 @@
         <item quantity="one">%1$d distribución adicional del proyecto Keyman</item>
         <item quantity="other">%1$d distribuciones adicionales del proyecto Keyman</item>
     </plurals>
+    <string name="theme_glass_fallback_body">Opacidad mínima del teclado cuando el teléfono no puede desenfocar el fondo: en versiones antiguas de Android, con ahorro de batería o con el teclado flotante. Las teclas se diseñaron para un fondo desenfocado, y este ajuste permite mantenerlas legibles sin él. Las ventanas emergentes y los menús de cristal también usan esta opacidad cuando las teclas que tienen detrás no están desenfocadas.</string>
 </resources>
