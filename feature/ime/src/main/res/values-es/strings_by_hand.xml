@@ -9,4 +9,89 @@
     <string name="ime_sticker_no_packs_empty">Aún no hay paquetes de stickers. Crea un paquete en los ajustes. También puedes mantener presionado un sticker de KLIPY o GIPHY para guardarlo aquí.</string>
     <string name="ime_launcher_floating_fell_back">Este teléfono no tiene ventana flotante que el teclado pueda abrir, por lo que se abrió normalmente</string>
     <string name="ime_wmpass_unlock_failed">WM Pass no respondió. Actualízalo o ábrelo para desbloquear.</string>
+    <string name="ime_reply_notice_screen_empty">No se encontraron mensajes en la pantalla.</string>
+    <string name="ime_kde_type_stop">Dejar de escribir en el computador</string>
+    <string name="ime_kde_pc_typing">Escribiendo desde %1$s</string>
+    <string name="ime_wmpass_generator_info">Del generador de WM Pass, creado según su configuración.</string>
+    <string name="ime_clock_sound_missing">No se encontró el sonido</string>
+    <string name="ime_clock_week_day_of_year">Semana %1$d, día %2$d del año</string>
+    <string name="ime_clock_focus_today">Concentración hoy: %1$s</string>
+    <string name="ime_clock_timed_today">Tiempo cronometrado hoy: %1$s</string>
+    <string name="ime_ha_status_connecting">Conectando…</string>
+    <string name="ime_ha_status_live">En tiempo real</string>
+    <string name="ime_ha_status_rest">Conectado</string>
+    <string name="ime_ha_status_offline">Sin conexión</string>
+    <string name="ime_ha_status_token">Sesión cerrada</string>
+    <string name="ime_ha_status_cache">Último estado conocido</string>
+    <string name="ime_ha_battery">Batería</string>
+    <string name="ime_plugin_needs_permission">Este complemento solicitó algo que no has autorizado: %1$s.</string>
+    <string name="ime_plugin_allow_action">Permitir…</string>
+    <string name="ime_music_listen_action">Escuchar</string>
+    <string name="ime_music_listen_anyway">Escuchar de todos modos</string>
+    <string name="ime_music_picture_desc">Enviar la canción como imagen</string>
+    <string name="ime_music_picture_sent">Imagen enviada</string>
+    <string name="ime_music_history_insert">Insertar</string>
+    <string name="ime_music_history_off">El historial está desactivado en los ajustes; no se guarda nada nuevo</string>
+    <string name="ime_notes_tasks_progress">%1$d/%2$d</string>
+    <string name="ime_send_instance_pick">Elegir un servidor de Send</string>
+    <string name="ime_send_expiry">Caduca</string>
+    <string name="ime_send_upload_hold">Mantén pulsado para ver más formas de subir archivos</string>
+    <string name="ime_send_uploading">Cifrando y subiendo</string>
+    <string name="ime_send_done_title">Enlace listo</string>
+    <string name="ime_moon_full_info">Luna llena: %1$s</string>
+    <string name="ime_moon_new_info">Luna nueva: %1$s</string>
+    <string name="ime_calendar_discard_action">Descartar</string>
+    <string name="ime_calendar_add_reminder">Añadir recordatorio</string>
+    <string name="ime_calendar_save">Guardar</string>
+    <string name="ime_numpad_enter_desc">Intro</string>
+    <string name="ime_todo_progress_label">%1$d/%2$d</string>
+    <string name="ime_scanner_library_import">Esta versión sin conexión no puede descargar la biblioteca del escáner. Consíguela e impórtala en Ajustes › Privacidad › Bibliotecas de funciones. También puedes instalar encima la versión estándar de la misma página de publicación, que la descarga automáticamente. Se conservan tus ajustes y palabras aprendidas.</string>
+    <string name="ime_scanner_library_consent">Las descargas de bibliotecas de funciones están desactivadas. Actívalas en Ajustes › Privacidad › Bibliotecas de funciones y vuelve a intentarlo.</string>
+    <string name="ime_docscan_library_body_sized">El escáner de documentos necesita descargar su biblioteca una sola vez (%1$s).</string>
+    <string name="ime_screen_capture_failed">No se pudo capturar la pantalla. Comprueba Shizuku o tu administrador de root.</string>
+    <string name="ime_ai_download_paused">La descarga se detuvo. Iníciala nuevamente en los ajustes de la herramienta.</string>
+    <string name="ime_screen_translate_reading">Leyendo la pantalla…</string>
+    <string name="ime_screen_translate_working">Traduciendo…</string>
+    <string name="ime_screen_translate_nothing">Aquí no hay texto que el teclado pueda leer. No se pueden traducir juegos, imágenes, videos ni aplicaciones que ocultan su texto.</string>
+    <string name="ime_screen_translate_same">Aquí no hay nada que traducir a %1$s</string>
+    <string name="ime_screen_translate_partly">Parte del texto no se tradujo</string>
+    <string name="ime_screen_translate_models">El traductor de este teléfono necesita descargar datos para este texto. Abre los ajustes de Traducir para obtenerlos.</string>
+    <string name="ime_screen_translate_settings">Abrir los ajustes de Traducir</string>
+    <string name="ime_screen_translate_original">Mostrar el original</string>
+    <string name="ime_screen_translate_show">Mostrar la traducción</string>
+    <string name="ime_screen_translate_copy">Copiar la traducción</string>
+    <string name="ime_screen_translate_whole">Mostrar todo</string>
+    <string name="ime_screen_translate_with_original">Mostrar junto al original</string>
+    <string name="ime_floating_pick_hint">Toca una palabra para buscar su definición</string>
+    <string name="ime_floating_pick_nothing">No hay texto ahí para buscar</string>
+    <string name="ime_screenshot_failed">Android no realizó la captura de pantalla</string>
+    <string name="ime_floating_away_hidden">Botón flotante oculto hasta que vuelvas a cambiar de teclado</string>
+    <string name="ime_floating_away_failed">Android no cambió a WM Keyboard. Selecciónalo en la lista de teclados de Android y vuelve a intentarlo.</string>
+    <string name="ime_floating_system_failed">Android no ejecutó la acción de ese botón</string>
+    <string name="ime_floating_device_shell_hint">%1$s. Autoriza al teclado en Shizuku o activa Usar root y el teclado realizará el cambio automáticamente</string>
+    <string name="ime_share_system_desc">Menú de compartir de Android, con sus contactos y todas las demás opciones</string>
+    <plurals name="ime_clock_days_ago">
+        <item quantity="one">día atrás</item>
+        <item quantity="other">días atrás</item>
+    </plurals>
+    <plurals name="ime_clock_workdays">
+        <item quantity="one">%d día hábil</item>
+        <item quantity="other">%d días hábiles</item>
+    </plurals>
+    <string-array name="ime_calendar_weekday_initials">
+        <item>D</item>
+        <item>L</item>
+        <item>M</item>
+        <item>M</item>
+        <item>J</item>
+        <item>V</item>
+        <item>S</item>
+    </string-array>
+    <string-array name="ime_calendar_ordinals">
+        <item>primer</item>
+        <item>segundo</item>
+        <item>tercer</item>
+        <item>cuarto</item>
+        <item>quinto</item>
+    </string-array>
 </resources>
