@@ -16,4 +16,536 @@
     <string name="tooldetail_launcher_check_copied">Resultado copiado. Pégalo en un informe de errores si algo sigue sin funcionar</string>
     <string name="typing_glide_drawn_letters_info">Un gesto de deslizar solo se puede leer como una palabra que el teclado ya tiene, por lo que un nombre o una palabra de otro idioma aparece como otra palabra que coincide por casualidad. Con esto activado, el teclado también lee las letras que marcó tu trazo: la tecla donde comenzaste, cada tecla donde el camino dio un giro brusco o hiciste una pausa, y la tecla donde levantaste el dedo. Esas letras se ofrecen en la barra, nunca se escriben por ti. \"Cuando no esté seguro\" las ofrece justo después de un gesto cuya mejor palabra coincide mucho peor que sus propias letras; \"Después de deshacer\" espera hasta que borres la palabra deslizada o la busques de nuevo mientras corriges. Tócalas y reemplazarán la palabra, y cuentan para tu diccionario personal de la misma manera que lo hace una palabra que escribes, así que después de un par de selecciones, el mismo gesto se leerá como esa palabra. Una letra por la que deslizas en línea recta no se marca, así que haz una pausa en ella por un momento, y una letra doblada se muestra una vez. \"Cuando no esté seguro\" necesita el motor de deslizamiento integrado; bajo FUTO Swipe o la librería de Google, espera a que se deshaga. No se usa en diseños fonéticos como Avro, donde un deslizamiento deletrea una romanización.</string>
     <string name="typing_group_composing_title">Palabra que se está escribiendo</string>
+    <string name="googlehome_module_title">Google Home</string>
+    <string name="passthrough_service_summary">Mantiene los gestos de WM Keyboard disponibles al usar un lector de pantalla</string>
+    <string name="passthrough_service_description">Este servicio mantiene disponibles los gestos del teclado mientras utilizas un lector de pantalla: deslizar sobre la barra espaciadora para mover el cursor, deslizar sobre la tecla de retroceso para borrar palabras, escribir deslizando el dedo y escribir a mano.\n\nEl servicio no lee nada. No recibe eventos de accesibilidad ni puede ver el contenido de la pantalla. Su única acción es indicar que los toques en la ventana del teclado deben pasar directamente al teclado. Los toques fuera del teclado siguen llegando al lector de pantalla como de costumbre.</string>
+    <string name="system_buttons_service_label">Botones del sistema de WM Keyboard</string>
+    <string name="system_buttons_service_summary">Permite que la herramienta Captura de pantalla y el botón flotante hagan capturas, vuelvan atrás o al inicio, abran las aplicaciones recientes, el cajón de aplicaciones, las notificaciones, los ajustes rápidos y el menú de apagado, y bloqueen la pantalla</string>
+    <string name="system_buttons_service_description">Cuando pulsas la herramienta Captura de pantalla de WM Keyboard o una acción del botón flotante configurada para usar un botón del sistema Android, este servicio realiza esa acción por ti: hacer una captura, volver atrás, ir al inicio, abrir las aplicaciones recientes, el cajón de aplicaciones, el panel de notificaciones, los ajustes rápidos o el menú de apagado, o bloquear la pantalla. Son las mismas acciones que ofrecen los controles de navegación, el panel y el botón de encendido de Android.\n\nSi activas Mantener con otros teclados, también muestra el botón flotante mientras utilizas otro teclado. Al pulsarlo, puedes volver a usar WM Keyboard como teclado.\n\nEl servicio no hace nada en otros momentos. No lee la pantalla, no supervisa lo que escribes y no guarda nada.</string>
+    <string name="touch_mouse_service_label">Ratón táctil de WM Keyboard</string>
+    <string name="touch_mouse_service_summary">Permite que el modo ratón de la herramienta Panel táctil haga clic, desplace y arrastre elementos donde se encuentra el puntero</string>
+    <string name="touch_mouse_service_description">Cuando la herramienta Panel táctil está en modo ratón y haces clic, desplazas o arrastras sobre ella, este servicio toca la pantalla donde se encuentra el puntero del teclado: un toque para hacer clic, una pulsación prolongada para el clic derecho, un deslizamiento para desplazar y un toque sostenido para arrastrar.\n\nEl servicio no hace nada en otros momentos. No lee la pantalla, no supervisa lo que escribes y no guarda nada.</string>
+    <string name="combined_accessibility_service_label">WM Keyboard</string>
+    <string name="combined_accessibility_service_summary">Mantiene los gestos del teclado al usar un lector de pantalla y permite que el botón flotante, el lanzador de aplicaciones y la herramienta Panel táctil utilicen las funciones descritas a continuación</string>
+    <string name="combined_accessibility_service_description">Este único servicio realiza las funciones de los cinco servicios de accesibilidad independientes de WM Keyboard. Cada parte actúa únicamente cuando utilizas su función.\n\n• Gestos: indica que los toques en la ventana del teclado deben pasar directamente al teclado mientras se utiliza un lector de pantalla.\n• Preguntar a la IA, Buscar y Traducir la pantalla: leen el texto de la pantalla una vez cuando utilizas estas acciones del botón flotante. Traducir la pantalla envía ese texto a tus servicios de traducción, excepto a los que funcionan en el teléfono. Se omiten los campos de contraseña.\n• Pantalla dividida: activa el control de pantalla dividida de Android cuando abres una aplicación en ese modo desde el lanzador de aplicaciones.\n• Botones del sistema: realiza capturas, vuelve atrás, va al inicio, abre las aplicaciones recientes y utiliza los demás botones del sistema cuando pulsas la herramienta o la acción correspondiente del botón flotante.\n• Ratón táctil: toca la pantalla donde está el puntero del panel táctil cuando haces clic, desplazas o arrastras en modo ratón.\n\nNo hace nada en otros momentos, no supervisa lo que escribes y no guarda nada. Para conceder al teclado solo algunos de estos permisos, desactiva Entrada de accesibilidad única en Privacidad › Permisos de WM Keyboard.</string>
+    <string name="split_screen_helper_service_label">Pantalla dividida de WM Keyboard</string>
+    <string name="split_screen_helper_service_summary">Permite que el lanzador abra aplicaciones en pantalla dividida en teléfonos donde normalmente se abrirían a pantalla completa</string>
+    <string name="split_screen_helper_service_description">Cuando abres una aplicación en pantalla dividida desde el lanzador de WM Keyboard o abres un par de aplicaciones en pantalla dividida, este servicio activa el mismo control de pantalla dividida de Android que aparece en el menú de aplicaciones recientes. A continuación, la aplicación se abre en la mitad libre.\n\nAntes de activarlo, el servicio comprueba si la pantalla dividida ya está en uso mediante la posición de las ventanas en la pantalla. Al abrir un par de aplicaciones, también espera a que aparezca la ventana de la primera, utilizando únicamente el nombre de la aplicación. Nunca lee el contenido de ninguna ventana. No hace nada en otros momentos, no supervisa lo que escribes y no guarda nada.</string>
+    <string name="screen_context_service_label">Lectura de pantalla con IA de WM Keyboard</string>
+    <string name="screen_context_service_summary">Permite que las acciones Preguntar a la IA, Buscar y Traducir la pantalla del botón flotante, así como las respuestas y sugerencias con IA del teclado, lean el texto de la pantalla cuando las utilizas</string>
+    <string name="screen_context_service_description">Cuando pulsas Preguntar a la IA en el botón flotante de WM Keyboard, este servicio lee una vez el texto de la aplicación en pantalla y lo coloca en un nuevo chat con la IA, donde puedes verlo antes de que se envíe. Cuando utilizas Buscar en el botón flotante y tocas una palabra, lee una vez el texto bajo tu dedo y busca esa palabra en tus diccionarios. Cuando pulsas Traducir la pantalla en el botón flotante, lee una vez el texto de la pantalla y su ubicación. WM Keyboard envía ese texto a los servicios que activaste en su herramienta Traducir, sin mostrártelo previamente, y superpone las traducciones. Con un traductor local, el texto permanece en el teléfono. Cuando abres la herramienta Respuesta con IA del teclado o pulsas Leer el chat, lee una vez los mensajes de la pantalla y su ubicación, y los muestra en el panel para que puedas verlos antes de que se envíen. Si activas Usar el chat en pantalla para las sugerencias con IA, también lee los mensajes sobre el teclado cuando abres un campo de texto, cuando el campo vuelve a estar vacío después de enviar un mensaje y, mientras escribes, como máximo una vez cada 20 segundos. Los últimos mensajes se incluyen en cada solicitud de sugerencias a tu proveedor de IA.\n\nNo lee nada en otros momentos. No realiza acciones, no supervisa lo que escribes y no guarda ninguna copia. Se omite el texto de los campos de contraseña. El destino del chat depende del proveedor de IA que hayas elegido en los ajustes de WM Keyboard; si utilizas un modelo local, permanece en el teléfono.</string>
+    <string name="offline_import_native_done">Biblioteca de funciones %1$s</string>
+    <string name="offline_import_native_label">%1$s · %2$s</string>
+    <string name="offline_import_native_archive_label">%1$s, dentro de %2$s (importa el archivo completo) · %3$s</string>
+    <string name="offline_import_gesture_library_done">Biblioteca de gestos de Google. Para usarla, selecciónala en Escritura › Gestos › Motor de escritura por deslizamiento</string>
+    <string name="typing_group_spacebar_title">Gestos de la barra espaciadora</string>
+    <string name="typing_large_next_words_choice_info">Los primeros cinco modelos se descargan desde aquí. Después aparecen los modelos GGUF disponibles en el chat con IA de este teléfono, de hasta <xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="size" example="600 MB">%1$s</xliff:g> cada uno, y los que importes más abajo. No se copian: si eliminas un modelo del chat con IA, también desaparece de aquí. Un modelo de chat puede ser más lento o menos preciso que los primeros cinco, y algunos no pueden predecir palabras. La opción de abajo indica si un modelo no puede hacerlo. Un modelo más grande consume más memoria y batería, y Android puede cerrar el teclado si necesita demasiados recursos.</string>
+    <string name="typing_auto_capitalize_any_field_info">Cada aplicación indica al teclado en cuáles de sus campos debe usar mayúsculas, y muchas no lo indican, por lo que quedan en minúsculas. Al activar esta opción, todos los campos de texto comienzan las frases con mayúscula, excepto las direcciones de correo electrónico, las direcciones web y las contraseñas, que conservan las minúsculas. También se aplica a los cuadros de búsqueda. Si un campo solicita todas las letras en mayúscula o una mayúscula al inicio de cada palabra, se respeta esa solicitud.</string>
+    <string name="typing_capitals_apps_info">Cada aplicación decide qué campos necesitan mayúsculas; algunas las solicitan al inicio de cada palabra. Agrega una aplicación aquí para decidirlo tú: si eliges solo mayúsculas al inicio de frases, Mayús se activa únicamente al comenzar una frase; si eliges sin mayúsculas, Mayús nunca se activa automáticamente allí y las sugerencias y correcciones aparecen en minúsculas, incluso los nombres. Las mayúsculas que escribas tú se conservan, al igual que las palabras cuyas mayúsculas hayas elegido conservar. Toca una aplicación para alternar entre las dos opciones.</string>
+    <string name="typing_auto_capitalize_info">Mayús se activa automáticamente al comienzo de un campo de texto y después de los signos que terminan una frase (. ! ? ।). Solo ocurre en los campos que solicitan mayúsculas al comenzar una frase y en los sistemas de escritura que distinguen mayúsculas y minúsculas: latino, cirílico, griego y armenio. No cambia nada en bengalí ni en otros sistemas de escritura sin esa distinción. El teclado nunca cambia por sí solo el bloqueo de mayúsculas.\n\nLas mayúsculas de palabras como NASA, Monday o I en inglés no dependen de este ajuste. Provienen de Mayúsculas según el diccionario, en Correcciones automáticas.</string>
+    <string name="typing_next_key_space_subtitle">Añade el espacio después de una sugerencia, una palabra escrita por deslizamiento o un signo de puntuación solo cuando se escribe más texto</string>
+    <string name="typing_next_key_space_info">Al activar esta opción, las palabras que eliges en la barra de sugerencias o escribes por deslizamiento se insertan sin un espacio final. Lo mismo ocurre con los signos de puntuación si está activado el espacio automático después de la puntuación. El espacio se añade al escribir una letra o un número, o al elegir o deslizar otra palabra. Así no queda un espacio al final del texto, lo que resulta útil para nombres de archivo y aplicaciones que conservan los espacios finales. Si escribes un punto, una coma u otro signo, se coloca junto a la palabra. Si pulsas Espacio, se inserta ese espacio; Intro, Retroceso o mover el cursor descartan el espacio pendiente. Esta opción está desactivada de forma predeterminada, por lo que el espacio se inserta inmediatamente. Solo se aplica si está activado el espacio después de una sugerencia, una palabra escrita por deslizamiento o un signo de puntuación.</string>
+    <string name="typing_continue_lists_info">Esta opción está desactivada de forma predeterminada. Al activarla, pulsar Intro en una línea que comienza con un marcador de lista inicia la siguiente línea con el marcador correspondiente: - * + y • se mantienen; 1. y 1) aumentan usando los mismos dígitos, de modo que después de ১. viene ২.; y una casilla como - [x] o ☐ continúa como casilla vacía. Se conserva la sangría anterior al marcador. Si pulsas Intro en un elemento que no tiene texto después del marcador, la lista termina: se elimina el marcador y no se añade una nueva línea. Los números deben tener como máximo tres dígitos, por lo que una línea que comienza con un año no se modifica. Solo se aplica a campos en los que Intro crea una nueva línea. En un chat que envía mensajes con Intro, se envían como siempre; Mayús+Intro crea la línea de lista. No se aplica a contraseñas, correos electrónicos, direcciones web ni teclados numéricos.</string>
+    <string name="typing_contact_emails_subtitle">En texto normal, sugiere la dirección de correo de un contacto después de las palabras</string>
+    <string name="typing_contact_emails_info">En un texto normal, escribe al menos tres letras de la dirección de correo de un contacto, por ejemplo, \"john\". El teclado ofrece la dirección completa (john.doe@gmail.com) en la barra de sugerencias, después de las dos mejores palabras. Así, un nombre o una palabra que estés escribiendo siempre aparece primero y la barra espaciadora nunca inserta una dirección. Los campos de correo tienen su propio interruptor más abajo. El teclado solo carga las direcciones en memoria. No guarda ni envía nada, y la autocorrección nunca las modifica. Este ajuste requiere el permiso de Contactos.</string>
+    <string name="typing_contact_emails_in_email_fields_title">Correos de contactos en campos de correo electrónico</string>
+    <string name="typing_contact_emails_in_email_fields_subtitle">Completa la dirección de correo de un contacto en los campos que la solicitan</string>
+    <string name="typing_contact_emails_in_email_fields_info">En un campo que solicita una dirección de correo electrónico, escribe dos letras de la dirección de un contacto y la barra ofrecerá la dirección completa. Los campos de correo suelen pedir al teclado que oculte la barra de sugerencias, pero estas direcciones se muestran igualmente y las demás sugerencias permanecen ocultas. Funciona aunque Sugerir correos de contactos esté desactivado, de modo que puedes mostrar las direcciones únicamente en campos de correo electrónico. Requiere el permiso de Contactos.</string>
+    <string name="typing_smart_note_lines_subtitle">Escribe algunas palabras de una línea de una nota y la barra ofrece esa línea y, después, la siguiente</string>
+    <string name="typing_smart_note_lines_info">Escribe algunas palabras de una línea de una de tus notas y la barra ofrece la línea completa. Pueden ser las primeras palabras de la línea o aparecer más adelante, pero deben iniciar una línea en el campo de texto. Toca la sugerencia para insertar la línea; después, la barra ofrece la siguiente de la nota. Así puedes insertar una cita, un poema o una serie de pasos línea por línea. Si escribes una línea completa o pulsas Intro después de ella, también se ofrece la siguiente. Puedes empezar desde cualquier línea, no solo la primera. Se requieren al menos diez caracteres y dos palabras, sin distinguir mayúsculas ni espacios, para que una palabra breve en un chat nunca extraiga una línea de una nota. Más opciones de líneas permite usar menos caracteres y añadir elementos del portapapeles. Nunca se leen notas bloqueadas, archivadas ni de la papelera. Desactivado de forma predeterminada.</string>
+    <string name="typing_smart_note_line_marks_hint">Escribe los signos uno tras otro, como .;! para indicar tres. Cada carácter es un signo independiente y los espacios entre ellos no cuentan. Un signo solo termina una línea si le sigue un espacio o el final de la línea, por lo que wmkeyboard.pages y tl;dr se mantienen completos. Cada elemento de una lista siempre cuenta como una línea.</string>
+    <string name="typing_smart_note_line_extras_info">Activa cada opción que quieras. Leer también el portapapeles ofrece las líneas de los textos copiados después de las notas, y el botón de historial de la sugerencia muestra el elemento en el portapapeles. Primero lee los elementos fijados y los de tus portapapeles personalizados, y después los más recientes. Nunca lee elementos marcados como sensibles ni lee el portapapeles cuando el teléfono está bloqueado o en modo incógnito, salvo que actives También en incógnito para este último caso. Elegir la línea añade a la sugerencia un botón que enumera todas las líneas de la nota o del texto copiado. Pulsa una línea para escribirla, por ejemplo, la primera si solo recuerdas una posterior; la sugerencia continuará desde esa línea. Basta una palabra también ofrece una línea después de una sola palabra de al menos diez caracteres, como right_chevron. Bastan 8 caracteres reduce el mínimo a ocho en vez de diez. El espacio entre dos palabras cuenta; por ejemplo, wmk bugs tiene ocho. Los cálculos, las fechas y otras respuestas tienen prioridad sobre estas líneas. Todas estas opciones están desactivadas de forma predeterminada.</string>
+    <string name="typing_otp_redacted_subtitle_shizuku">Android 15 y versiones posteriores ocultan los códigos de las notificaciones a aplicaciones como esta, por lo que no puede aparecer una sugerencia. Copia el código desde la notificación y el teclado lo ofrecerá desde allí. Para quitar la restricción, configura Shizuku o root en Privacidad › Permisos, o toca para copiar un comando adb y ejecutarlo desde un computador</string>
+    <string name="typing_otp_redacted_subtitle_shell">Android 15 y versiones posteriores ocultan los códigos de las notificaciones a aplicaciones como esta, por lo que no puede aparecer una sugerencia. Toca para permitir que el teclado los lea mediante Shizuku o root</string>
+    <string name="typing_otp_redacted_unblocked">Listo. El próximo código que llegue aparecerá como una sugerencia</string>
+    <string name="typing_glide_picker_info">Algunos deslizamientos no tienen una única respuesta correcta. En una distribución bengalí fija, las letras ক y খ comparten una tecla, por lo que una palabra y su variante aspirada se trazan de la misma manera. En cualquier distribución, un deslizamiento rápido puede coincidir igualmente con dos palabras. Cuando esto ocurra, mantén el dedo sobre la pantalla sin moverlo un momento: las palabras más probables aparecerán justo encima del dedo. Desliza hacia una y levanta el dedo para escribirla. Si lo levantas sin elegir, el teclado escribe su mejor opción como siempre; las mismas palabras permanecen en la barra de sugerencias. Una vez que aparecen las palabras, desplazarte hacia una no cambia el trazo. Desliza hacia abajo, alejándote de las palabras, y levanta el dedo para no escribir nada. Para seguir trazando la misma palabra, desliza lateralmente más de una tecla sin tocar una palabra: las opciones desaparecen y reaparecen si te detienes. Una palabra y la misma palabra con una letra duplicada, como to y too, siempre cuentan como ambiguas. Los ajustes siguientes determinan el grado de certeza, cuánto tiempo debes mantener el dedo y cuántas palabras se ofrecen.</string>
+    <string name="typing_glide_checkup_info">Dos valores de la escritura por deslizamiento dependen de lo que escribes: qué parte del diccionario puede usar un deslizamiento y cuánto influye la frecuencia de una palabra frente a la forma del trazo. La evaluación encuentra los valores adecuados a partir de tus propios deslizamientos. Durante la medición, cada palabra deslizada se analiza nuevamente en segundo plano con varios valores posibles y solo se conservan las palabras resultantes, nunca el trazo. Después de 30 deslizamientos, propone un cambio a la vez, indica cuántos habría reconocido correctamente y permite aplicarlo. Tras los siguientes 40, compara la frecuencia con que corregiste palabras antes y después, y ofrece conservar o deshacer el cambio. Nunca aplica ni deshace un cambio sobre un valor que hayas ajustado manualmente mientras tanto.</string>
+    <string name="typing_glide_library_missing">No importada. Este teléfono requiere la versión %1$s de libjni_latinime.so</string>
+    <string name="typing_glide_library_imported">Importada. Se cargará la próxima vez que deslices el dedo</string>
+    <string name="typing_glide_library_loaded">Cargada</string>
+    <string name="typing_glide_library_removed">Eliminada. La escritura por deslizamiento usa ahora el motor integrado. Android no puede descargar la biblioteca de la memoria, por lo que permanece allí hasta que se reinicie el teclado</string>
+    <string name="typing_glide_library_failed_changed">El archivo ya no corresponde a la versión que se importó. Impórtalo nuevamente</string>
+    <string name="typing_glide_library_failed_crashed">El teclado se cerró mientras se iniciaba la biblioteca de gestos, por lo que se desactivó. Inténtalo nuevamente o elimínala</string>
+    <string name="typing_glide_library_failed_load">Android no pudo cargar la biblioteca de gestos: %1$s</string>
+    <string name="typing_glide_library_import">Importar</string>
+    <string name="typing_glide_library_replace">Reemplazar</string>
+    <string name="typing_glide_library_retry">Volver a intentar</string>
+    <string name="typing_glide_library_result_installed">Importada. Desliza el dedo para empezar a usarla. Si ya se estaba usando una biblioteca de gestos, el nuevo archivo la reemplazará cuando se reinicie el teclado</string>
+    <string name="typing_glide_library_result_other_abi">Esa es la versión %1$s. Este teléfono necesita la versión %2$s</string>
+    <string name="typing_glide_library_result_unknown">El teclado no reconoce esta versión. Solo carga las versiones exactas de libjni_latinime.so que acepta HeliBoard, verificadas mediante SHA-256</string>
+    <string name="typing_glide_library_result_error">No se pudo leer el archivo: %1$s</string>
+    <string name="typing_glide_library_remove_subtitle">Elimina el archivo y los diccionarios creados para él</string>
+    <string name="typing_glide_library_remove">Eliminar</string>
+    <string name="typing_glide_library_remove_confirm">¿Eliminar la biblioteca de gestos importada y sus diccionarios? La escritura por deslizamiento volverá de inmediato al motor integrado. Si una biblioteca ya está en uso, permanecerá en memoria hasta que se reinicie el teclado.</string>
+    <string name="typing_glide_language_radii_info">Un idioma puede usar sus propios radios de deslizamiento en lugar de los tres valores anteriores. Por ejemplo, puede usar una trayectoria más precisa en Kana JIS japonés, donde las teclas están muy juntas, y mantener una mayor tolerancia en inglés. Configúralos en la página del idioma, en Idiomas. Si el idioma no tiene un radio definido, utiliza el valor anterior. Los idiomas con sus propios radios se enumeran debajo de esta opción.</string>
+    <string name="typing_shift_backspace_forward_subtitle">Pulsa o mantén presionada Mayús y luego pulsa Retroceso para eliminar el carácter después del cursor</string>
+    <string name="typing_shift_backspace_forward_info">Al activar esta opción, pulsar Retroceso después de tocar Mayús elimina el carácter situado después del cursor en vez del anterior. Si mantienes Retroceso presionado, seguirá borrando hacia adelante hasta que lo sueltes. Mayús se desactiva al pulsar Retroceso, de modo que la siguiente pulsación borra hacia atrás como siempre. También puedes mantener Mayús presionada con otro dedo: cada pulsación de Retroceso borrará hacia adelante, tanto si lo tocas como si lo mantienes presionado, hasta que sueltes Mayús.\n\nSolo cuenta la tecla Mayús que hayas pulsado tú. El bloqueo de mayúsculas y las mayúsculas automáticas al inicio de una frase no cambian el comportamiento de Retroceso. Desactivado de forma predeterminada.</string>
+    <string name="typing_hw_follow_layout_info">Cada tecla de letra del teclado físico escribe la letra que ocupa la misma posición en la distribución actual del teclado: Q escribe la primera letra de la fila superior, A la primera de la fila central, y así sucesivamente. Cambia de idioma con Ctrl+Espacio o Ctrl+Mayús y las teclas cambiarán con él. Es útil en tablets cuyo teclado solo escribe en el idioma del sistema, como los teclados de Huawei MatePad. Las teclas de puntuación junto a las letras también siguen la distribución, al igual que los números si esta tiene su propia fila numérica. Una tecla numérica o de símbolos sin equivalente en esa posición escribe el carácter que corresponde a un teclado estadounidense.\n\nLos atajos con Ctrl o Alt conservan la distribución del sistema, al igual que AltGr. En una distribución creada o importada por ti, AltGr junto con una tecla sin equivalente en la distribución del sistema escribe el primer carácter de su menú de pulsación prolongada; Mayús+AltGr escribe su mayúscula o el segundo carácter. Desactivado de forma predeterminada.</string>
+    <string name="typing_synonym_sources_subtitle">Dónde busca sinónimos el menú de palabras, en orden</string>
+    <string name="models_native_import_where_info">Esta versión sin conexión no puede descargar la biblioteca que necesita esta función. Consigue el archivo e impórtalo en Ajustes › Privacidad › Bibliotecas de funciones. También puedes instalar encima la versión estándar desde la misma página de publicación, que lo descarga automáticamente. Se conservan tus ajustes y palabras aprendidas.</string>
+    <string name="models_llm_import_error_gguf_only">Esta versión solo ejecuta modelos GGUF. Los archivos LiteRT-LM (.litertlm, .task) requieren la versión de Google Play o GitHub.</string>
+    <string name="toolai_ai_provider_title">Proveedor</string>
+    <string name="toolai_ai_ollama_group_title">Servidor Ollama</string>
+    <string name="toolai_ai_lm_studio_group_title">Servidor LM Studio</string>
+    <string name="toolai_ai_compatible_group_title">Otro servicio</string>
+    <string name="toolai_ai_anthropic_key_label">Clave de API de Anthropic</string>
+    <string name="toolai_ai_openai_key_label">Clave de API de OpenAI</string>
+    <string name="toolai_ai_gemini_key_label">Clave de API de Gemini</string>
+    <string name="toolai_ai_anthropic_key_hint">Obtén la clave en la página de claves de API de console.anthropic.com</string>
+    <string name="toolai_ai_openai_key_hint">Obtén la clave en la página de claves de API de platform.openai.com</string>
+    <string name="toolai_ai_gemini_key_hint">Obtén una clave gratuita en aistudio.google.com</string>
+    <string name="toolai_ai_xai_key_label">Clave de API de xAI</string>
+    <string name="toolai_ai_xai_key_hint">Obtén la clave en la página de claves de API de console.x.ai</string>
+    <string name="toolai_ai_deepseek_key_label">Clave de API de DeepSeek</string>
+    <string name="toolai_ai_deepseek_key_hint">Obtén la clave en la página de claves de API de platform.deepseek.com</string>
+    <string name="toolai_ai_brave_key_label">Clave de API de Brave</string>
+    <string name="toolai_ai_brave_key_hint">Obtén la clave en api-dashboard.search.brave.com. La clave necesita el plan Answers</string>
+    <string name="toolai_ai_brave_key_search_hint">Deja este campo vacío para usar la clave de la herramienta de búsqueda web</string>
+    <string name="toolai_ai_compatible_key_label">Clave de API</string>
+    <string name="toolai_ai_compatible_key_hint">Deja este campo vacío si el servicio no requiere una clave</string>
+    <string name="toolai_ai_compatible_url_label">Dirección del servicio</string>
+    <string name="toolai_ai_compatible_url_hint">Por ejemplo, https://openrouter.ai/api/v1. La aplicación añade /chat/completions al final.</string>
+    <string name="toolai_ai_brave_info">Brave busca en Internet antes de redactar cada respuesta, por lo que resulta útil para preguntas sobre hechos y acontecimientos recientes. Tu clave necesita el plan Answers. Una clave que solo tiene el plan Search no funciona. Brave acepta un único mensaje, por lo que la aplicación envía las instrucciones y el chat anterior junto con tu texto.</string>
+    <string name="toolai_ai_compatible_info">Usa esta opción con un servicio que tenga el mismo formato de solicitudes que OpenAI, como OpenRouter, Groq, Together o Mistral. Una dirección HTTP sin cifrar permanece en tu red, así que mantén el servidor en una red de confianza.</string>
+    <string name="toolai_ai_model_label">Modelo</string>
+    <string name="toolai_ai_server_address_label">Dirección del servidor</string>
+    <string name="toolai_ai_ollama_url_hint">Por ejemplo, http://192.168.0.10:11434. Usa la dirección de red de tu computador.</string>
+    <string name="toolai_ai_lm_studio_url_hint">Por ejemplo, http://192.168.0.10:1234. Activa el servidor local en LM Studio.</string>
+    <string name="toolai_ai_local_server_info">Inicia Ollama con OLLAMA_HOST=0.0.0.0 para que tu dispositivo pueda conectarse. En LM Studio, activa \"serve on local network\" (servir en la red local). El tráfico HTTP sin cifrar permanece en tu red.</string>
+    <string name="toolai_strip_suggest_info">La aplicación nunca envía solicitudes en campos de contraseña, en campos que desactivan las sugerencias ni en modo incógnito. Cada pausa después de una palabra genera una solicitud, y pulsar otra tecla la cancela. Toca la sugerencia para insertarla o desliza el dedo sobre ella para insertar una palabra a la vez. Mantenla presionada para ocultar las sugerencias con IA hasta que cambies de campo.</string>
+    <string name="toolai_strip_suggest_chat_info">El servicio de lectura de pantalla lee los mensajes situados encima del teclado cuando abres un campo de texto, cuando el campo vuelve a estar vacío después de enviar un mensaje y, mientras escribes, como máximo una vez cada 20 segundos. Se envían hasta los últimos 10 mensajes, unos 1.200 caracteres, con cada solicitud, identificados como tuyos o de otra persona según el lado de la pantalla donde aparezcan. Se omiten las horas, la barra superior y cualquier elemento que parezca una contraseña. No se guarda nada al abandonar el campo. Activa el servicio en Privacidad › Permisos. Desactivado de forma predeterminada.</string>
+    <string name="toolai_ai_builtin_info">Ejecutar permite que el modelo use una herramienta siempre que la necesite. Preguntar te muestra primero cada solicitud y lo que se enviará, para que decidas si la autorizas. Desactivado impide que el modelo acceda a esa herramienta. Cada herramienta activada se describe al modelo en cada solicitud, lo que consume algunos recursos adicionales. Un modelo pequeño ejecutado en tu dispositivo funciona mejor con pocas herramientas.</string>
+    <string name="toolai_api_key_builtin_hint">Este campo está vacío. La aplicación utiliza la clave integrada en ella.</string>
+    <string name="ask_ai_screen_off">Activa la lectura de pantalla para preguntar sobre lo que aparece en ella</string>
+    <string name="settings_assistant_intro">Indica qué quieres del teclado, por ejemplo: \"Activo las pulsaciones prolongadas sin querer\" o \"Configura un modo para escribir código\". El asistente encuentra los ajustes, los explica y te muestra dónde están. También puede sugerir varios cambios a la vez; nada cambia hasta que pulses Aplicar.</string>
+    <string name="settings_assistant_change_values">%1$s → %2$s</string>
+    <string name="settings_assistant_cloud_notice">Tus preguntas, la conversación reciente, la página de ajustes desde la que llegaste y los valores de los ajustes que lee se envían a %1$s.</string>
+    <string-array name="settings_assistant_faq">
+        <item>Activo las pulsaciones prolongadas sin querer</item>
+        <item>Haz que el teclado suene menos</item>
+        <item>¿Cómo activo la escritura por deslizamiento?</item>
+        <item>Desactiva la vibración de las teclas</item>
+        <item>Aumenta la intensidad de la vibración</item>
+        <item>Añade una fila de números arriba</item>
+        <item>Aumenta la altura del teclado</item>
+        <item>Haz las teclas más pequeñas</item>
+        <item>Usa el teclado con una mano</item>
+        <item>La autocorrección cambia mis palabras constantemente</item>
+        <item>Deja de poner la primera letra en mayúscula</item>
+        <item>Deja de añadir un espacio después de una sugerencia</item>
+        <item>Muestra más sugerencias mientras escribo</item>
+        <item>Desactiva las sugerencias de palabras</item>
+        <item>Escribe en dos idiomas sin cambiar de idioma</item>
+        <item>Añade otro idioma</item>
+        <item>¿Cómo cambio de idioma rápidamente?</item>
+        <item>Oculta la tecla del globo</item>
+        <item>Mueve el cursor con la barra espaciadora</item>
+        <item>Borra palabras completas más rápido</item>
+        <item>Añade teclas de flecha</item>
+        <item>Amplía la tecla que pulso</item>
+        <item>Desactiva la ventana emergente de las teclas</item>
+        <item>Crea un tema oscuro</item>
+        <item>Usa mi propia foto como fondo</item>
+        <item>Cambia la fuente de las teclas</item>
+        <item>Redondea las esquinas de las teclas</item>
+        <item>Adapta el teclado a los colores de mi fondo de pantalla</item>
+        <item>Guarda lo que copio en el historial del portapapeles</item>
+        <item>Borra el historial del portapapeles</item>
+        <item>Evita que el teclado aprenda lo que escribo</item>
+        <item>Escribe en privado sin guardar nada</item>
+        <item>Añade una palabra a mi diccionario</item>
+        <item>Elimina una palabra que sigue sugiriendo</item>
+        <item>Importa un archivo de diccionario</item>
+        <item>Configura el dictado por voz</item>
+        <item>Haz que el dictado funcione sin conexión</item>
+        <item>Configura un atajo que expanda texto</item>
+        <item>¿Dónde están los ajustes de emojis?</item>
+        <item>Muestra sugerencias de emojis mientras escribo</item>
+        <item>Añade kaomoji</item>
+        <item>Usa mis propios paquetes de stickers</item>
+        <item>Traduce lo que escribo</item>
+        <item>Configura un proveedor de IA</item>
+        <item>Permite que la IA reescriba mi mensaje</item>
+        <item>Bloquea los ajustes con mi huella digital</item>
+        <item>Haz una copia de seguridad de mis ajustes</item>
+        <item>Transfiere mis ajustes a otro teléfono</item>
+        <item>¿A qué velocidad escribo?</item>
+        <item>Desactiva las estadísticas de escritura</item>
+        <item>Usa menos datos móviles</item>
+        <item>Haz que el teclado sea flotante</item>
+        <item>Configura el teclado para un teclado físico</item>
+        <item>Cambia lo que muestra la barra de herramientas</item>
+        <item>Añade herramientas a la barra</item>
+        <item>Usa una configuración diferente en una aplicación</item>
+        <item>Haz que el teclado sea más fácil de leer</item>
+        <item>Mejora el funcionamiento con TalkBack</item>
+        <item>Muestra mi velocidad de escritura en la barra espaciadora</item>
+        <item>Activa la escritura por deslizamiento con dos pulgares</item>
+        <item>Haz que el menú de pulsación prolongada aparezca más rápido</item>
+        <item>Cambia el sonido de las teclas</item>
+        <item>Escribe bengalí fonéticamente</item>
+        <item>Escribe chino con pinyin</item>
+        <item>Usa la escritura mediante gestos flick en japonés</item>
+        <item>Escribe a mano en lugar de teclear</item>
+        <item>Restablece un ajuste a su valor predeterminado</item>
+        <item>Instala un complemento</item>
+    </string-array>
+    <string name="languages_suggestion_text_size_info">Asigna a <xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="language" example="Chinese">%1$s</xliff:g> un tamaño de texto propio para las palabras de la barra de sugerencias y la fila de candidatos en chino, japonés y cantonés. Los demás idiomas conservan el tamaño de Apariencia › Barra de herramientas. Úsalo para sistemas de escritura que necesitan texto más grande para leerse bien, como una fuente con pinyin sobre los caracteres. Por encima de 1,6 veces el tamaño normal, las palabras solo crecen hasta donde permiten la altura de la fila y el ancho disponible. Para agrandarlas más, aumenta la altura de la barra de herramientas en Distribución y tamaño. Restablece este ajuste para volver a seguir Apariencia › Barra de herramientas.</string>
+    <string name="languages_neural_leads_info">Normalmente, la barra espaciadora escribe lo que indican las reglas fonéticas. Cuando no es una palabra del diccionario de <xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="language" example="Bengali">%1$s</xliff:g> ni de tus palabras personales, y la lista de grafías conocidas no contiene lo que escribiste, esta opción permite que la mejor interpretación del modelo que figure en el diccionario aparezca primero y se inserte al pulsar Espacio. La grafía de las reglas aparece inmediatamente después en la barra, a un toque de distancia.\n\nEn las pruebas, la barra espaciadora escribió la palabra correcta con mayor frecuencia en todos los idiomas que tienen este ajuste: por ejemplo, 53 de cada 100 palabras en vez de 25 en bengalí, 62 en vez de 44 en canarés y 48 en vez de 40 en hindi. Como contrapartida, un nombre o una palabra poco frecuente que las reglas escriban correctamente, pero que no figure en el diccionario, puede convertirse en una palabra similar del diccionario. Las palabras conocidas no cambian.</string>
+    <string name="languages_rime_library_missing">RIME necesita su biblioteca, de aproximadamente <xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="size" example="2.9 MB">%1$s</xliff:g>. Mientras no esté disponible, se utiliza el motor integrado.</string>
+    <string name="languages_mozc_library_missing">Mozc necesita su biblioteca, de aproximadamente <xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="size" example="2.9 MB">%1$s</xliff:g>. Mientras no esté disponible, se utiliza el motor integrado.</string>
+    <string name="languages_chewing_library_missing">Chewing necesita su biblioteca, de aproximadamente <xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="size" example="560 KB">%1$s</xliff:g>. Mientras no esté disponible, se utiliza el motor integrado.</string>
+    <string name="voice_engine_subtitle">Cómo convierte el teclado la voz en texto</string>
+    <string name="voice_engine_system_desc">Rápido; muestra las palabras mientras hablas. Depende de tu dispositivo y de los idiomas que admita</string>
+    <string name="voice_engine_whisper_desc">Funciona en tu dispositivo y no envía audio a ningún lugar. Cada frase aparece cuando dejas de hablar</string>
+    <string name="voice_engine_whistle_desc">Un único modelo rápido de 17 MB en tu dispositivo para inglés, alemán, francés, español, italiano, neerlandés y polaco. Los demás idiomas usan el reconocedor del sistema</string>
+    <string name="voice_engine_asr4all_desc">Solo inglés, en tu dispositivo. Escribe las palabras mientras hablas, con puntuación y mayúsculas. Los demás idiomas usan el reconocedor del sistema</string>
+    <string name="voice_engine_parakeet_desc">25 idiomas europeos en tu dispositivo, que el modelo distingue automáticamente. Un modelo grande para teléfonos recientes. Cada frase aparece cuando dejas de hablar</string>
+    <string name="voice_engine_moonshine_desc">Modelo pequeño y rápido de inglés en tu dispositivo. Cada frase aparece cuando dejas de hablar. Los demás idiomas usan el reconocedor del sistema</string>
+    <string name="voice_engine_server_desc">Envía cada frase a un servidor administrado por ti, lo que ahorra batería. Cada frase aparece cuando dejas de hablar</string>
+    <string name="voice_silence_stop_info">Whisper sin conexión y el servidor de transcripción graban un fragmento completo, por lo que el micrófono permanece abierto hasta que lo pulsas o se alcanza la duración configurada en Duración máxima del fragmento. Configura aquí una pausa para que la grabación termine automáticamente cuando hayas hablado y permanezcas en silencio durante ese tiempo. Asr4All, Sherpa, Omnilingual, Vosk y Parakeet detectan la pausa mediante el detector de fin de frase. Si Mantener la escucha está desactivado, también termina el dictado, sin necesidad de pulsar el micrófono. El reconocedor del sistema se detiene tras su propia pausa e ignora este ajuste. Desactivado de forma predeterminada.</string>
+    <string name="voice_server_url_hint">Por ejemplo, http://192.168.1.10:8000/v1. El teclado añade /audio/transcriptions</string>
+    <string name="voice_server_model_hint">Opcional. Por ejemplo, Systran/faster-whisper-small o whisper-large-v3-turbo</string>
+    <string name="speech_kokoro_info">Kokoro lee en voz alta inglés, español, francés, italiano, portugués de Brasil y mandarín en el teléfono con voces naturales, más realistas que las voces MMS de abajo, mediante una única descarga. Una vez descargado, tiene prioridad para leer esos idiomas. En un teléfono reciente, generar cada frase tarda aproximadamente lo mismo que pronunciarla; en uno antiguo tarda más. En inglés, omite las palabras que desconoce, como nombres poco habituales, y convierte primero los números en palabras. El modelo tiene licencia Apache-2.0.</string>
+    <string name="speech_kokoro_ready">Descargado. Lee sus idiomas sin conexión</string>
+    <string name="privacy_handwriting_status_missing_with_library_sized">No descargado. <xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="model_size" example="25.8 MB">%1$s</xliff:g>, después del motor de escritura a mano (<xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="library_size" example="6.9 MB">%2$s</xliff:g>), que se descarga primero</string>
+    <string name="privacy_native_downloads_on_subtitle">Activado: cada función descarga su biblioteca desde GitHub la primera vez que la utilizas</string>
+    <string name="privacy_native_downloads_off_subtitle">Desactivado: las funciones que necesitan una biblioteca te avisan en lugar de descargarla</string>
+    <string name="privacy_native_import_title">Bibliotecas de funciones</string>
+    <string name="privacy_native_import_subtitle">%1$d de %2$d en este teléfono. Esta versión sin conexión no puede descargarlas: consigue los archivos en otro dispositivo e impórtalos aquí, o instala encima la versión estándar</string>
+    <string name="privacy_qualcomm_licence_info">La IA local puede ejecutarse en la NPU del teléfono, que es más rápida y consume menos batería. Para ello necesita el entorno de ejecución QNN de Qualcomm, distribuido bajo su propia licencia. Activa esta opción para leer y aceptar la licencia y descargar el entorno de ejecución desde Maven Central. Hasta entonces, la IA local funciona sin la NPU.</string>
+    <string name="privacy_qualcomm_licence_accepted">Licencia aceptada. El entorno de ejecución de la NPU se descarga desde Maven Central.</string>
+    <string name="privacy_qualcomm_licence_not_accepted">Licencia no aceptada. La IA local no puede utilizar la NPU.</string>
+    <string name="privacy_lock_group_title">Bloqueo</string>
+    <string name="privacy_lock_subtitle">Solicita tu huella digital, un PIN, una contraseña o un patrón antes de abrir las pantallas, pulsar los botones de eliminación o utilizar las herramientas del teclado que elijas</string>
+    <string name="privacy_lock_enabled_info">El teclado solicita tu huella digital o el PIN, la contraseña o el patrón configurado en esta pantalla antes de abrir las pantallas y herramientas que marques abajo y antes de ejecutar los botones de eliminación seleccionados. También te lo solicita antes de desactivar este ajuste, de modo que alguien que tenga tu teléfono desbloqueado no pueda desactivarlo sin más.\n\nEs un bloqueo de pantallas y herramientas, no un cifrado. No cambia la forma en que se almacena la información. La exportación de ajustes, las copias de seguridad de Android, un computador con depuración USB activada y un teléfono con root siguen teniendo acceso a los mismos datos. Nunca se solicita autenticación al escribir. El bloqueo protege frente a la situación para la que fue diseñado: alguien que toma tu teléfono desbloqueado durante unos segundos.\n\nSi usas la huella digital y eliminas todas las huellas y el bloqueo de pantalla del teléfono, este bloqueo deja de aplicarse y las pantallas se abren normalmente. En ese caso ya no existe un método de comprobación y nunca debes perder el acceso a tus propios ajustes. El PIN, la contraseña o el patrón configurados aquí nunca se omiten automáticamente. Si los olvidas, la opción ¿Lo olvidaste? permite utilizar la huella digital o el bloqueo de pantalla del teléfono.</string>
+    <string name="privacy_lock_relock_info">Una autenticación permite abrir todas las pantallas bloqueadas hasta que transcurra este tiempo. Las herramientas del teclado funcionan de otra manera y vuelven a bloquearse cuando este se cierra. Un botón de eliminación siempre solicita autenticación nuevamente, aunque acabes de hacerlo, porque es el último paso antes de eliminar algo de forma definitiva.</string>
+    <string name="privacy_lock_threat_info">El bloqueo oculta estas pantallas y herramientas. No cifra su contenido. La exportación de ajustes, las copias de seguridad de Android, un computador con depuración USB activada y un teléfono con root siguen pudiendo leer los mismos datos.</string>
+    <string name="privacy_permissions_screen_content_subtitle">Permite que el botón flotante de IA, las respuestas con IA y las sugerencias con IA lean la pantalla cuando los utilizas</string>
+    <plurals name="languages_more_layouts_subtitle">
+        <item quantity="one">%1$d distribución adicional del proyecto Keyman</item>
+        <item quantity="other">%1$d distribuciones adicionales del proyecto Keyman</item>
+    </plurals>
+    <string name="theme_glass_fallback_body">Opacidad mínima del teclado cuando el teléfono no puede desenfocar el fondo: en versiones antiguas de Android, con ahorro de batería o con el teclado flotante. Las teclas se diseñaron para un fondo desenfocado, y este ajuste permite mantenerlas legibles sin él. Las ventanas emergentes y los menús de cristal también usan esta opacidad cuando las teclas que tienen detrás no están desenfocadas.</string>
+    <string name="app_language_pack_downloading">Descargando el idioma…</string>
+    <string name="app_language_pack_import">Esta versión sin conexión no puede descargar idiomas. En otro dispositivo, consigue %1$s desde la página de publicación de esta versión e impórtalo en Ajustes › Acerca de › Almacenamiento. Hasta entonces, la aplicación permanecerá en inglés. También puedes instalar encima la versión estándar desde la misma página, que lo descarga automáticamente. Se conservan tus ajustes y palabras aprendidas.</string>
+    <string name="app_language_pack_failed">No se pudo descargar el idioma. La aplicación permanece en inglés. Comprueba la conexión y selecciona nuevamente el idioma.</string>
+    <string name="about_all_languages_download_subtitle">Versión %1$s, %2$s, de GitHub</string>
+    <string name="about_all_languages_install_subtitle">La aplicación y el teclado se reinician una vez. Se conservan tus ajustes</string>
+    <string name="about_all_languages_retry_subtitle">Pulsa para volver a intentarlo</string>
+    <string name="about_bundled_kokoro_used">Lee en voz alta inglés, español, francés, italiano, portugués de Brasil y mandarín para la función Leer en voz alta y los botones de altavoz, una vez descargado</string>
+    <string name="supporters_support_title">Apoya a WM Keyboard</string>
+    <string name="supporters_support_subtitle">Haz un aporte único o mensual en SupportKori. Tu nombre aparecerá en la lista de abajo.</string>
+    <string name="supporters_coffee_button">Invitar a un café</string>
+    <string name="supporters_member_button">Hazte miembro mensual</string>
+    <string name="tools_file_manager_subtitle">Las herramientas seleccionan archivos dentro del teclado. Si se desactiva, abren el selector de Android</string>
+    <string name="tools_file_manager_info">Cuando una herramienta necesita un archivo, lo seleccionas de una lista dentro del teclado. Con esta opción desactivada, la herramienta abre el selector de archivos de Android. Activado de forma predeterminada.</string>
+    <string name="rboard_caption">Rboard es una colección comunitaria de temas de Gboard. La aplicación obtiene la lista del repositorio de Rboard en GitHub cuando abres esta pantalla y solo descarga un paquete cuando lo pulsas. Los temas siguen siendo obra de sus respectivos creadores.</string>
+    <string name="rboard_list_error">La aplicación no puede leer la lista de Rboard. Es posible que el repositorio haya cambiado.</string>
+    <string name="rboard_packs_section_title">Paquetes de temas</string>
+    <string name="rboard_pack_subtitle">%1$s, de %2$s</string>
+    <string name="rboard_pack_downloading">Descargando %1$s…</string>
+    <string name="rboard_pack_mismatch">El paquete recibido no coincide con el que describe la lista, por lo que la aplicación no lo abrió.</string>
+    <string name="rboard_pack_empty">La aplicación no puede leer ningún tema de este paquete.</string>
+    <string name="rboard_back_to_list">Todos los paquetes</string>
+    <plurals name="about_app_language_english_only">
+        <item quantity="one">Esta descarga de la aplicación solo incluye inglés. Pulsa para obtener la versión con %1$d idioma adicional</item>
+        <item quantity="other">Esta descarga de la aplicación solo incluye inglés. Pulsa para obtener la versión con %1$d idiomas adicionales</item>
+    </plurals>
+    <plurals name="about_all_languages_dialog_body">
+        <item quantity="one">La aplicación descarga desde GitHub la versión de WM Keyboard con %1$d idioma adicional. Es la misma aplicación, así que se instala encima de esta y conserva tus ajustes, palabras y temas. Cuando termine la descarga, pulsa Instalar. La aplicación y el teclado se reiniciarán una vez.</item>
+        <item quantity="other">La aplicación descarga desde GitHub la versión de WM Keyboard con %1$d idiomas adicionales. Es la misma aplicación, así que se instala encima de esta y conserva tus ajustes, palabras y temas. Cuando termine la descarga, pulsa Instalar. La aplicación y el teclado se reiniciarán una vez.</item>
+    </plurals>
+    <plurals name="rboard_pack_theme_count">
+        <item quantity="one">%1$d tema</item>
+        <item quantity="other">%1$d temas</item>
+    </plurals>
+    <string name="keypress_popup_max_duration_title">Duración máxima de la ventana emergente</string>
+    <string name="keypress_popup_max_duration_subtitle">Límite de tiempo para ocultar una burbuja que queda en pantalla por un retraso</string>
+    <string name="keypress_popup_max_duration_info">Normalmente la burbuja desaparece al levantar el dedo. Si el teclado se retrasa, generalmente al insertar una nueva línea, puede no detectar que soltaste la tecla y la burbuja queda en pantalla.\n\nEste es el límite máximo de duración de la burbuja, medido desde la pulsación. Transcurrido ese tiempo, siempre se oculta.\n\nA diferencia del mínimo, no modifica la sensación al escribir. Solo sirve para recuperarse de una liberación no detectada, por lo que conviene mantener un valor alto salvo que sigas viendo burbujas que no desaparecen.</string>
+    <string name="keypress_popup_on_key_title">La ventana emergente nace de la tecla</string>
+    <string name="keypress_popup_on_key_subtitle">La burbuja crece desde la tecla que pulsas. Si está desactivado, flota por encima del dedo</string>
+    <string name="keypress_popup_height_info">Altura de la burbuja del carácter. Con «La ventana emergente nace de la tecla» activado, el teclado mide la altura desde la parte inferior de la tecla pulsada. Una burbuja más alta que la tecla sobresale de ella y sigue siendo visible por encima de tu dedo.\n\nCada uno de los dos estilos conserva su propia altura, porque una burbuja flotante empieza por encima de la tecla y necesita menos altura. Activa o desactiva esta opción para ver la altura del estilo correspondiente.</string>
+    <string name="keypress_popup_offset_y_info">La burbuja flotante aparece sobre la tecla que pulsas. Si tu dedo la tapa, aumenta la distancia hasta que puedas leerla.\n\nSolo se aplica cuando «La ventana emergente nace de la tecla» está desactivado. La burbuja que nace de la tecla no tiene distancia que ajustar; utiliza Altura de la ventana emergente para ese estilo.</string>
+    <string name="keypress_popup_shape_info">Contorno de todas las ventanas emergentes del teclado: la burbuja del carácter, las teclas alternativas, la lista de idiomas y los menús de los paneles. Solo las formas redondeadas y recortadas usan el radio de las esquinas indicado abajo. Las demás calculan sus esquinas a partir del tamaño de la ventana.\n\nUn tema puede incluir su propia forma, que tiene prioridad sobre este ajuste.</string>
+    <string name="keypress_hold_symbols_info">Escribe un símbolo debajo de una letra y, al mantener esa letra pulsada en cualquier distribución, el teclado ofrecerá primero ese símbolo en lugar del símbolo o número original; también lo mostrará en la esquina de la tecla. Varios símbolos separados por espacios aparecen en ese orden. Deja un campo vacío para conservar el original de la distribución. Los campos siguen el orden de la distribución en la que escribes. SwiftKey, Gboard y Samsung rellenan los símbolos de esos teclados en sus posiciones correspondientes.</string>
+    <string name="keypress_hold_symbols_number_row_info">Símbolos de la fila superior de letras cuando hay una fila de números encima, ya sea la fila numérica o una propia de la distribución. Si dejas un campo vacío, se conserva el símbolo de esa letra en las filas anteriores. Gboard rellena estos campos; SwiftKey conserva sus números y Samsung no tiene símbolos para intercambiar.</string>
+    <string name="backup_android_shortcut_subtitle">Atajo %1$s · toca para editarlo en Android</string>
+    <string name="backup_word_language_info">Cuando escribes en otro idioma, una palabra asignada a un idioma se omite o se sugiere con menor frecuencia si la añadiste tú. Escribirla en otro idioma no cambia su asignación.</string>
+    <string name="backup_import_note">Al importar ajustes solo se modifican los que aparecen en el archivo. Los demás permanecen igual. El diccionario, el portapapeles y los fragmentos del archivo reemplazan los de tu dispositivo.</string>
+    <string name="backup_frequent_contents_title">Contenido de una copia de seguridad frecuente</string>
+    <string name="backup_auto_webdav_needs_https">Esta dirección no usa HTTPS. La aplicación envía tu nombre de usuario y contraseña con cada carga y, con HTTP sin cifrar, cualquiera en la red puede leerlos, por lo que no utiliza esa dirección. Las excepciones son las direcciones de tu red Tailscale y las de este teléfono. En tu propio servidor, usa HTTPS. Basta con un certificado autofirmado por el servidor: la aplicación te lo muestra y puedes elegir confiar en él.</string>
+    <string name="backup_hub_sync_on">Sincronización activada</string>
+    <string name="backup_smb_share_hint">Solo el nombre del recurso compartido. Para \\\\nas\\backups, escribe backups.</string>
+    <string name="backup_nas_two_step_sign_in">Iniciar sesión con el código</string>
+    <string name="tooldetail_camera_haptics_subtitle">Vibrar al usar el obturador, los controles y la cuenta regresiva</string>
+    <string name="tooldetail_camera_haptics_info">Usa el estilo y la intensidad de la vibración del teclado, en Escritura › Respuesta táctil. Si la vibración del teclado está desactivada, la herramienta de cámara tampoco vibra.</string>
+    <string name="tooldetail_dictionary_sources_subtitle">Fuentes donde la herramienta busca definiciones, en orden</string>
+    <string name="tooldetail_trackpad_mouse_info">Activa el modo Ratón y luego cambia el panel táctil a Ratón con el botón de su esquina. Así podrás mover un puntero sobre la aplicación situada encima del teclado. Toca para hacer clic, toca con dos dedos para hacer clic derecho, desliza con dos dedos para desplazarte y mantén pulsado y arrastra para mover y soltar. Los clics se realizan mediante Shizuku si el teclado tiene permiso para usarlo; en caso contrario, mediante el servicio de ratón táctil.</string>
+    <string name="tooldetail_trackpad_mouse_route_shell">Mediante Shizuku, como un ratón real: los menús del clic derecho, el desplazamiento con rueda y el paso del puntero funcionan como con un ratón conectado</string>
+    <string name="tooldetail_trackpad_mouse_route_service">Mediante el servicio de ratón táctil: un clic equivale a un toque en el puntero, un clic derecho a una pulsación prolongada y el desplazamiento a un deslizamiento. Toca para abrir los ajustes de accesibilidad de Android</string>
+    <string name="tooldetail_trackpad_mouse_route_off">Sin configurar. Toca para activar el servicio de ratón táctil o utiliza Shizuku más abajo para que el puntero pueda hacer clic</string>
+    <string name="tooldetail_power_drop_popup_subtitle">Desactivar la burbuja de caracteres sobre cada tecla</string>
+    <string name="tooldetail_power_drop_stats_subtitle">Dejar de contabilizar tu escritura. No se registran datos durante los días de ahorro de energía</string>
+    <string name="tooldetail_sound_haptics_info">El estilo y la intensidad de la vibración están en Pulsación de teclas › Respuesta táctil. El panel de la herramienta permite cambiar esos mismos ajustes desde el teclado.</string>
+    <string name="tooldetail_handwriting_zinnia_info">zinnia es un reconocedor pequeño de código abierto. Sus modelos proceden de los dibujos del proyecto Tegaki. Reconoce un carácter a la vez y es menos preciso que ML Kit, pero no necesita servicios de Google. Las versiones sin ML Kit, como la de F-Droid, siempre lo utilizan. El uso de chino simplificado o tradicional sigue el ajuste Caracteres tradicionales de la configuración de chino.</string>
+    <string name="tooldetail_translate_key_group">Clave de API</string>
+    <string name="tooldetail_translate_key_label">Clave de API de Cloud Translation (opcional)</string>
+    <string name="tooldetail_translate_key_hint">Sin clave, la traducción utiliza el servicio público gratuito de Google</string>
+    <string name="tooldetail_translate_info">En ambos casos, el teclado envía a Google el texto que traduces, solo mientras el panel de traducción está abierto. El servicio gratuito no es oficial y tiene límites de uso. Una clave de Cloud Translation permite utilizar el servicio oficial y fiable. Si configuras DeepL más abajo, DeepL recibe el texto y Google solo recibe las traducciones de idiomas no compatibles con DeepL.</string>
+    <string name="tooldetail_translate_server_group">Tu servidor de traducción</string>
+    <string name="tooldetail_translate_server_info">Opcional. Para un servidor propio o un servicio de pago compatible con las solicitudes de chat completions de OpenAI, como llama.cpp, Ollama, LM Studio, vLLM o LocalAI. Si introduces una dirección aquí, el motor En línea envía todas las traducciones a ese servidor y a ningún otro servicio, incluso si falla. En modo Automático, se le envían las traducciones que no se realizan en el dispositivo. El teclado pide al modelo que traduzca y le envía el texto.</string>
+    <string name="tooldetail_translate_server_url_label">Dirección del servidor</string>
+    <string name="tooldetail_translate_server_url_hint">Por ejemplo, http://192.168.1.10:8080/v1. Déjalo vacío para usar el servicio habitual.</string>
+    <string name="tooldetail_translate_server_model_label">Modelo (opcional)</string>
+    <string name="tooldetail_translate_server_model_hint">Nombre del modelo en el servidor. Déjalo vacío si el servidor solo tiene un modelo.</string>
+    <string name="tooldetail_translate_server_key_label">Clave de API del servidor (opcional)</string>
+    <string name="tooldetail_translate_server_key_hint">Solo para servidores que solicitan una clave</string>
+    <string name="tooldetail_deepl_info">DeepL es opcional. Nada cambia hasta que añadas una clave de API de DeepL o una dirección de servidor. Obtén una clave en tu cuenta de DeepL. El plan gratuito incluye 500.000 caracteres al mes. El teclado solo envía texto a DeepL cuando traduces o pulsas DeepL Write.</string>
+    <string name="tooldetail_deepl_key_label">Clave de API de DeepL</string>
+    <string name="tooldetail_deepl_key_hint">Las claves gratuitas terminan en :fx. El teclado selecciona el servidor de DeepL adecuado para tu clave.</string>
+    <string name="tooldetail_deepl_endpoint_label">Servidor de DeepL (opcional)</string>
+    <string name="tooldetail_deepl_endpoint_hint">Para un servidor intermediario propio. Déjalo vacío para usar los servidores de DeepL.</string>
+    <string name="tooldetail_deepl_translate_subtitle">El motor en línea usa DeepL. Los idiomas no compatibles con DeepL usan el servicio habitual.</string>
+    <string name="tooldetail_media_keys_group">Fuentes y claves de API</string>
+    <string name="tooldetail_media_klipy_hint">Gratis en partner.klipy.com. La API de Tenor cerró a mediados de 2026</string>
+    <string name="tooldetail_media_giphy_label">Clave de API de GIPHY</string>
+    <string name="tooldetail_media_giphy_hint">Gratis en developers.giphy.com</string>
+    <string name="tooldetail_media_gifcities_subtitle">Buscar también GIF de GeoCities en Internet Archive. No requiere clave</string>
+    <string name="tooldetail_media_gifcities_info">GifCities contiene los GIF que Internet Archive guardó de las páginas de GeoCities antes de 2009: carteles de obras, globos giratorios y pequeñas ilustraciones animadas. Tu búsqueda se envía a gifcities.archive.org y los GIF se cargan desde web.archive.org. Estos GIF no tienen clasificación de contenido, por lo que el filtro de contenido no se aplica. Solo GIF, nunca stickers.</string>
+    <string name="tooldetail_media_info">Las herramientas de GIF y stickers comparten todos estos ajustes y el filtro de contenido inferior. Basta con una clave. Cada fuente que tenga una clave aparece en el panel.</string>
+    <string name="tooldetail_media_sources_header">Varias fuentes</string>
+    <string name="tooldetail_media_source_tabs_desc">Un botón por cada fuente en el panel</string>
+    <string name="tooldetail_media_source_mixed_desc">Una cuadrícula con los resultados de todas las fuentes mezclados de manera uniforme</string>
+    <string name="tooldetail_media_source_tabs">Pestañas</string>
+    <string name="tooldetail_media_source_mixed">Mezcladas</string>
+    <string name="tooldetail_search_group">Brave Search</string>
+    <string name="tooldetail_search_key_label">Clave de API de Brave</string>
+    <string name="tooldetail_search_key_hint">En api-dashboard.search.brave.com, con crédito gratuito mensual</string>
+    <string name="tooldetail_search_info">La búsqueda web y la búsqueda de imágenes comparten estos ajustes. Buscan en toda la web. El plan de Brave incluye un crédito mensual gratuito de aproximadamente mil búsquedas. Brave solicita atribución, por lo que el panel muestra «mediante Brave».</string>
+    <string name="tooldetail_tavily_key_label">Clave de API de Tavily</string>
+    <string name="tooldetail_tavily_key_hint">En app.tavily.com, con 1.000 créditos gratuitos al mes</string>
+    <string name="tooldetail_ocr_engine_info_paddle">El modo Automático reconoce texto chino, japonés y de escritura latina, como inglés o francés, mediante PaddleOCR en tu dispositivo, tras una descarga única de 21 MB. Los demás sistemas de escritura solo se reconocen con el modelo en línea.</string>
+    <string name="tooldetail_ocr_packs_info_paddle">PaddleOCR solo reconoce texto cuando sus datos están en tu dispositivo: una descarga de 21 MB por cada idioma compatible, correspondiente a los modelos PP-OCRv5 del proyecto PaddleOCR. También puedes descargarla desde el propio escáner.</string>
+    <string name="tooldetail_crypto_remove_desc">Eliminar %1$s</string>
+    <string name="tooldetail_rate_fallback_subtitle">Recurrir a las demás fuentes cuando falla la primera</string>
+    <string name="tooldetail_rate_source_er_api">ExchangeRate-API</string>
+    <string name="tooldetail_rate_source_frankfurter">Frankfurter</string>
+    <string name="tooldetail_rate_source_coinbase">Coinbase</string>
+    <string name="tooldetail_rate_source_currency_api">currency-api</string>
+    <string name="tooldetail_rate_source_coingecko">CoinGecko</string>
+    <string name="tooldetail_translate_instance_group">Servidor de LibreTranslate</string>
+    <string name="tooldetail_translate_instance_info">Esta edición traduce con LibreTranslate, software libre que puedes ejecutar tú mismo. Introduce la dirección de un servidor de confianza.</string>
+    <string name="tooldetail_translate_instance_label">Dirección del servidor</string>
+    <string name="tooldetail_translate_instance_hint">https://libretranslate.example.org</string>
+    <string name="tooldetail_translate_instance_key_label">Clave de API (opcional)</string>
+    <string name="tooldetail_translate_instance_key_hint">Solo necesaria para servidores que solicitan una</string>
+    <string name="tooldetail_search_instance_label">Servidor de SearXNG</string>
+    <string name="tooldetail_search_instance_hint">https://searx.example.org</string>
+    <string name="tooldetail_media_wiki_group">Fuente multimedia</string>
+    <string name="tooldetail_media_wiki_info">Los GIF proceden de Wikimedia Commons, cuya colección es principalmente educativa y no de reacciones. Déjalo vacío para usar Commons o indica otro servidor de MediaWiki.</string>
+    <string name="tooldetail_media_wiki_label">Dirección de MediaWiki</string>
+    <string name="tooldetail_media_wiki_hint">https://commons.wikimedia.org</string>
+    <string name="clipboard_history_group">Historial</string>
+    <string name="clipboard_suggest_group">Sugerencias del portapapeles</string>
+    <string name="clipboard_swipe_pin_info">De forma predeterminada, deslizar en cualquier dirección elimina el elemento. Elige una dirección para asignar dos acciones distintas: deslizar en esa dirección fija o desfija el elemento, que vuelve a su lugar; deslizar en la otra lo elimina. Puedes eliminar hacia la izquierda y fijar hacia la derecha, o fijar hacia la izquierda y eliminar hacia la derecha.</string>
+    <string name="clipboard_key_row_info">Pega un enlace y pulsa Intro para abrirlo, o pega más elementos separados por un espacio o un salto de línea, sin volver al teclado. ABC vuelve a las letras. La fila también aparece debajo de tu distribución personalizada del panel, salvo si ya contiene una tecla ABC, Espacio o Intro. No aparece cuando el portapapeles está superpuesto a las teclas. Desactivado de forma predeterminada.</string>
+    <string name="clipboard_entity_icons_info">Cada elemento muestra un icono pequeño por cada tipo de contenido detectado: un enlace, un número de teléfono o un código. El número del icono indica cuántos hay. Pulsa un icono para verlos y elegir uno. Las sugerencias situadas encima del historial se ocultan al activar esta opción, salvo si activas Mantener también las sugerencias encima del historial. Para hacer lo mismo desde el menú de un elemento, mantenlo presionado y pulsa Extraer.</string>
+    <string name="clipboard_screenshots_info">Muestra tus capturas de pantalla recientes en el panel del portapapeles, junto al texto y las imágenes copiados, para que puedas enviarlas inmediatamente después de hacerlas.</string>
+    <string name="clipboard_screenshots_text_only">Solo texto está activado, por lo que no se añaden las capturas de pantalla</string>
+    <string name="clipboard_storage_permission_subtitle">Abre los ajustes del sistema para conceder el permiso</string>
+    <string name="clipboard_extra_trackers_body">Nombres de parámetros de consulta que se eliminarán de los enlaces, además de los de la lista integrada, uno por línea. Termina un nombre con * para eliminar todos los parámetros que comiencen con él, como abc_*. Para conservar un parámetro en determinados sitios, escribe los sitios después del nombre con ! delante, como s !wordpress.com !example.org. Para eliminarlo solo en determinados sitios, escríbelos con @ delante, como s @example.com. Una línea que solo contiene sitios también afecta a la lista integrada: !example.com deja intactos los enlaces de ese sitio y @example.com limpia los enlaces de ese sitio y de ningún otro. Se utiliza en Eliminar rastreadores de la barra de selección y en Eliminar rastreadores de los enlaces copiados.</string>
+    <string name="floating_button_pick_group_system">Botones del sistema</string>
+    <string name="floating_button_pick_system_subtitle">Pulsa el botón correspondiente de Android por ti</string>
+    <string name="floating_button_pick_system_off_title">Activar botones del sistema</string>
+    <string name="floating_button_pick_system_off_subtitle">Atrás, Inicio, Aplicaciones recientes, el cajón de aplicaciones, las notificaciones, los ajustes rápidos, el menú de apagado y Bloquear pantalla requieren el servicio de botones del sistema. Toca para ver cómo funciona</string>
+    <string name="layout_editor_move_key_label">Mover la tecla</string>
+    <string name="layout_editor_json_caption">Esta es la distribución tal como la almacena la aplicación. Edítala aquí para acceder a opciones que no están disponibles en el editor de cuadrícula. Al volver a abrir esta pantalla, la aplicación vuelve a dar formato al texto. Omite los valores que coinciden con los predeterminados y no conserva tus espacios.</string>
+    <string name="layout_editor_json_field_label">JSON de la distribución</string>
+    <string name="panel_layout_reset_desc">Restablecer <xliff:g xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2" id="panel" example="Emoji panel">%1$s</xliff:g></string>
+    <string name="layout_editor_popup_caption">El teclado muestra así el menú emergente. La opción resaltada es la que se escribe con una pulsación prolongada normal. Pulsa otra opción para colocarla primero. Para moverla, mantenla presionada y arrástrala. Para quitarla, arrástrala hacia abajo hasta Eliminar.</string>
+    <string name="layout_editor_multi_caption">Pulsa las teclas para seleccionarlas y vuelve a pulsarlas para quitar la selección. Las teclas contiguas de una misma fila se mueven juntas, mediante las flechas o arrastrando una de ellas. También puedes intercambiar dos teclas.</string>
+    <string name="custombuttons_nav_subtitle">Atajos de otras aplicaciones, interruptores, pantallas de ajustes y textos para insertar, a un toque desde el teclado</string>
+    <string name="custombuttons_screen_shell_banner">Se muestran las pantallas que cualquier aplicación puede abrir. Con Shizuku o root también se muestran las pantallas que una aplicación reserva para sí misma.</string>
+    <string name="custombuttons_screen_shell_action">Configurar</string>
+    <string name="custombuttons_screen_root_banner">Shizuku abre pantallas que solicitan un permiso. Las que una aplicación no comparte en absoluto necesitan root: activa Usar root para verlas.</string>
+    <string name="addon_auto_refresh_info">Cada repositorio publica una lista de lo que ofrece. El teclado obtiene esa lista cada vez que abres esta pantalla, para mostrar los temas y distribuciones añadidos desde tu última visita sin que tengas que hacer nada. Cada lista es pequeña, pero el teclado obtiene una por cada repositorio que añadiste. Desactiva esta opción para no obtener nada hasta que pulses Actualizar. Al pulsar Actualizar siempre se obtienen las listas, independientemente de estos dos ajustes. Las páginas de Temas, Emojis y sonidos de teclas también muestran complementos. Siguen este ajuste y solo obtienen la lista cuando la guardada tiene más de seis horas. Activado de forma predeterminada.</string>
+    <string name="clock_alarms_info">Estos ajustes se aplican a todas las alarmas. Cada alarma puede tener su propio sonido y duración de repetición, configurables en su editor, y puede desactivar la vibración.</string>
+    <string name="community_publish_plugin_desc">Compartir %1$s con todos</string>
+    <string name="datasaver_offline_fallback_info">El dictado con un servidor de transcripción, las acciones de IA con un proveedor en la nube o en un servidor y la traducción con el motor En línea necesitan conexión. Con este ajuste, cada función usa el modelo local que descargaste cuando el teléfono no tiene conexión o el servidor no responde. El dictado usa un modelo descargado para tu idioma o, en su defecto, el dictado del teléfono; Motor local alternativo, en la pantalla de Dictado, permite elegirlo. Las acciones de IA usan tu modelo local y Traducir utiliza los idiomas descargados. Un mensaje breve avisa cuando el teclado cambia al modelo local. Traducir también muestra «En el dispositivo, sin conexión» junto al resultado. Nada cambia si una función no tiene un modelo descargado ni mientras la conexión funcione.</string>
+    <string name="fonts_axes_preview_title">Vista previa</string>
+    <string name="fonts_axes_reset_axis_desc">Restablecer %1$s</string>
+    <string name="gallery_access_full">El teclado puede mostrar todas tus fotos y videos.</string>
+    <string name="gallery_access_partial">El teclado solo puede mostrar las fotos que elegiste. Concede el permiso nuevamente para elegir más.</string>
+    <string name="gallery_access_none">Sin permiso. La herramienta abre el selector del sistema en su lugar.</string>
+    <string name="gallery_access_allow">Permitir</string>
+    <string name="gallery_access_change">Cambiar</string>
+    <string name="gallery_browse_group">Exploración</string>
+    <string name="gallery_tap_info">Define qué ocurre al tocar una foto en la galería. Abrir a tamaño completo muestra la foto en grande, donde puedes editarla o enviarla. Seleccionar añade la foto al grupo que vas a enviar. La marca circular de la esquina siempre selecciona la foto, independientemente de este ajuste. La opción predeterminada es Abrir a tamaño completo.</string>
+    <string name="gallery_tap_open">Abrir a tamaño completo</string>
+    <string name="gallery_tap_select">Seleccionar</string>
+    <string name="gallery_columns_info">Cantidad de fotos que muestra la galería por fila. Más columnas muestran más fotos a la vez, de menor tamaño. Pellizcar la cuadrícula cambia el mismo ajuste. El valor predeterminado es 4.</string>
+    <string name="gallery_camera_tile_info">Añade un cuadro al principio de la galería que abre la cámara para tomar una foto nueva y enviarla. Activado de forma predeterminada.</string>
+    <string name="gallery_show_videos_info">Muestra tus videos junto a las fotos de la galería. Desactiva esta opción para mostrar solo fotos. Activado de forma predeterminada.</string>
+    <string name="gallery_scrubber_info">Muestra un control en el borde derecho de la galería. Arrástralo para recorrer las fotos mes a mes, mucho más rápido que deslizar en una biblioteca grande. Activado de forma predeterminada.</string>
+    <string name="gallery_start_expanded_info">La galería se abre a la altura completa de la pantalla. Si está desactivado, se abre a la altura del teclado y puedes arrastrarla para ampliarla. Desactivado de forma predeterminada.</string>
+    <string name="gallery_remember_album_info">La galería se abre en el último álbum que visitaste. Si está desactivado, siempre se abre en Recientes. Activado de forma predeterminada.</string>
+    <string name="gallery_folders_all">Todas visibles</string>
+    <string name="gallery_folders_none">No hay carpetas con fotos a las que el teclado tenga acceso. Concede primero el permiso de fotos.</string>
+    <string name="gallery_folders_row">%1$s (%2$d)</string>
+    <string name="gallery_album_sort_info">Orden de los álbumes de la galería. El orden predeterminado muestra primero la carpeta con más fotos y videos, y ordena por nombre los álbumes de tu servidor Immich. Nombre ordena de A a Z. Fecha de modificación comienza por el álbum que contiene la foto o video modificado más recientemente. Recientes, Favoritos y las demás colecciones de la galería siempre permanecen arriba. La opción predeterminada es Orden predeterminado.</string>
+    <string name="gallery_album_sort_default">Orden predeterminado</string>
+    <string name="gallery_album_sort_name">Nombre</string>
+    <string name="gallery_album_sort_date">Fecha de modificación</string>
+    <string name="gallery_haptics_info">El teléfono produce una vibración breve cada vez que seleccionas una foto o la quitas de la selección.</string>
+    <string name="gallery_caption_info">Determina dónde se coloca el texto que escribes en la barra de envío de la galería: antes de las imágenes o después de ellas en el chat. Sin cuadro de texto elimina ese campo de la barra de envío. La opción predeterminada es Después de las imágenes.</string>
+    <string name="gallery_caption_after">Después de las imágenes</string>
+    <string name="gallery_caption_before">Antes de las imágenes</string>
+    <string name="gallery_caption_off">Sin cuadro de texto</string>
+    <string name="gallery_close_after_send_info">Después de enviar la selección, la galería se cierra y vuelven las teclas para que puedas escribir inmediatamente. Si está desactivado, permanece abierta para el próximo envío. Activado de forma predeterminada.</string>
+    <string name="gallery_save_edited_info">Cuando editas una foto antes de enviarla, también se guarda una copia editada en la galería del teléfono. Si está desactivado, solo se envía la copia editada. Desactivado de forma predeterminada.</string>
+    <string name="gallery_history_info">La galería recuerda qué fotos enviaste. Aparecen en el álbum Enviadas y las fotos enviadas anteriormente llevan una marca en la cuadrícula. El registro permanece en este teléfono. No se registra nada en modo incógnito.</string>
+    <string name="gallery_history_clear_confirm">¿Borrar la lista de contenido que enviaste desde el teclado?</string>
+    <string name="hardware_shortcuts_tools_group_title">Herramientas</string>
+    <string name="hardware_sound_style_info">Clic y Estándar proceden del paquete de sonidos del sistema de tu dispositivo y coinciden con el teclado original. Clic es el sonido clásico de tecla. Estándar es la pulsación más suave del proyecto de código abierto de Android.\n\nPop, Thock y Chime son sonidos de WM Keyboard: Pop es una burbuja suave, Thock es una pulsación mecánica profunda y Chime es una campanilla. Estos tres suenan igual en todos los dispositivos.\n\nDebajo aparecen los sonidos y paquetes de sonidos de tu dispositivo y después los de los repositorios de complementos. Pulsa uno de un repositorio para escucharlo y pulsa la flecha para instalarlo.</string>
+    <string name="hardware_sound_volume_info">Volumen de los sonidos de las teclas respecto al volumen del control que siguen. Al 50%, se reproducen a la mitad de ese volumen; al 100%, al volumen del archivo. Por encima del 100%, hasta el 200%, se amplifican los sonidos grabados demasiado bajos; las partes más fuertes se suavizan en lugar de recortarse. El valor predeterminado es 50%.</string>
+    <string name="hardware_sound_pack_variants_and_roles">%1$s • sonidos independientes para %2$s</string>
+    <string name="ha_banner_action_sign_in">Iniciar sesión</string>
+    <string name="ha_find_subtitle">Toca uno para utilizar su dirección</string>
+    <string name="ha_sign_in_title">Iniciar sesión con Home Assistant</string>
+    <string name="gh_choose_subtitle">La pantalla de Google solicita elegir la cuenta, el hogar y los tipos de dispositivos que el teclado puede ver. Necesita la aplicación Google Home en este teléfono.</string>
+    <string name="gh_granted">Acceso concedido a %1$s.</string>
+    <string name="gh_module_installing">Descargando el componente de Google Home del teclado. Al finalizar, se vuelve a abrir esta pantalla para que puedas elegir tu hogar.</string>
+    <string name="gh_module_failed">No se pudo descargar el componente de Google Home. Comprueba la conexión y vuelve a pulsar Elegir un hogar.</string>
+    <string name="ha_entities_hidden_group">Ocultos</string>
+    <string name="ha_entities_hidden_info">Los elementos ocultos no aparecen en ninguna pestaña ni en las búsquedas. Toca uno para volver a mostrarlo.</string>
+    <string name="ha_entities_star">Favorito</string>
+    <plurals name="gallery_folders_hidden">
+        <item quantity="one">%d oculta</item>
+        <item quantity="other">%d ocultas</item>
+    </plurals>
+    <string name="langemoji_emoji_order_reset_desc">Restablecer esta categoría al orden del catálogo</string>
+    <string name="rows_snippet_expansions_body">La primera es la predeterminada. Añade más y el teclado las ofrecerá todas en la barra de sugerencias.</string>
+    <string name="settings_hidden_rows_info">El nivel de detalle de los ajustes oculta algunas opciones de cada página. Con esta opción activada, un grupo con ajustes ocultos termina en una fila que indica cuántos hay; al tocarla, aparecen en el mismo lugar. Si se desactiva, no se indica que hay ajustes ocultos y se deben encontrar mediante la búsqueda. Activado de forma predeterminada.</string>
+    <string name="kdeconnect_share_failed">No se pudo enviar</string>
+    <string name="lookup_settings_tap_subtitle">Añade la acción Buscar definición al botón flotante. Requiere lectura de pantalla.</string>
+    <string name="lookup_settings_style_subtitle">Una palabra del menú de selección siempre abre el panel</string>
+    <string name="lookup_settings_style_info">Determina cómo se muestra la definición de una palabra que tocas. Junto a la palabra abre una tarjeta pequeña al lado. Panel inferior abre un panel más grande desde la parte inferior de la pantalla. Las palabras que provienen del menú de selección siempre abren el panel.</string>
+    <string name="lookup_settings_style_sheet">Panel inferior</string>
+    <string name="lookup_settings_style_popup">Junto a la palabra</string>
+    <string name="photo_unsplash_key_label">Clave de acceso de Unsplash</string>
+    <string name="photo_unsplash_key_hint">Obtén una clave gratuita en unsplash.com/developers</string>
+    <string name="photo_pexels_key_label">Clave de API de Pexels</string>
+    <string name="photo_pexels_key_hint">Obtén una clave gratuita en pexels.com/api</string>
+    <string name="photo_reveal_title">Mostrar más de la foto</string>
+    <string name="photo_reveal_body">La aplicación hizo transparentes las teclas y los círculos de herramientas para que se vea más de la foto. Cambia los colores de las teclas de este tema para ajustarlo.</string>
+    <string name="photo_rotation_on_subtitle">Desactívalo para volver a mostrar la imagen propia del tema</string>
+    <string name="photo_rotation_on_info">El teclado cambia automáticamente su foto de fondo. Desactiva esta opción para volver a mostrar la imagen propia de cada tema. Para conservar la foto actual, aplícala al tema desde tu colección de fotos.</string>
+    <string name="plugins_icons_library_rename">Cambiar nombre</string>
+    <string name="providers_edit">Editar</string>
+    <string name="providers_type_new_server">Añadir otro servidor</string>
+    <string name="search_kw_servers">mirror self-hosted proxy instance endpoint forgejo codeberg gitea gitlab tethered espejo autoalojado servidor intermediario instancia conexión</string>
+    <string name="servers_group_title">Servidor</string>
+    <string name="servers_group_info">Dirección que utiliza el teclado para acceder a este servicio. Déjala vacía para utilizar el servidor propio del servicio. El mismo ajuste también está en Avanzado › Servidores.</string>
+    <string name="shell_debug_log_diagnostic_title">Versión de diagnóstico</string>
+    <string name="shell_debug_log_diagnostic_body">Esta versión muestra un informe de error en pantalla. No muestra el cuadro de diálogo de Android «La aplicación se ha detenido». Así puedes copiar el registro de un fallo desde un dispositivo sin computador.</string>
+    <string name="shell_access_group_title">Shizuku o root</string>
+    <string name="shell_access_group_info">Con Shizuku en ejecución o con root, el teclado puede concederse permisos que, de otro modo, tendrías que activar pantalla por pantalla en los ajustes del sistema. Cada permiso concedido aparece allí como de costumbre y puede revocarse desde allí. Nada de esto se ejecuta hasta que lo actives.</string>
+    <string name="shell_access_enabled_subtitle">Conceder permisos con un toque y leer el chat para las respuestas con IA</string>
+    <string name="shell_access_enabled_info">Permite que el teclado use Shizuku o root para las funciones que aparecen abajo. Con ello, un permiso que normalmente requiere visitar los ajustes del sistema se concede con un toque y las respuestas con IA pueden leer el chat de la pantalla. Este acceso solo se usa para lo que actives en las opciones inferiores.</string>
+    <string name="shell_access_default_keyboard_subtitle">Activa WM Keyboard en la lista de teclados y cambia a él</string>
+    <string name="shell_access_grant_permissions_subtitle">Micrófono, cámara, contactos y los demás permisos de una vez, sin una solicitud por cada uno</string>
+    <string name="shell_access_notification_access_subtitle">Para los códigos de un solo uso en la barra de sugerencias y los controles multimedia</string>
+    <string name="shell_access_sensitive_codes_subtitle">Android 15 y versiones posteriores ocultan los códigos de un solo uso de las notificaciones al teclado. Esta opción permite leerlos para mostrar la sugerencia del código</string>
+    <string name="shell_access_screen_content_subtitle">Activa el servicio de accesibilidad que usa el botón flotante de IA para leer la pantalla</string>
+    <string name="shell_access_secure_settings_subtitle">Permite al lanzador cambiar las ventanas de formato libre sin recurrir a la consola cada vez</string>
+    <string name="shell_access_spell_checker_subtitle">Establece el corrector ortográfico de WM Keyboard como el que usan todas las aplicaciones</string>
+    <string name="shell_access_reply_screen_subtitle">Al abrir el panel de respuestas, se añaden los mensajes de la pantalla: los tuyos a la derecha y los de la otra persona a la izquierda</string>
+    <string name="shell_access_reply_screen_info">Al abrir el panel de respuestas con IA, el teclado lee los mensajes de la pantalla y se los proporciona al modelo, los tuyos a la derecha y los de la otra persona a la izquierda. Así, la respuesta se adapta a la conversación. Los mensajes se envían al proveedor de IA que utilizas.</string>
+    <string name="shell_access_result_done">Listo</string>
+    <string name="shell_access_capture_subtitle">OCR, Traducir y Respuesta con IA obtienen un botón que lee la pantalla encima del teclado, sin solicitud de grabación de pantalla</string>
+    <string name="shell_access_capture_info">Añade a OCR, Traducir y Respuesta con IA un botón que lee la pantalla encima del teclado. Sin Shizuku o root, Android muestra una solicitud de grabación de pantalla cada vez. Con ellos, no aparece esa solicitud.</string>
+    <string name="shell_access_result_partial">Se concedieron %1$d de %2$d permisos. Android rechazó los demás, por ejemplo un permiso definido por una aplicación instalada después del teclado.</string>
+    <string name="shell_access_result_failed">Android rechazó la solicitud. Comprueba Shizuku o tu administrador de root.</string>
+    <string name="shell_access_result_refused">Android rechazó la solicitud: %1$s</string>
+    <string name="shell_access_result_not_started">Shizuku o Sui permiten el acceso al teclado, pero no ejecutaron el comando. Reinicia el teléfono o activa Usar root.</string>
+    <string name="shell_access_result_no_access">Primero inicia Shizuku y autoriza al teclado, o activa root</string>
+    <string name="feature_libraries_first_sized_line">También descarga la biblioteca necesaria para ejecutarlo (%1$s)</string>
+    <string name="todo_due_change_action">Cambiar la fecha</string>
+    <string name="update_source_github">GitHub</string>
+    <string name="update_source_fdroid">F-Droid</string>
+    <string name="update_card_ready_body_self">La descarga está verificada y lista. La instalación cierra la aplicación y reinicia el teclado, por lo que debes terminar de escribir primero. Android te pedirá confirmar la primera actualización.</string>
+    <string name="update_card_installing_body_self">Android se encarga a partir de aquí. La aplicación se cierra y puedes volver a abrirla cuando termine la actualización.</string>
+    <string name="update_action_download">Descargar</string>
+    <string name="update_action_open_source">Abrir %1$s</string>
+    <string name="update_row_available_subtitle_external">La versión %1$s está disponible en %2$s</string>
+    <string name="update_notify_downloading_title">Descargando la actualización</string>
+    <string name="update_notify_ready_title">Actualización lista para instalar</string>
+    <string name="update_notify_ready_body">Toca para instalarla. El teclado se reiniciará.</string>
+    <string name="update_notify_failed_title">No se completó la actualización</string>
+    <string name="vocab_pack_translations_caption">Traducciones</string>
+    <string name="vocab_word_origin_label">Origen</string>
+    <string name="vocab_word_mnemonic_label">Ayuda para memorizar</string>
+    <string-array name="search_word_groups">
+        <item>haptics haptic vibration vibrate vibrations vibrator buzz rumble vibración vibracion vibrar vibraciones vibrador háptica haptica táctil tactil</item>
+        <item>sound sounds audio volume beep loud mute silent sonido sonidos audio volumen pitido silencio silenciar mudo</item>
+        <item>press tap taps tapping click clicks touch hit pulsar pulsación pulsacion toque tocar clic presión presion</item>
+        <item>colour color colours colors coloured colored color colores coloreado coloreada</item>
+        <item>dark night amoled oled oscuro noche negro</item>
+        <item>light day bright claro día dia brillante luminoso</item>
+        <item>background wallpaper backdrop fondo fondos papel tapiz</item>
+        <item>photo photos picture pictures image images foto fotos imagen imágenes imagenes fotografía fotografia</item>
+        <item>font fonts typeface typefaces typography lettering fuente fuentes tipografía tipografia letra letras</item>
+        <item>glide swipe swiping gesture gestures trace deslizar deslizamiento gestos gesto trazo</item>
+        <item>autocorrect autocorrection correction corrections spellcheck spelling spell typo typos mistake mistakes autocorrección autocorreccion corrector corrección correccion ortografía ortografia errores</item>
+        <item>suggestion suggestions prediction predictions predictive autocomplete autocompletion candidates sugerencia sugerencias predicción prediccion predictivo autocompletar candidatos</item>
+        <item>emoji emojis emoticon emoticons smiley smileys emoji emojis emoticón emoticon emoticonos caritas</item>
+        <item>clipboard clip clips copy paste portapapeles recorte recortes copiar pegar</item>
+        <item>snippet snippets shortcut shortcuts abbreviation abbreviations macro macros expansion phrase phrases fragmento fragmentos atajo atajos abreviatura abreviaturas macro macros expansión expansion frase frases</item>
+        <item>dictionary dictionaries wordlist wordlists lexicon vocabulary diccionario diccionarios vocabulario léxico lexico</item>
+        <item>language languages locale locales idioma idiomas lengua lenguas español espanol</item>
+        <item>layout layouts keymap keymaps qwerty azerty dvorak colemak distribución distribucion distribuciones disposición disposicion mapa teclas</item>
+        <item>number numbers numeric numeral numerals digit digits número numero números numeros numérico numerico dígito digito dígitos digitos</item>
+        <item>symbol symbols punctuation símbolo simbolo símbolos simbolos puntuación puntuacion</item>
+        <item>incognito private privacy anonymous incógnito incognito privado privacidad anónimo anonimo</item>
+        <item>backup backups restore export exports import imports migrate transfer respaldo respaldos copia copias seguridad restaurar exportar importar migrar transferir</item>
+        <item>voice speech dictation dictate microphone mic speak spoken transcription voz habla dictado dictar micrófono microfono hablar transcripción transcripcion</item>
+        <item>accessibility talkback screenreader accesibilidad lector pantalla</item>
+        <item>cursor caret cursor</item>
+        <item>delete backspace erase remove borrar retroceso eliminar suprimir</item>
+        <item>spacebar space espacio espaciadora</item>
+        <item>capitals capital capitalise capitalize uppercase caps mayúsculas mayusculas mayúscula mayuscula capitalización capitalizacion</item>
+        <item>popup popups bubble ventana emergente burbuja</item>
+        <item>ai llm gpt chatgpt claude gemini chatbot assistant ia inteligencia artificial asistente</item>
+        <item>otp 2fa verification código codigo verificación verificacion</item>
+        <item>power battery energy energía energia batería bateria ahorro</item>
+        <item>handwriting handwrite stylus pen ink scribble manuscrita manuscrito escritura mano lápiz lapiz tinta</item>
+        <item>calculator calc math maths arithmetic calculadora cálculo calculo matemáticas matematicas aritmética aritmetica</item>
+        <item>flashlight torch linterna</item>
+        <item>currency money exchange moneda monedas dinero cambio divisas</item>
+        <item>password passwords passphrase contraseña contraseñas clave claves</item>
+        <item>qr barcode código codigo barras</item>
+        <item>plugin plugins addon addons extension extensions complemento complementos extensión extension extensiones</item>
+        <item>grammar proofread proofreading gramática gramatica revisar revisión revision</item>
+        <item>animation animations motion transition transitions animación animacion animaciones movimiento transición transicion transiciones</item>
+        <item>radius corner corners rounded round radio esquina esquinas redondeado redondeadas</item>
+        <item>gap gaps spacing padding margin separación separacion espaciado margen relleno</item>
+        <item>opacity transparency alpha translucent opacidad transparencia alfa translúcido translucido</item>
+        <item>size sizes scale zoom tamaño tamanos tamaños escala ampliar</item>
+        <item>toolbar toolbox barra herramientas</item>
+        <item>sticker stickers pegatina pegatinas calcomanía calcomania</item>
+        <item>gif gifs gif gifs</item>
+        <item>enable disable turn activate deactivate activar desactivar habilitar inhabilitar</item>
+        <item>hide show display visibility ocultar mostrar visualizar visibilidad</item>
+        <item>keyboard ime teclado</item>
+        <item>update updates upgrade version actualizar actualización actualizacion actualizaciones versión version</item>
+        <item>search find lookup buscar búsqueda busqueda encontrar consultar</item>
+        <item>translate translation translator traducir traducción traduccion traductor</item>
+        <item>notification notifications notificación notificacion notificaciones</item>
+        <item>contact contacts addressbook contacto contactos agenda</item>
+        <item>trail trace tail rastro trazo estela</item>
+        <item>sensitive password secret sensible confidencial contraseña secreto</item>
+        <item>offensive swear swearing swearwords curse cursing profanity profane rude vulgar ofensivo insulto insultos grosería groseria palabrotas vulgar</item>
+        <item>hold long mantener prolongada larga</item>
+    </string-array>
 </resources>

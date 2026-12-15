@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish translations reviewed manually. -->
+<resources>
+    <string name="core_voice_library_consent">El dictado sin conexión necesita una biblioteca de funciones y las descargas de estas bibliotecas están desactivadas. Actívalas en Ajustes › Privacidad › Bibliotecas de funciones y vuelve a intentarlo.</string>
+    <string name="core_voice_library_import">Esta versión sin conexión no puede descargar la biblioteca de dictado. Consíguela e impórtala en Ajustes › Privacidad › Bibliotecas de funciones.</string>
+    <string name="core_voice_library_licence">El dictado sin conexión necesita una biblioteca cuya licencia aún no has aceptado. Abre Ajustes › Dictado por voz para aceptarla y vuelve a intentarlo.</string>
+</resources>

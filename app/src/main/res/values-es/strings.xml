@@ -570,7 +570,7 @@
     <string name="animations_key_popup_subtitle">Cómo se abre la burbuja sobre una tecla presionada</string>
     <string name="animations_key_popup_title">Ventana emergente de tecla</string>
     <string name="animations_key_press_from_theme">Del tema</string>
-    <string name="animations_key_press_info">Un tema puede tener su propio movimiento de teclas en su secci$n de floraci$n t$ctil. Elija uno aqu$ para usarlo en cada tema en lugar del del tema. Con \"Del tema\", las teclas se mueven solo si el tema lo dice. Hundirse tambi$n mueve las teclas alrededor de su dedo.</string>
+    <string name="animations_key_press_info">Un tema puede incluir su propia animación de teclas en la sección de efecto táctil. Elige una aquí para utilizarla en todos los temas en lugar de la animación del tema. Con \"Del tema\", las teclas solo se mueven si el tema lo indica. La animación Hundirse también mueve las teclas alrededor de tu dedo.</string>
     <string name="animations_key_press_strength_subtitle">Distancia que se desplaza la tecla</string>
     <string name="animations_key_press_strength_title">Intensidad de pulsación de tecla</string>
     <string name="animations_key_press_subtitle">Cómo se mueve una tecla bajo tu dedo, en cada tema</string>
@@ -579,7 +579,7 @@
     <string name="animations_key_wave_zoom_label">Ondulación de tecla con zoom</string>
     <string name="animations_layers_info">Se reproduce cuando las teclas cambian a símbolos, números u otra distribución, y viceversa. Mayús no la reproduce. Cuando \"Animar cambio de idioma\" está activado en Accesibilidad, un cambio de idioma reproduce esa animación y no esta.</string>
     <string name="animations_layers_subtitle">Cómo cambian las teclas al alternar entre ellas</string>
-    <string name="animations_layers_title">Letras, s$mbolos y n$meros</string>
+    <string name="animations_layers_title">Letras, símbolos y números</string>
     <string name="animations_opening_info">Se reproduce una vez cada vez que aparece el teclado. Puedes escribir antes de que termine: una tecla registra tu toque en su propia posición, dondequiera que se dibuje.</string>
     <string name="animations_opening_subtitle">Cómo aparecen las teclas al abrir el teclado</string>
     <string name="animations_opening_title">Apertura del teclado</string>
@@ -597,7 +597,7 @@
     <string name="animations_speed_subtitle">Para todo en esta página excepto la pulsación de tecla, que sigue a tu dedo</string>
     <string name="animations_speed_title">Velocidad de animación</string>
     <string name="animations_spring_label">Lanzamiento de resorte</string>
-    <string name="animations_subtitle">C$mo se mueven las palabras, las teclas y los paneles</string>
+    <string name="animations_subtitle">Cómo se mueven las palabras, las teclas y los paneles</string>
     <string name="animations_suggestions_info">Se reproduce en cada palabra de la barra de sugerencias cuando esta cambia, una palabra un momento después de la otra. Una palabra que permanece igual se queda quieta. Puedes tocar una palabra mientras se mueve.</string>
     <string name="animations_suggestions_sample">la nueva forma</string>
     <string name="animations_suggestions_subtitle">Cómo aparece una palabra nueva en la barra de sugerencias</string>
@@ -609,7 +609,7 @@
     <string name="animations_wobble_label">Oscilación</string>
     <string name="animations_zoom_label">Zoom</string>
     <string name="animations_zoom_pop_label">Zoom emergente</string>
-    <string name="app_name">Teclado WM</string>
+    <string name="app_name">WM Keyboard ES</string>
     <string name="app_shortcuts_home_add_subtitle">Elige una herramienta y confirma dónde la coloca tu lanzador</string>
     <string name="app_shortcuts_home_add_title">Añadir una herramienta a la pantalla de inicio</string>
     <string name="app_shortcuts_home_group">Pantalla de inicio</string>
@@ -760,7 +760,7 @@
     <string name="appearance_suggestion_spacing_info">Redúcelo para que quepa más parte de una palabra larga antes de que tenga que encogerse, o para incluir más sugerencias en una pantalla estrecha. Auméntalo para evitar que las palabras vecinas se lean como una sola cuando la tira se desplaza. Esta configuración es de 6 dp por defecto.</string>
     <string name="appearance_suggestion_spacing_subtitle">El espacio a cada lado de una palabra en la barra de sugerencias</string>
     <string name="appearance_suggestion_spacing_title">Espaciado de sugerencias</string>
-    <string name="appearance_suggestion_text_size_info">Las etiquetas de las teclas tienen su propio ajuste de tamaño, pero las sugerencias sobre ellas no, por lo que las teclas grandes podían tener sugerencias pequeñas. Esto también ajusta el tamaño de la fila de candidatos para la entrada en chino, japonés y cantonés, ya que es la misma fila en un modo diferente. Este ajuste está al 100% de forma predeterminada.</string>
+    <string name="appearance_suggestion_text_size_info">Las etiquetas de las teclas tienen su propio ajuste de tamaño, pero antes las sugerencias no lo tenían, por lo que podían verse pequeñas incluso con teclas grandes. Este ajuste también cambia el tamaño de la fila de sugerencias para la escritura en chino, japonés y cantonés, ya que es la misma fila en otro modo. Por encima del 160%, las palabras solo crecen hasta donde lo permitan la altura de la fila y el ancho disponible. Para ver palabras más grandes, aumenta la altura de la barra de herramientas en Diseño y tamaño, o arrastra la barra con la herramienta de cambio de tamaño. Cada idioma puede tener su propio tamaño, configurado en su página de Idiomas. El valor predeterminado es 100%.</string>
     <string name="appearance_suggestion_text_size_subtitle">Qué tan grandes son las palabras en la barra de sugerencias</string>
     <string name="appearance_suggestion_text_size_title">Tamaño del texto de sugerencia</string>
     <string name="appearance_theme_pinned_subtitle">Establecido por tu tema \"%1$s\". Cámbialo allí, en Diseño para este tema.</string>
@@ -1269,7 +1269,7 @@
     <string name="backup_contents_column_frequent">Frecuente</string>
     <string name="backup_contents_column_main">Principal</string>
     <string name="backup_delete_word_desc">Eliminar %1$s</string>
-    <string name="backup_dictionary_added_subtitle">Añadiste esta palabra</string>
+    <string name="backup_dictionary_added_subtitle">Añadiste esta palabra · %1$s</string>
     <string name="backup_dictionary_empty">Aún no hay nada aquí. Las palabras aparecen a medida que escribes, si \"Aprender al escribir\" está activado en Privacidad. También puedes añadir una palabra arriba.</string>
     <string name="backup_dictionary_every_language">Todos los idiomas</string>
     <plurals name="backup_dictionary_export_choice">
@@ -2293,7 +2293,7 @@
     <string name="clock_alarm_sound_title">Sonido de alarma</string>
     <string name="clock_alarms_group">Alarmas y temporizadores</string>
     <string name="clock_all_format_info">Inserta todos los relojes y el tipo de inserción del planificador para todas las ciudades a la vez. Utilizan una línea con un signo igual entre las ciudades, o un formato propio, una vez por cada ciudad. Termina tu formato con \\n para que cada ciudad tenga su propia línea.</string>
-    <string name="clock_all_format_line">Una l$nea</string>
+    <string name="clock_all_format_line">Una línea</string>
     <string name="clock_all_format_subtitle">Insertar todos los relojes y el tipo de planificador para cada ciudad</string>
     <string name="clock_all_format_title">Formato para todos los relojes</string>
     <string name="clock_all_relative_info">Agrega cuán desfasada está la hora después de las ciudades cuando el planificador escribe una hora. La hora actual no muestra nada después.</string>
@@ -2634,7 +2634,7 @@
     <string name="custombuttons_screen_search_hint">Buscar aplicaciones y pantallas</string>
     <string name="custombuttons_setting_row_subtitle">El botón se ilumina mientras está encendido</string>
     <string name="custombuttons_shortcut_empty">Ninguna aplicación ofrece un acceso directo que el teclado pueda abrir</string>
-    <string name="custombuttons_shortcut_limited_body">Android solo permite que la pantalla de inicio lea los accesos directos de cada aplicaci$o\'n. Se enumeran aqu$\' los que las aplicaciones declaran para que cualquiera los abra, y debajo de ellos las aplicaciones que crean un acceso directo cuando se solicita.</string>
+    <string name="custombuttons_shortcut_limited_body">Android solo permite que el lanzador de inicio lea los atajos de todas las aplicaciones. Aquí se muestran los atajos que las aplicaciones permiten abrir a cualquiera y, más abajo, las aplicaciones que crean un atajo cuando se les solicita.</string>
     <string name="custombuttons_shortcut_limited_title">Solo se muestran algunos atajos</string>
     <string name="custombuttons_shortcut_more_action">Pantallas de aplicaciones</string>
     <string name="custombuttons_shortcut_search_hint">Buscar accesos directos</string>
@@ -2942,7 +2942,7 @@
     <string name="dynsticker_builder_strength">Intensidad</string>
     <string name="dynsticker_builder_stroke">Contorno</string>
     <string name="dynsticker_builder_stroke_width">Ancho del contorno</string>
-    <string name="dynsticker_builder_title">Creador de pegatinas</string>
+    <string name="dynsticker_builder_title">Creador de stickers</string>
     <string name="dynsticker_builder_tracking">Espaciado entre letras</string>
     <string name="dynsticker_builder_typed_here">Las palabras escritas van aquí</string>
     <string name="dynsticker_builder_untitled">Mi pegatina</string>
@@ -2967,7 +2967,7 @@
     <string name="dynsticker_edit_copy_action">Editar una copia en el creador</string>
     <string name="dynsticker_enabled_info">Las plantillas se generan en tu teléfono con las palabras que escribes: un \"Gracias\" decorado, una pancarta de cumpleaños, un meme con tu texto. No se envía nada de lo que escribes a ningún sitio para crearlos. El panel de pegatinas incluye un chip de texto que rellena cada plantilla con las palabras de su cuadro de búsqueda, y la fila sobre las teclas puede ofrecer las que se adapten a tu mensaje.</string>
     <string name="dynsticker_enabled_subtitle">Un chip de texto en el panel de pegatinas y pegatinas para lo que escribas</string>
-    <string name="dynsticker_enabled_title">Pegatinas dinámicas</string>
+    <string name="dynsticker_enabled_title">Stickers dinámicos</string>
     <string name="dynsticker_exact_always">Todo</string>
     <string name="dynsticker_exact_imported">Paquetes importados</string>
     <string name="dynsticker_exact_info">El motor exacto dibuja las plantillas hechas para él exactamente como pretendían sus creadores. Los paquetes importados lo usan para los paquetes de fuentes y la tienda de complementos, y el motor propio del teclado para el resto.</string>
@@ -3024,7 +3024,7 @@
     <string name="dynsticker_in_tray_subtitle">En la fila de pegatinas, en los campos que aceptan imágenes</string>
     <string name="dynsticker_in_tray_title">Ofrecerlos al escribir</string>
     <string name="dynsticker_kind_meme">Meme</string>
-    <string name="dynsticker_kind_sticker">Pegatina</string>
+    <string name="dynsticker_kind_sticker">Sticker</string>
     <string name="dynsticker_match_feelings_info">Las plantillas llevan los sentimientos y las cosas de las que tratan. Un emoji en tu mensaje, o una palabra que representa un emoji, los encuentra.</string>
     <string name="dynsticker_match_feelings_subtitle">A partir del emoji y las palabras que contiene: 😂, amor, cumpleaños</string>
     <string name="dynsticker_match_feelings_title">Plantillas para lo que significa</string>
@@ -3434,7 +3434,7 @@
     <string name="extension_kde_connect_title">KDE Connect</string>
     <string name="extension_learn_from_text_desc">Enseñar al diccionario a partir de un bloque de texto</string>
     <string name="extension_learn_from_text_title">Aprender del texto</string>
-    <string name="extension_media_controls_desc">Reproducir, pausar y saltar desde la barra de herramientas</string>
+    <string name="extension_media_controls_desc">Reproducir, pausar y pasar a la siguiente pista desde la barra de herramientas</string>
     <string name="extension_media_controls_title">Controles multimedia</string>
     <string name="extension_modes_desc">Configuraciones por aplicación y por campo, elegidas manualmente o automáticamente</string>
     <string name="extension_modes_title">Modos de teclado</string>
@@ -3899,13 +3899,13 @@
     <string name="fonts_tool_level_desc">Nivel de burbuja que utiliza el acelerómetro</string>
     <string name="fonts_tool_level_title">Nivel de burbuja</string>
     <string name="fonts_tool_location_desc">Inserta tu posición o un lugar guardado en el texto como un enlace a un mapa, una dirección o coordenadas</string>
-    <string name="fonts_tool_media_control_desc">Reproduce, pausa y salta el contenido multimedia que se está reproduciendo ahora. Muestra la carátula del álbum y una barra de búsqueda</string>
+    <string name="fonts_tool_media_control_desc">Reproduce, pausa y cambia de pista en el contenido multimedia que se está reproduciendo. Muestra la carátula del álbum y una barra de progreso</string>
     <string name="fonts_tool_media_control_title">Controles multimedia</string>
     <string name="fonts_tool_modes_desc">Cambiar entre configuraciones para cada aplicación: la fila de emojis, las herramientas fijadas y los conjuntos de símbolos</string>
     <string name="fonts_tool_modes_title">Modos de teclado</string>
     <string name="fonts_tool_moon_phase_desc">La fase actual, la iluminación y la próxima luna llena y luna nueva</string>
     <string name="fonts_tool_moon_phase_title">Fase lunar</string>
-    <string name="fonts_tool_music_id_desc">Escucha durante diez segundos y nombra la canción a través de un servicio de reconocimiento de tu elección, luego escríbela o envía su portada como imagen</string>
+    <string name="fonts_tool_music_id_desc">Escucha durante diez segundos e identifica la canción mediante el servicio de reconocimiento que elijas. Después, escribe su nombre o envía su portada como imagen</string>
     <string name="fonts_tool_notes_desc">Escribe y guarda notas en el teclado, con etiquetas, listas de verificación, pines y una papelera</string>
     <string name="fonts_tool_numpad_desc">Un diseño de teclado numérico propio</string>
     <string name="fonts_tool_ocr_desc">Apunta con la cámara al texto impreso y escríbelo. Solo seleccionas las palabras que necesitas</string>
@@ -4343,7 +4343,7 @@
     </plurals>
     <string name="hardware_sound_pack_with_release">%1$s • sonido de teclas al soltar</string>
     <string name="hardware_sound_pitch_info">Reproduce cada pulsación de tecla con un tono ligeramente diferente, elegido al azar, para que el mismo sonido escuchado cientos de veces seguidas no canse el oído. El control deslizante determina cuánto puede subir o bajar el tono. Desactivado (por defecto), reproduce cada pulsación tal como fue grabada.</string>
-    <string name="hardware_sound_pitch_subtitle">Reproducir cada pulsaci$n de tecla un poco m$s alta o m$s baja</string>
+    <string name="hardware_sound_pitch_subtitle">Reproduce cada pulsación de tecla con un tono un poco más agudo o más grave</string>
     <string name="hardware_sound_pitch_title">Variación de tono</string>
     <string name="hardware_sound_pitch_value">±%1$d%%</string>
     <string name="hardware_sound_selected_desc">Seleccionado</string>
@@ -4538,7 +4538,7 @@
     <string name="hue_pair_ok">Emparejado con el puente.</string>
     <string name="hue_pair_subtitle">Presiona el botón redondo en el puente, luego toca Emparejar en treinta segundos. El puente le da al teclado su propia clave.</string>
     <string name="hue_paired">Emparejado. El certificado del puente está anclado: se rechazará un puente diferente en esta dirección.</string>
-    <string name="imagegen_module_title">Generador de pegatinas</string>
+    <string name="imagegen_module_title">Generador de stickers</string>
     <string name="ime_name">Teclado WM</string>
     <string name="import_anki_body">Este es un mazo de Anki. La aplicación lo convierte en un paquete de vocabulario.</string>
     <string name="import_anki_title">¿Importar tarjetas de memoria?</string>
@@ -4624,7 +4624,7 @@
     <string name="import_futo_theme_dropped_shader">El tema dibuja un patrón animado detrás de las teclas, el cual esta aplicación no dibuja.</string>
     <string name="import_futo_theme_dropped_states">El tema tiene imágenes para estados que esta aplicación no dibuja con una imagen: una tecla de mayúsculas activada, un icono mantenido o la ventana emergente de pulsación larga. Esos estados usan los colores del tema.</string>
     <string name="import_futo_theme_dropped_wallpaper">El tema toma algunos colores del fondo de pantalla. Esta aplicación no puede leerlos, por lo que calcula sus propios colores para esas partes.</string>
-    <string name="import_futo_theme_dropped_wallpaper_stand_in">El tema toma algunos colores del fondo de pantalla. Este tel$\'fono no tiene colores de fondo de pantalla, por lo que la aplicaci$o\'n utiliza los colores Material est$\'ndar para esas partes.</string>
+    <string name="import_futo_theme_dropped_wallpaper_stand_in">El tema toma algunos colores del fondo de pantalla. Este teléfono no proporciona esos colores, por lo que la aplicación utiliza los colores Material estándar en esas partes.</string>
     <string name="import_futo_theme_title">Tema del teclado FUTO</string>
     <string name="import_futo_theme_unreadable_body">La aplicación no puede leer eso como un tema de FUTO Keyboard. Selecciona el archivo .zip del tema, el que contiene theme.txt o config.json.</string>
     <string name="import_gboard_body">La aplicación puede usar %1$d de las %2$d reglas de estilo en este tema. Los temas de Gboard configuran partes de un teclado que esta aplicación dibuja de una manera diferente. La aplicación guarda el tema pero no lo activa, para que pueda verlo primero.</string>
@@ -4710,7 +4710,7 @@
     <string name="import_hub_sounds_subtitle">Sonidos de teclas y paquetes de sonidos</string>
     <string name="import_hub_sounds_title">Sonidos</string>
     <string name="import_hub_stickers_subtitle">Paquetes y conjuntos de Signal, WhatsApp y Telegram</string>
-    <string name="import_hub_stickers_title">Pegatinas</string>
+    <string name="import_hub_stickers_title">Stickers</string>
     <string name="import_hub_subtitle">Cada importación en un solo lugar, para configurar después de una instalación</string>
     <string name="import_hub_themes_subtitle">Tus propios archivos y temas de otros teclados</string>
     <string name="import_hub_themes_title">Temas</string>
@@ -8338,14 +8338,14 @@
     <string name="modes_word_chars_subtitle">Ninguno. Una palabra se detiene en cada símbolo</string>
     <string name="modes_word_chars_title">Caracteres dentro de las palabras</string>
     <string name="mozc_module_title">Motor japonés Mozc</string>
-    <string name="music_card_style_info">El aspecto de la imagen que crea inicialmente el chip de imagen para una canción reconocida. Los demás aspectos están a un toque de distancia.</string>
-    <string name="music_card_style_subtitle">La imagen que crea primero el chip de imagen. Las demás están a un toque de distancia.</string>
+    <string name="music_card_style_info">El aspecto inicial de la imagen que genera el botón de imagen para una canción reconocida. Los demás estilos están disponibles con un toque.</string>
+    <string name="music_card_style_subtitle">El estilo inicial de la imagen generada. Los demás están disponibles con un toque.</string>
     <string name="music_card_style_title">Estilo de imagen</string>
-    <string name="music_clip_seconds_info">Cuánto tiempo graba el micrófono antes de que el clip se envíe para su reconocimiento. Un clip más largo se empareja de manera más confiable y cuesta lo mismo que uno corto. Un clip más corto da la respuesta antes.</string>
+    <string name="music_clip_seconds_info">Cuánto tiempo graba el micrófono antes de enviar el fragmento para su reconocimiento. Un fragmento más largo se reconoce con mayor fiabilidad y cuesta lo mismo que uno corto. Un fragmento más corto ofrece una respuesta antes.</string>
     <string name="music_clip_seconds_subtitle">Cuánto tiempo graba el micrófono antes de preguntar. Los clips más largos coinciden de manera más fiable y cuestan lo mismo.</string>
     <string name="music_clip_seconds_title">Escuchar durante</string>
     <string name="music_clip_seconds_value">%d s</string>
-    <string name="music_history_clear_subtitle">Olvida todas las canciones enumeradas arriba</string>
+    <string name="music_history_clear_subtitle">Borra todas las canciones de la lista anterior</string>
     <string name="music_history_clear_title">Borrar el historial</string>
     <plurals name="music_history_count">
         <item quantity="one">%d canción</item>
@@ -8357,28 +8357,28 @@
     <string name="music_history_open_title">Canciones reconocidas</string>
     <string name="music_history_title">Canciones reconocidas</string>
     <string name="music_insert_group">Qué incluir en el texto</string>
-    <string name="music_keep_history_info">Mantiene una lista de las canciones que Music ID reconoció para que puedas encontrar una más tarde. La lista permanece en este teléfono.</string>
+    <string name="music_keep_history_info">Mantiene una lista de las canciones reconocidas para que puedas encontrarlas más tarde. La lista permanece en este teléfono.</string>
     <string name="music_keep_history_subtitle">Recordar las canciones reconocidas, solo en este teléfono</string>
     <string name="music_keep_history_title">Mantener un historial</string>
-    <string name="music_listening_group">Escuchando</string>
-    <string name="music_now_playing_first_info">Antes de escuchar con el micrófono, Music ID lee la canción del reproductor multimedia en este teléfono. Esto es instantáneo y no requiere red. Solo funciona donde diste acceso de notificación al teclado. Esta configuración está activada de forma predeterminada.</string>
+    <string name="music_listening_group">Escucha</string>
+    <string name="music_now_playing_first_info">Antes de escuchar con el micrófono, el reconocimiento de canciones consulta la canción del reproductor multimedia de este teléfono. Es instantáneo y no necesita conexión. Solo funciona si has concedido acceso a las notificaciones al teclado. Esta opción está activada de forma predeterminada.</string>
     <string name="music_now_playing_first_subtitle">Lee la canción del reproductor en este teléfono antes de escucharla, donde el acceso a las notificaciones lo permita</string>
     <string name="music_now_playing_first_title">Comprobar primero qué está reproduciendo el teléfono</string>
-    <string name="music_open_link_first">La primera que tiene la canción</string>
+    <string name="music_open_link_first">El primer servicio que tenga la canción</string>
     <string name="music_open_link_info">El servicio de música al que apunta el enlace de una canción, cuando la canción está en ese servicio. El primero que tiene la canción utiliza el primer enlace que devolvió el servicio de reconocimiento.</string>
-    <string name="music_open_link_subtitle">A qué tienda apunta un enlace, cuando la canción está en ella</string>
+    <string name="music_open_link_subtitle">El servicio de música al que lleva el enlace, si la canción está disponible allí</string>
     <string name="music_open_link_title">Abrir en</string>
-    <string name="music_providers_info">Se pregunta a quién es qué clip, en orden, hasta que uno identifica la canción. Cada uno necesita una clave tuya y a cada uno se le envía el clip.</string>
+    <string name="music_providers_info">Se envía el fragmento de audio a cada servicio de reconocimiento, en orden, hasta que uno identifica la canción. Cada servicio requiere tu propia clave.</string>
     <string name="music_providers_title">Reconocedores de canciones</string>
-    <string name="music_text_format_info">Lo que el botón Insertar de ID de música escribe para una canción reconocida, por ejemplo, el título y el artista. Los otros formatos se ofrecen como botones secundarios junto al botón principal. El valor predeterminado es el título y el artista.</string>
-    <string name="music_text_format_subtitle">Lo que escribe el botón Insertar. Cualquier otra forma es un chip al lado.</string>
+    <string name="music_text_format_info">El texto que escribe el botón Insertar al reconocer una canción, por ejemplo, el título y el artista. Los otros formatos aparecen como botones secundarios junto al botón principal. De forma predeterminada, se insertan el título y el artista.</string>
+    <string name="music_text_format_subtitle">El texto que escribe el botón Insertar. Los demás formatos aparecen como botones a su lado.</string>
     <string name="music_text_format_title">Insertar como</string>
     <string name="musicapps_caption">La reproducción desde estas aplicaciones coloca la herramienta multimedia en la barra de herramientas. Todo lo demás que reproduzca audio se ignora, por lo que un vídeo, un juego o una pestaña del navegador no ocupan un espacio en la barra de herramientas.</string>
     <string name="musicapps_loading">Leyendo las aplicaciones instaladas…</string>
     <string name="musicapps_off_body">Estas marcas no hacen nada hasta que la herramienta multimedia esté encendida y configurada para anclarse mientras se reproduce música.</string>
     <string name="musicapps_other_group">Otras aplicaciones</string>
     <string name="musicapps_players_group">Reproductores</string>
-    <string name="musicapps_reset_subtitle">Restaura las marcas de WM Keyboard de los reproductores en una instalación nueva</string>
+    <string name="musicapps_reset_subtitle">Restaura la selección de reproductores predeterminada de WM Keyboard</string>
     <string name="musicapps_reset_title">Restablecer a la lista original</string>
     <string name="musicapps_search_empty">Ninguna aplicación instalada coincide con eso.</string>
     <string name="musicapps_search_hint">Buscar aplicaciones instaladas</string>
@@ -8585,12 +8585,12 @@
     <string name="netlog_source_link_preview">Vistas previas de enlaces</string>
     <string name="netlog_source_location">Dirección de ubicación</string>
     <string name="netlog_source_media_images">Vistas previas de medios</string>
-    <string name="netlog_source_music_acrcloud">ID de música: ACRCloud</string>
-    <string name="netlog_source_music_audd">Identificación de música: AudD</string>
-    <string name="netlog_source_music_audiotag">ID de música: AudioTag</string>
-    <string name="netlog_source_music_metadata">ID de música: portada</string>
-    <string name="netlog_source_music_rapidapi">ID de música: Shazam vía RapidAPI</string>
-    <string name="netlog_source_music_server">ID de música: tu servidor</string>
+    <string name="netlog_source_music_acrcloud">Reconocimiento de canciones: ACRCloud</string>
+    <string name="netlog_source_music_audd">Reconocimiento de canciones: AudD</string>
+    <string name="netlog_source_music_audiotag">Reconocimiento de canciones: AudioTag</string>
+    <string name="netlog_source_music_metadata">Reconocimiento de canciones: portada</string>
+    <string name="netlog_source_music_rapidapi">Reconocimiento de canciones: Shazam mediante RapidAPI</string>
+    <string name="netlog_source_music_server">Reconocimiento de canciones: tu servidor</string>
     <string name="netlog_source_notes">Notas: una página compartida</string>
     <string name="netlog_source_ocr_online">Escanear texto, en línea</string>
     <string name="netlog_source_on_this_day">En este día en el calendario</string>
@@ -9199,7 +9199,7 @@
     <string name="panel_name_gif">Panel de GIF</string>
     <string name="panel_name_handwriting">Panel de escritura a mano</string>
     <string name="panel_name_numpad">Teclado numérico</string>
-    <string name="panel_name_sticker">Panel de pegatinas</string>
+    <string name="panel_name_sticker">Panel de stickers</string>
     <string name="panel_name_text_edit">Panel de edición de texto</string>
     <string name="panel_name_trackpad">Panel de trackpad</string>
     <string name="paperless_after_ask">Preguntar cada vez</string>
@@ -9851,7 +9851,7 @@
     <string name="plugins_log_clear_action">Eliminar el registro</string>
     <string name="plugins_log_info">El registro muestra lo que imprimió el complemento y sus errores. Esto ayuda cuando escribes un complemento.</string>
     <string name="plugins_log_title">Registro</string>
-    <string name="plugins_module_title">Plugins</string>
+    <string name="plugins_module_title">Complementos</string>
     <string name="plugins_new_since_update">La última actualización agregó: %1$s. Están desactivados hasta que los enciendas.</string>
     <string name="plugins_not_a_plugin_error">Ese archivo no es un complemento de WM Keyboard.</string>
     <string name="plugins_parked_delete">Eliminar los datos guardados por %1$s</string>
@@ -10710,7 +10710,7 @@
     <string name="rows_bar_second_toolbar_title">Segunda barra de herramientas</string>
     <string name="rows_bar_stickers_button_subtitle">Se abre desde el chip de stickers en la barra de sugerencias</string>
     <string name="rows_bar_stickers_subtitle">Se muestra cuando lo que escribes coincide con uno de tus stickers</string>
-    <string name="rows_bar_stickers_title">Sugerencias de pegatinas</string>
+    <string name="rows_bar_stickers_title">Sugerencias de stickers</string>
     <string name="rows_bar_tools_button_subtitle">Detrás del botón de flecha en la barra de sugerencias</string>
     <string name="rows_bar_tools_title">Fila de herramientas</string>
     <string name="rows_bar_topbar_suggestions_title">Sugerencias</string>
@@ -10928,7 +10928,7 @@
     <string name="search_kw_addons">repositorio, comunidad, descargas, paquetes, instalar</string>
     <string name="search_kw_advanced">usuario avanzado, experto, oculto, extra, modos, complementos, ahorro de datos</string>
     <string name="search_kw_ai">asistente, llm, chatgpt, claude, gemini, ollama, modelo de lenguaje, clave api, reescribir, resumir</string>
-    <string name="search_kw_ai_provider">anthropic claude openai chatgpt gpt gemini grok xai deepseek brave ollama studio openrouter groq mistral compatible key model server provider</string>
+    <string name="search_kw_ai_provider">anthropic claude openai chatgpt gpt gemini grok xai deepseek brave ollama studio openrouter groq mistral compatible key model server provider clave modelo servidor proveedor compatible inteligencia artificial</string>
     <string name="search_kw_app_icon_menu">pulsación larga icono lanzador</string>
     <string name="search_kw_app_list">lanzador de cajón</string>
     <string name="search_kw_app_shortcuts">lanzador anclar cajón escritorio pulsación larga</string>
@@ -10976,10 +10976,10 @@
     <string name="search_kw_fonts_tool_app_launcher">cajón inicio rápido iconos</string>
     <string name="search_kw_fonts_tool_currency">divisas dólar euro taka</string>
     <string name="search_kw_fonts_tool_floating">desacoplado móvil arrastrable mini</string>
-    <string name="search_kw_fonts_tool_grammar">grammarly languagetool</string>
+    <string name="search_kw_fonts_tool_grammar">grammarly languagetool gramática gramatica corrección correccion</string>
     <string name="search_kw_fonts_tool_level">espíritu horizontal inclinación</string>
     <string name="search_kw_fonts_tool_media_control">música spotify reproductor podcast</string>
-    <string name="search_kw_fonts_tool_moon_phase">lunar</string>
+    <string name="search_kw_fonts_tool_moon_phase">lunar luna fase fases lunar</string>
     <string name="search_kw_fonts_tool_ocr">google lens reconocimiento extraer</string>
     <string name="search_kw_fonts_tool_one_handed">alcance del pulgar compacto estrecho</string>
     <string name="search_kw_fonts_tool_password_gen">pin seguro aleatorio</string>
@@ -10988,7 +10988,7 @@
     <string name="search_kw_fonts_tool_symbols">mapa de caracteres unicode dingbats</string>
     <string name="search_kw_fonts_tool_typing_test">ppm por minuto monkeytype</string>
     <string name="search_kw_fonts_tool_unit_convert">métrico imperial millas libras pulgadas</string>
-    <string name="search_kw_fonts_tool_web_search">google bing duckduckgo</string>
+    <string name="search_kw_fonts_tool_web_search">google bing duckduckgo buscador búsqueda busqueda web internet</string>
     <string name="search_kw_hardware_sound_import">carpeta directorio pulsación personalizada pulsaciónestándar pulsaciónelección pulsacióntabla pulsaciónespacio</string>
     <string name="search_kw_hardware_sound_pitch">cambiar tono variable aleatorio sonido clic tipo de tecla</string>
     <string name="search_kw_home_addons">tienda mercado repositorio descargas</string>
@@ -11021,7 +11021,7 @@
     <string name="search_kw_ime_tool_selection_actions">alternar resaltado de macros</string>
     <string name="search_kw_ime_tool_send_files">subir expirar transferencia wifi directo punto de acceso shareit wetransfer firefox</string>
     <string name="search_kw_ime_tool_snippets">reemplazo autotexto auto reemplazar respuestas predefinidas</string>
-    <string name="search_kw_ime_tool_sticker">whatsapp telegram bitmoji memoji</string>
+    <string name="search_kw_ime_tool_sticker">whatsapp telegram bitmoji memoji pegatina pegatinas calcomanía calcomania</string>
     <string name="search_kw_ime_tool_text_edit">teclas de flecha navegación panel</string>
     <string name="search_kw_ime_tool_todo">tareas pendientes lista de tareas quehaceres davx5 caldav opentasks</string>
     <string name="search_kw_ime_tool_trackpad">panel táctil almohadilla de ratón joystick</string>
@@ -11038,7 +11038,7 @@
     <string name="search_kw_keymaps">editor de diseño, diseño personalizado, qwerty, azerty, dvorak, colemak</string>
     <string name="search_kw_keypress">vibración, sonido, volumen, retroalimentación, ventana emergente, pulsación larga, repetición de tecla</string>
     <string name="search_kw_keypress_all_accents">diacríticos diéresis tilde cedilla circunflejo</string>
-    <string name="search_kw_keypress_ctrl_raw">termux ssh vim emacs</string>
+    <string name="search_kw_keypress_ctrl_raw">termux ssh vim emacs terminal control teclado</string>
     <string name="search_kw_keypress_currency_keys">dólar euro libra rupia yen</string>
     <string name="search_kw_keypress_dnd_mute">dnd silencioso enfoque</string>
     <string name="search_kw_keypress_enter_emoji">mantener pulsado el emoticón de sonrisa de retorno</string>
@@ -11048,7 +11048,7 @@
     <string name="search_kw_keypress_long_press_delay">tiempo de espera duración</string>
     <string name="search_kw_keypress_long_press_hints">marcas de etiquetas secundarias</string>
     <string name="search_kw_keypress_long_press_system">accesibilidad del sistema toque y mantenga presionado retraso tiempo de espera de pulsación larga motor</string>
-    <string name="search_kw_keypress_multitap_timeout">multitap multi tap cycle timeout cheonjiin t9 keypad feature phone</string>
+    <string name="search_kw_keypress_multitap_timeout">pulsación pulsacion múltiple multiple multitap intervalo ciclo espera cheonjiin t9 teclado numérico numerico teléfono telefono pulsación pulsacion múltiple multiple tiempo espera teclado numérico numerico</string>
     <string name="search_kw_keypress_native_letters">umlaut acento diacríticos orden pulsación larga número alemán</string>
     <string name="search_kw_keypress_other_languages_letters">multilingüe acentos cedilla pulsación larga segundo idioma</string>
     <string name="search_kw_keypress_pop_text">animación flotar elevación desvanecimiento efecto palabra anysoftkeyboard</string>
@@ -11076,7 +11076,7 @@
     <string name="search_kw_langemoji_panel_height">tamaño expandir más grande crecer</string>
     <string name="search_kw_languages">diseño de teclado, qwerty, configuración regional, escritura, alfabeto, transliteración, añadir idioma</string>
     <string name="search_kw_languages_ansi">bijoy bayanno sutonnymj ansi unicode converter legacy font bangla bengali</string>
-    <string name="search_kw_languages_chewing_engine">新酷音 酷音 注音 bopomofo traditional sentence libchewing</string>
+    <string name="search_kw_languages_chewing_engine">新酷音 酷音 注音 bopomofo traditional sentence libchewing tradicional oración oracion</string>
     <string name="search_kw_languages_cjk_double_pinyin_custom">shuangpin doble pinyin esquema chino mandarín tabla de teclas fcitx sp.dat importar exportar</string>
     <string name="search_kw_languages_cjk_flick_only">japonés deslizar alternar entrada keitai multitap toques repetidos kana</string>
     <string name="search_kw_languages_cjk_full_width_space">japonés chino zenkaku ideográfico ancho doble u3000</string>
@@ -11097,16 +11097,16 @@
     <string name="search_kw_languages_fancy_style_row">unicode estética cursiva tachado</string>
     <string name="search_kw_languages_fancy_zalgo_add">fallo espeluznante maldito aterrorizante loco demoníaco</string>
     <string name="search_kw_languages_khipro_semicolon">punto y coma dari danda separador barra espaciadora mover intercambiar posición izquierda derecha bangla</string>
-    <string name="search_kw_languages_mozc_dictionary">neologd sudachi proper nouns 辞書 固有名詞</string>
-    <string name="search_kw_languages_mozc_engine">google input 日本語入力 変換 文節 bunsetsu segment kanji</string>
-    <string name="search_kw_languages_mozc_numbers">zip numerals 郵便番号 数字 漢数字</string>
-    <string name="search_kw_languages_mozc_zenz">zenz zenzai azookey</string>
+    <string name="search_kw_languages_mozc_dictionary">neologd sudachi proper nouns 辞書 固有名詞 diccionario nombres propios</string>
+    <string name="search_kw_languages_mozc_engine">google input 日本語入力 変換 文節 bunsetsu segment kanji entrada conversión conversion segmento japonés japones</string>
+    <string name="search_kw_languages_mozc_numbers">zip numerals 郵便番号 数字 漢数字 código codigo postal números numeros</string>
+    <string name="search_kw_languages_mozc_zenz">zenz zenzai azookey motor japonés japones</string>
     <string name="search_kw_languages_neural_phonetic">red de modelos de ia indicxlit ai4bharat transliteración aprendizaje automático onnx banglish hinglish</string>
     <string name="search_kw_languages_phonetic_candidates">lista de candidatos de escritorio avro sugerencias de barra de sufijo desplegable de candidatos bangla</string>
     <string name="search_kw_languages_phonetic_guide">mapa de teclas keymap avro hinglish ayuda hoja de trucos chandrabindu hasant</string>
     <string name="search_kw_languages_phonetic_strip_fixed">orden de la barra de sugerencias avro ridmik fijo anclado palabra escrita en inglés</string>
     <string name="search_kw_languages_raw_keys_chip">khipro entrada sin procesar teclas escritas romano latín modificador tira de sugerencias</string>
-    <string name="search_kw_languages_rime_engine">librime trime weasel squirrel 中州韻 deploy</string>
+    <string name="search_kw_languages_rime_engine">librime trime weasel squirrel 中州韻 deploy motor chino implementar</string>
     <string name="search_kw_languages_romanized_dictation">dictado por voz habla hinglish banglish tanglish letras latinas romanizado indicxlit ai4bharat modelo</string>
     <string name="search_kw_languages_secondary_only">bloquear ocultar detener sugerencias uno vietnamita inglés</string>
     <string name="search_kw_languages_translit_hints_row">transliteración fonético romanizado</string>
@@ -11123,8 +11123,8 @@
     <string name="search_kw_layout_globe_guard">intervalo de retardo de cambio de idioma accidental gboard</string>
     <string name="search_kw_layout_globe_recent">alternar reciente anterior cambiar pestaña alt</string>
     <string name="search_kw_layout_hide_system_keyboard_bar">selector de gesto de navegación de la barra de navegación</string>
-    <string name="search_kw_layout_hold_actions">fn florisboard futo menu undo redo clipboard tools shortcuts</string>
-    <string name="search_kw_layout_hold_actions_key">fn florisboard futo enter comma globe menu popup</string>
+    <string name="search_kw_layout_hold_actions">fn florisboard futo menu undo redo clipboard tools shortcuts menú menu deshacer rehacer portapapeles herramientas atajos</string>
+    <string name="search_kw_layout_hold_actions_key">fn florisboard futo enter comma globe menu popup intro coma globo menú menu ventana emergente</string>
     <string name="search_kw_layout_key_height">más alto más bajo más grande más pequeño</string>
     <string name="search_kw_layout_keyboard_scale">zoom reducir ampliar magnificar</string>
     <string name="search_kw_layout_letters_rows">igual en todas partes capa personalizada disposición de dígitos barra espaciadora intro</string>
@@ -11171,9 +11171,9 @@
     <string name="search_kw_semantic">semántico inteligente embedding embeddinggemma vector similar portapapeles notas fragmentos emoji pegatinas sin conexión</string>
     <string name="search_kw_send_history">subidas, descargas usadas, caducidad, archivos recibidos</string>
     <string name="search_kw_send_instances">servidor, host, autohospedado, espejo, límite de subida</string>
-    <string name="search_kw_share_sheet">chooser sendto intent firefox</string>
+    <string name="search_kw_share_sheet">chooser sendto intent firefox compartir enviar selector</string>
     <string name="search_kw_spell_all_languages">corrector ortográfico multilingüe bilingüe subrayar rojo</string>
-    <string name="search_kw_spell_engines_first">voikko libreoffice priority native compound</string>
+    <string name="search_kw_spell_engines_first">voikko libreoffice priority native compound prioridad nativo compuesto ortografía ortografia</string>
     <string name="search_kw_spell_min_length">longitud mínima corrector ortográfico subrayado</string>
     <string name="search_kw_statistics">estadísticas, velocidad de escritura, ppm, contadores, palabras escritas, gráficos</string>
     <string name="search_kw_sticker_suggest">sugerencias sugerir bandeja predicción autocompletar</string>
@@ -11239,12 +11239,12 @@
     <string name="search_kw_typing_group_hardware">bluetooth externo usb base hardware</string>
     <string name="search_kw_typing_group_otp">autenticador sms verificación otp</string>
     <string name="search_kw_typing_hint_flick">gesto de deslizamiento alternativo pulsación larga número símbolo gboard</string>
-    <string name="search_kw_typing_hw_mac">apple cmd alt meta</string>
+    <string name="search_kw_typing_hw_mac">apple cmd alt meta teclado físico fisico comando</string>
     <string name="search_kw_typing_hw_physical_layout">altgr acento muerto externo bluetooth portugués portugal</string>
     <string name="search_kw_typing_inline_autofill">bitwarden 1password lastpass keepass credenciales</string>
     <string name="search_kw_typing_inline_emoji_search">dos puntos código corto slack discord</string>
     <string name="search_kw_typing_language_detection">multilingüe bilingüe mixto</string>
-    <string name="search_kw_typing_large_next_words">smollm gpt gemma llm ai neural gguf</string>
+    <string name="search_kw_typing_large_next_words">smollm gpt gemma llm ai neural gguf neuronal modelo predicción prediccion palabras</string>
     <string name="search_kw_typing_letter_swipe_action">graffiti unistroke garabato</string>
     <string name="search_kw_typing_number_prediction">dígitos sugerencias swype predecir</string>
     <string name="search_kw_typing_one_finger_delete">borrar retroceso typewise borrar restaurar deshacer continuo</string>
@@ -11292,7 +11292,7 @@
     <string name="search_shortcuts_target_contacts">Contactos</string>
     <string name="search_shortcuts_target_label">Búsquedas</string>
     <string name="search_shortcuts_title">Buscar atajos</string>
-    <string name="search_stop_words">a an and are as at be by for from in is it me my of on or the to with you your</string>
+    <string name="search_stop_words">a al ante bajo cabe con contra de del desde el ella ellas ellos en entre es la las le les lo los me mi mis ni nos o para pero por que se sin sobre su sus te tu tus un una unas unos y e</string>
     <string name="selection_macros_actions_count">%1$d de %2$d activado</string>
     <string name="selection_macros_actions_group">Acciones</string>
     <string name="selection_macros_actions_results_title">Resultados</string>
@@ -11448,7 +11448,7 @@
     <string name="semantic_status_ready">Listo. El teclado añade coincidencias por significado a medida que aprende tus clips, notas y fragmentos, unos pocos a la vez en segundo plano.</string>
     <string name="semantic_tag_stickers_info">Los adhesivos que no tienen palabras clave obtienen algunas a partir de lo que muestra la imagen, procesado en este teléfono. Esos adhesivos se pueden sugerir mientras escribes. Este ajuste está activado de forma predeterminada.</string>
     <string name="semantic_tag_stickers_subtitle">Las pegatinas sin palabras clave obtienen algunas de lo que muestran, para que aparezcan mientras escribes</string>
-    <string name="semantic_tag_stickers_title">Etiquetar mis pegatinas</string>
+    <string name="semantic_tag_stickers_title">Etiquetar mis stickers</string>
     <string name="send_after_ask">Preguntar</string>
     <string name="send_after_copy">Copiar</string>
     <string name="send_after_info">Lo que le ocurre a un enlace en el momento en que finaliza la subida. Insertar escribe el enlace en tu texto. Copiar lo pone en el portapapeles. Mostrarlo muestra el enlace en el panel. Preguntar te deja elegir cada vez. El predeterminado es Insertar.</string>
@@ -12216,7 +12216,7 @@
     <string name="stickergen_style_line">Arte lineal</string>
     <string name="stickergen_style_none">Sin estilo</string>
     <string name="stickergen_style_pixel">Arte de píxeles</string>
-    <string name="stickergen_style_sticker">Pegatina</string>
+    <string name="stickergen_style_sticker">Sticker</string>
     <string name="stickergen_title">Crear stickers</string>
     <string name="stickergen_tokens">%1$d de %2$d tokens</string>
     <string name="stickergen_tokens_ignored">Demasiado largo; el modelo no lee: %1$s</string>
@@ -12723,7 +12723,7 @@
     <string name="theme_assets_slot_popup">Ventana emergente de tecla</string>
     <string name="theme_assets_slot_pressed">Tecla presionada</string>
     <string name="theme_assets_slot_space">Barra espaciadora</string>
-    <string name="theme_assets_slot_sticker">Sticker</string>
+    <string name="theme_assets_slot_sticker">Pegatina</string>
     <string name="theme_assets_subtitle">Tamaños para fondos, imágenes de teclas y stickers, con plantillas para dibujar</string>
     <string name="theme_assets_template_label_area">Etiqueta</string>
     <string name="theme_assets_template_nav_bar">Debajo de la barra de navegación</string>
@@ -13068,7 +13068,7 @@
     <string name="theme_glass_subtitle">Superficies transparentes sobre un fondo desenfocado, con borde y grano</string>
     <string name="theme_glass_surface_bars">Barras</string>
     <string name="theme_glass_surface_cards">Tarjetas</string>
-    <string name="theme_glass_surface_chips">Chips</string>
+    <string name="theme_glass_surface_chips">Botones de sugerencias</string>
     <string name="theme_glass_surface_enter_key">Tecla Intro</string>
     <string name="theme_glass_surface_keys">Teclas de letras</string>
     <string name="theme_glass_surface_menus">Menús</string>
@@ -13300,7 +13300,7 @@
     <string name="theme_key_shape_soft_burst_label">Estallido suave</string>
     <string name="theme_key_shape_squircle_label">Cuadrado redondeado</string>
     <string name="theme_key_shape_sunny_label">Sol</string>
-    <string name="theme_key_shape_ticket_label">Ticket</string>
+    <string name="theme_key_shape_ticket_label">Boleto</string>
     <string name="theme_key_shape_title">Forma de la tecla</string>
     <string name="theme_key_shape_triangle_label">Triángulo</string>
     <string name="theme_key_shape_very_sunny_label">Muy soleado</string>
@@ -13496,7 +13496,7 @@
     <string name="theme_panels_section_title">Paneles y sugerencias</string>
     <string name="theme_parts_popup_subtitle">La burbuja sobre una tecla presionada y las alternativas al mantener presionado</string>
     <string name="theme_parts_section_body">La barra sobre las teclas tiene su propia hoja para cada una de sus dos caras. Presionar una herramienta o una sugerencia en la vista previa abre las mismas hojas.</string>
-    <string name="theme_parts_section_title">Barra de herramientas y tira</string>
+    <string name="theme_parts_section_title">Barra de herramientas y barra de sugerencias</string>
     <string name="theme_parts_strip_subtitle">Eliminar relleno, colores de palabra y tamaño</string>
     <string name="theme_parts_toolbar_subtitle">Rellenos de herramientas, iconos, forma, borde</string>
     <string name="theme_pick_hint">Pulsa una tecla, una herramienta o la barra</string>
@@ -14110,7 +14110,7 @@
     <string name="toolai_ai_translate_to_label">Idioma de destino para la acción de traducir</string>
     <string name="toolai_api_key_yours_hint">La aplicación utiliza tu clave</string>
     <string name="toolai_assistant_info">Lista WM Keyboard entre las aplicaciones de asistente digital de Android. Al seleccionarla, una pulsación larga en el botón de inicio o de encendido, o deslizar hacia arriba desde una esquina inferior, abre un menú corto sobre la aplicación en la que estás: pregunta sobre la pantalla, explícala, tradúcela, pregunta por voz o inicia un chat. Cada una abre el chat de IA con los modelos y herramientas de la herramienta de IA, y no se envía nada hasta que lo hagas. El texto de la pantalla solo se incluye cuando la opción Usar texto de la pantalla está activada en la configuración del asistente de Android. Mientras WM Keyboard es el asistente, también es el reconocedor de voz del teléfono, utilizando los motores de la pantalla de Escritura por voz. Activar esto no cambia el asistente: selecciona WM Keyboard en la fila de abajo.</string>
-    <string name="toolai_assistant_pick_hint">Toca la aplicaci$o\'n de asistente digital en esta p$\'gina y selecciona WM Keyboard</string>
+    <string name="toolai_assistant_pick_hint">Toca la opción de aplicación de asistente digital en esta página y selecciona WM Keyboard</string>
     <string name="toolai_assistant_pick_subtitle">Abre la configuración de Android, donde se puede seleccionar WM Keyboard</string>
     <string name="toolai_assistant_pick_title">Elije el asistente del teléfono</string>
     <string name="toolai_assistant_subtitle">El gesto del asistente abre un menú de acciones de chat de IA</string>
@@ -14537,7 +14537,7 @@
     <string name="tooldetail_calendar_weather_subtitle">El pronóstico para la hora y el lugar de cada evento, hasta 16 días antes</string>
     <string name="tooldetail_calendar_weather_title">Clima en los eventos</string>
     <string name="tooldetail_calendar_week_start_info">Por defecto, el calendario comienza cada semana en el día que usa la región de tu teléfono, por ejemplo, el lunes en la mayor parte de Europa y el domingo en EE. UU. Elige un día para que comience cada semana en su lugar. Esto cambia la cuadrícula del mes, los meses pequeños en el editor de eventos y la fila de días de la semana de un evento recurrente.</string>
-    <string name="tooldetail_calendar_week_start_phone">Igual que el tel$fono (%1$s)</string>
+    <string name="tooldetail_calendar_week_start_phone">Igual que el teléfono (%1$s)</string>
     <string name="tooldetail_calendar_week_start_subtitle">Dónde comienza cada semana en la cuadrícula del mes</string>
     <string name="tooldetail_calendar_week_start_title">Primer día de la semana</string>
     <string name="tooldetail_camera_feedback_group">Comentarios</string>
@@ -14853,7 +14853,7 @@
     <string name="tooldetail_handwriting_models_header">Modelos de reconocimiento</string>
     <string name="tooldetail_handwriting_models_info">Un modelo para cada idioma en el que escribes. El reconocimiento se ejecuta completamente en tu dispositivo con Google ML Kit. Cada idioma necesita una descarga única de unos 20 MB. Después de eso, la escritura a mano funciona sin conexión.</string>
     <string name="tooldetail_handwriting_onyx_pen_info">Para dispositivos de papel electrónico BOOX. Otras superficies de escritura a mano siguen usando el renderizador normal. Desactiva esto si los botones de la barra de herramientas, la tinta completada o el texto reconocido no se actualizan correctamente. Esta configuración se mantiene en este dispositivo.</string>
-    <string name="tooldetail_handwriting_onyx_pen_subtitle">Usar la renderizaci$n de l$piz nativa de Onyx en el panel de escritura a mano acoplado</string>
+    <string name="tooldetail_handwriting_onyx_pen_subtitle">Usar el trazado directo del lápiz de Onyx en el panel de escritura a mano acoplado</string>
     <string name="tooldetail_handwriting_onyx_pen_title">Tinta de baja latencia BOOX</string>
     <string name="tooldetail_handwriting_pause_info">Una pausa más corta se siente más rápida, pero puede cortar a la mitad letras de varios trazos y conjunciones bengalíes. Una pausa más larga te da más tiempo entre trazos. Gboard usa aproximadamente medio segundo.</string>
     <string name="tooldetail_handwriting_pause_subtitle">Cuánto tiempo espera el teclado después del último trazo antes de reconocer la palabra</string>
@@ -16606,7 +16606,7 @@
     <string name="typing_glide_commit_scope_info">La barra de sugerencias es donde ya reside el color de la autocorrección, por lo que siempre muestra el color. La píldora de palabra se desplaza sobre la punta de tu dedo y es lo que la mayoría de la gente observa mientras desliza, por lo que también lleva el color de forma predeterminada. Las palabras dibujadas en las teclas también pueden llevarlo, lo que hace que todo el teclado responda de un vistazo, pero es mucho color a la vez.</string>
     <string name="typing_glide_commit_scope_subtitle">La barra de sugerencias, la palabra sobre su dedo o las palabras en las teclas</string>
     <string name="typing_glide_commit_scope_title">Donde se muestra el color</string>
-    <string name="typing_glide_drawn_letters_subtitle">Mostrar las letras que marcó tu deslizamiento en la tira, para palabras que el teclado no conoce</string>
+    <string name="typing_glide_drawn_letters_subtitle">Mostrar en la barra de sugerencias las letras recorridas al deslizar el dedo para palabras que el teclado no conoce</string>
     <string name="typing_glide_drawn_letters_title">Ofrecer las letras que dibujaste</string>
     <string name="typing_glide_dwell_info">Un deslizamiento dibuja \"good\" y \"god\" de la misma manera, porque la o es una tecla y tu dedo la cruza una vez. Mantente en la tecla por un momento para indicar que la letra está ahí dos veces. El valor es un múltiplo de tu propia velocidad en ese mismo deslizamiento, no un número de segundos, por lo que funciona igual en un deslizamiento rápido que en uno lento. Un valor bajo acepta una parada corta, pero un deslizamiento cuidadoso que se ralentiza en todas partes escribe las letras dos veces por sí mismo. Un valor alto requiere una parada clara.</string>
     <string name="typing_glide_dwell_subtitle">Cuánto tiempo permanecer en una tecla para escribir la letra dos veces</string>
@@ -16772,7 +16772,7 @@
     <string name="typing_group_corrections_title">Correcciones automáticas</string>
     <string name="typing_group_enter_title">Tecla Intro</string>
     <string name="typing_group_finger_swipes_title">Deslizamientos con varios dedos</string>
-    <string name="typing_group_flicks_title">Flicks</string>
+    <string name="typing_group_flicks_title">Deslizamientos rápidos</string>
     <string name="typing_group_gestures_subtitle">Escritura por deslizamiento, deslizamientos en la barra espaciadora y escritura a mano</string>
     <string name="typing_group_gestures_title">Gestos</string>
     <string name="typing_group_glide_title">Escritura por deslizamiento</string>
@@ -16878,8 +16878,8 @@
     <string name="typing_hw_panel_nav_title">Las teclas de flecha mueven un resaltado</string>
     <string name="typing_hw_physical_layout_info">Android normalmente decide lo que escribe cada tecla de un teclado conectado, según la distribución que elijas en la configuración del teléfono. Si tu distribución no está en esa lista, elígela aquí y el teclado leerá las teclas por sí mismo, con AltGr y las teclas de acento.\n\n      El portugués (Portugal) es la distribución que usa Windows y la que está impresa en los teclados vendidos allí: AltGr+2 es @, AltGr+E es €, AltGr+7, 8, 9 y 0 son { [ ] }.\n\n      Con la opción \"Las teclas de letras siguen la distribución en pantalla\" activada, la distribución en pantalla toma el control en los idiomas que no usan letras latinas.</string>
     <string name="typing_hw_physical_layout_phone">Configurar en el teléfono</string>
-    <string name="typing_hw_physical_layout_subtitle">Lo que est$ impreso en las teclas, si el tel$fono se equivoca</string>
-    <string name="typing_hw_physical_layout_title">Disposici$n del teclado f$sico</string>
+    <string name="typing_hw_physical_layout_subtitle">Lo que está impreso en las teclas, si el teléfono se equivoca</string>
+    <string name="typing_hw_physical_layout_title">Distribución del teclado físico</string>
     <string name="typing_hw_pick_mode_key_capture_body">O presiona una tecla en el teclado conectado. Una tecla con Ctrl, Alt, Shift o Meta funciona, al igual que F1 a F12 e Insert por sí solas.</string>
     <string name="typing_hw_pick_mode_key_clear_action">Sin tecla</string>
     <string name="typing_hw_pick_mode_key_leader_error">%1$s ya abre las herramientas. Elige otra tecla.</string>
@@ -17028,13 +17028,13 @@
     <string name="typing_letter_swipe_select_key_label">Deslizar hacia una tecla</string>
     <string name="typing_letter_swipe_type_words_desc">Un deslizamiento a través de las teclas escribe una palabra</string>
     <string name="typing_letter_swipe_type_words_label">Escribir palabras</string>
-    <string name="typing_lm_strength_info" formatted="false">Mientras escribes una palabra, el modelo de contexto lee la oración hasta el momento y prioriza los candidatos que encajan, de modo que \"por\" da paso a \"comprar\" después de \"quiero\". Esto define cuánto puede priorizar o descartar una palabra. El 100 % es el valor predeterminado, medido en miles de oraciones escritas. Un valor menor confía más en las teclas y los diccionarios, y el 0 % evita que el modelo participe en la clasificación mientras sigue prediciendo la siguiente palabra. Un valor mayor permite que el modelo anule lo que las teclas escribieron con más frecuencia, lo que puede ayudar con errores tipográficos y también puede seleccionar una palabra que no querías.</string>
+    <string name="typing_lm_strength_info" formatted="false">Mientras escribes una palabra, el modelo de contexto lee lo que llevas de la oración y da prioridad a las sugerencias que encajan. Por ejemplo, en inglés, sugiere «buy» (comprar) en vez de «by» (por) después de «want to» (querer). Este ajuste controla cuánto puede subir o bajar una palabra en la lista. El 100 % es el valor predeterminado, medido en miles de oraciones escritas. Un valor menor da más importancia a las teclas y a los diccionarios. Con el 0 %, el modelo no influye en el orden de las sugerencias, pero sigue prediciendo la siguiente palabra. Un valor mayor permite que el modelo corrija con más frecuencia lo que escribiste, lo que puede ayudar si cometes errores al escribir, aunque también puede elegir una palabra que no querías.</string>
     <string name="typing_lm_strength_subtitle">Cuánto influye el modelo de contexto en las palabras ofrecidas para lo que escribes</string>
     <string name="typing_lm_strength_title">Intensidad del modelo de lenguaje</string>
     <string name="typing_magnifier_follows_info">La lupa se sitúa sobre el cursor y se mueve con él a través del texto. Con esto desactivado, la lupa permanece en un solo lugar encima del teclado. Esta configuración está activada de forma predeterminada.</string>
     <string name="typing_magnifier_follows_subtitle">Mantener la lupa sobre el cursor. Si está desactivada, permanece encima del teclado</string>
     <string name="typing_magnifier_follows_title">Seguir el texto</string>
-    <string name="typing_mistype_tolerance_info" formatted="false">Cada toque se lee en función de dónde aterrizó, no solo de la tecla que golpeó, por lo que un toque cerca del borde de una tecla aún puede leerse como la tecla de al lado. Esto establece qué tan generosa es esa lectura. Por encima del 100%, un toque bien dentro de una tecla vecina sigue siendo un desliz probable, lo que se adapta a una escritura rápida o agitada y dedos grandes. Por debajo del 100%, se confía más en la tecla que golpeaste, lo que se adapta a una escritura cuidadosa. Cambia qué palabras ofrece la barra y qué elige el autocorrector. El valor predeterminado es 100%.</string>
+    <string name="typing_mistype_tolerance_info" formatted="false">Cada toque se interpreta según su posición exacta, no solo según la tecla pulsada. Así, un toque cerca del borde de una tecla puede interpretarse como una pulsación de la tecla vecina. Este ajuste determina cuánto margen se admite. Por encima del 100 %, incluso un toque bastante dentro de una tecla vecina puede considerarse un error involuntario, lo que resulta útil al escribir rápido o con dedos grandes. Por debajo del 100 %, se da más importancia a la tecla que pulsaste, lo que favorece la escritura precisa. Esto cambia las palabras que aparecen en la barra de sugerencias y las que el autocorrector elige. El valor predeterminado es 100 %.</string>
     <string name="typing_mistype_tolerance_subtitle">Qué tan lejos dentro de una tecla vecina puede caer un toque y aun así contar como un error</string>
     <string name="typing_mistype_tolerance_title">Tolerancia a errores de escritura</string>
     <string name="typing_modifier_drag_info">Arrastra desde Mayús hasta una letra y suelta para escribir la mayúscula. Desde Ctrl, Alt o Meta hasta una tecla para enviar un atajo, como Ctrl+C. Desactiva esta opción si estos arrastres interfieren con tus propios gestos. Tocar Mayús, pulsar dos veces para bloquear mayús y mantener pulsado para escribir mayúsculas con otro dedo siguen funcionando.</string>
@@ -17145,7 +17145,7 @@
     <string name="typing_otp_code_fields_info">Un cuadro de código suele solicitar un teclado numérico o se denomina \"OTP\", \"PIN\" o \"código de verificación\". Con esto activado, el chip aparece allí y en ningún otro lugar. Algunas aplicaciones no dan ninguna de estas opciones a su cuadro de código y el chip no puede encontrarlo; déjalo desactivado y se ofrecerá un código en cualquier campo mientras siga siendo válido.</string>
     <string name="typing_otp_code_fields_subtitle">Mostrar el chip solo donde la aplicación solicita un código, en lugar de en todos los campos</string>
     <string name="typing_otp_code_fields_title">Solo en cuadros de código</string>
-    <string name="typing_otp_dismiss_info">Un código usado no tiene por qué permanecer en la sombra. Después de que el chip escribe el código, el teclado descarta la notificación de la que provino. Esto utiliza el mismo acceso a notificaciones. Algunas aplicaciones vuelven a publicar su código después de descartarlo; desactiva esto si te molesta.</string>
+    <string name="typing_otp_dismiss_info">No es necesario que un código usado permanezca en el panel de notificaciones. Cuando el botón inserta el código, el teclado descarta la notificación de la que procede. Utiliza el mismo acceso a notificaciones. Algunas aplicaciones vuelven a mostrar el código después de descartarlo; desactiva esta opción si te molesta.</string>
     <string name="typing_otp_dismiss_subtitle">Descartar la notificación del código después de que el chip lo escriba</string>
     <string name="typing_otp_dismiss_title">Borrar la notificación</string>
     <string name="typing_otp_expiry_info">Cuánto tiempo se ofrece en la barra un código de un solo uso de un mensaje. Un código más antiguo deja de ofrecerse porque la mayoría de los códigos dejan de funcionar después de unos minutos. El valor predeterminado es 3 minutos.</string>
@@ -17448,7 +17448,7 @@
     <string name="typing_space_swipe_cursor_desc">Mueve el cursor a través del texto</string>
     <string name="typing_space_swipe_distance_info">Una pulsación en la barra espaciadora escribe un espacio hasta que el dedo se ha movido esta distancia lateralmente. Auméntalo si tu pulgar se desliza un poco de camino a un espacio y cambia el idioma o mueve el cursor cuando querías un espacio. Redúcelo para un deslizamiento más corto y rápido. Esta configuración es de 12 dp por defecto.</string>
     <string name="typing_space_swipe_distance_subtitle">Qué tan lejos te deslizas en la barra espaciadora antes de que cuente como un deslizamiento</string>
-    <string name="typing_space_swipe_distance_title">Distancia de deslizarse por el espacio</string>
+    <string name="typing_space_swipe_distance_title">Distancia de deslizamiento en la barra espaciadora</string>
     <string name="typing_space_swipe_down_hide_info">Desliza hacia abajo en la barra espaciadora para cerrar el teclado. Este ajuste está desactivado por defecto, por lo que un deslizamiento accidental hacia abajo nunca cierra el teclado. Cuando el panel táctil del cursor 2D está activado, un deslizamiento hacia abajo mueve el cursor en su lugar. El panel táctil tiene prioridad.</string>
     <string name="typing_space_swipe_down_hide_subtitle">Deslizar hacia abajo en la barra espaciadora cierra el teclado</string>
     <string name="typing_space_swipe_down_hide_title">Desliza hacia abajo para ocultar el teclado</string>
@@ -18223,7 +18223,7 @@
     <string name="voice_moonshine_model_info">Moonshine Tiny es un pequeño modelo de reconocimiento de voz en inglés que se ejecuta en este teléfono. Está diseñado para frases cortas en dispositivos pequeños: solo lee tanto audio como hayas dicho, por lo que una frase corta es rápida. Una frase se transcribe una vez que te detienes y puede durar hasta 30 segundos. Mientras se utiliza un diseño en otro idioma, el dictado utiliza el reconocedor del sistema. El modelo se descarga de Hugging Face una vez y, después de eso, ningún audio sale del teléfono.</string>
     <string name="voice_offline_engine_auto">Automático</string>
     <string name="voice_offline_engine_info">El motor que dicta en lugar de un servidor de transcripción o Gemini cuando no hay conexión, con Usar modelos en el dispositivo sin conexión activado en Ahorro de datos, y en incógnito con Mantener en el teléfono en incógnito activado.\n\n      Automático toma el primer modelo descargado que conoce el idioma: Whistle, luego los otros motores y después Whisper. Si seleccionas un motor y no conoce el idioma, Automático elegirá uno.\n\n      Selecciona un motor aquí y también tomará el relevo del reconocedor del teléfono cuando no haya conexión.</string>
-    <string name="voice_offline_engine_subtitle">Toma el control cuando sus palabras no pueden, o no deben, salir del tel$fono</string>
+    <string name="voice_offline_engine_subtitle">Se encarga del dictado cuando tus palabras no pueden o no deben salir del teléfono</string>
     <string name="voice_offline_engine_title">Motor en el dispositivo como alternativa</string>
     <string name="voice_offline_engine_unused_subtitle">No se está usando: activa «Mantener en el teléfono en incógnito» aquí o «Usar modelos locales sin conexión» en «Ahorro de datos»</string>
     <string name="voice_offline_group">Transcripción sin conexión</string>
