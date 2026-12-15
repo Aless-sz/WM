@@ -14,3 +14,11 @@ Fecha: 15 de diciembre de 2026. Referencia `Main-WM` `032f21adecb0656ed08fa1bbfe
 2. Con un panel de prueba equivalente y sin leer el portapapeles real, capturar Apariencia y Panel del portapapeles. Comparar fondo, encabezado, tarjetas, filas y la tecla de texto. No restaurar ni sobrescribir el panel del usuario.
 3. Comparar el aviso con dos instalaciones desechables que hayan seguido la misma secuencia de versiones y firma **dentro de cada paquete**; comprobar también Acerca de → Qué cambió en 0.6.9 en instalación limpia.
 4. Confirmar instalación y comparación en un equipo o emulador antes de publicar otra APK. Esta revisión comprobó código y capturas aportadas, no una instalación nueva.
+
+## Prueba de actualización 0.6.9 (510 → 520)
+
+[CI 49601962234](https://github.com/Aless-sz/WM/actions/runs/49601962234/job/152747434229): `assembleIntlDebug` compiló correctamente. Coinciden el identificador `com.wasimaster.wmkeyboard.es` y la versión visible `0.6.9`; los códigos de las APK son 510 y 520. La compilación contiene el recurso español de Novedades. La comparación manual del registro de `apksigner` constató certificados distintos:
+- 510 (artefacto 16905495349): `9221cfa401eee63e8b9b1e1a9eb39d2fe16e8d7524aebffa4e62f46f227a14fd`.
+- 520 (candidata temporal): `5138a18a5a172358b85bf2553764efff270a0cd6941b6a89caf9fe1902cff0ad`.
+
+El paso terminó en error: el formato observado empieza con `V2 Signer:`, que no reconoce el patrón original `Signer #n`. Una nueva prueba automatizada debe corregir ese parser; aun así, los certificados impresos y verificados son inequívocamente distintos. No se ejecutó instalación en Android ni se publicó la candidata. Buscar una clave original bajo custodia autorizada antes de reintentar. Si no existe, planear por separado una migración respaldada y una firma estable, con autorización. No desinstalar la versión instalada.
