@@ -1376,7 +1376,7 @@
     <string name="ime_dynsticker_font_own">Propia</string>
     <string name="ime_dynsticker_font_script">Manuscrita</string>
     <string name="ime_dynsticker_font_serif">Con serifa</string>
-    <string name="ime_dynsticker_pack_name">Stickers de texto</string>
+    <string name="ime_dynsticker_pack_name">Pegatinas de texto</string>
     <string name="ime_dynsticker_photo">foto</string>
     <string name="ime_dynsticker_photo_change">Cambiar %1$s</string>
     <string name="ime_dynsticker_photo_pick">Elige un %1$s</string>
