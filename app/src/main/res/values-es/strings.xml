@@ -609,7 +609,7 @@
     <string name="animations_wobble_label">Oscilación</string>
     <string name="animations_zoom_label">Zoom</string>
     <string name="animations_zoom_pop_label">Zoom emergente</string>
-    <string name="app_name">Teclado WM</string>
+    <string name="app_name">WM Keyboard ES</string>
     <string name="app_shortcuts_home_add_subtitle">Elige una herramienta y confirma dónde la coloca tu lanzador</string>
     <string name="app_shortcuts_home_add_title">Añadir una herramienta a la pantalla de inicio</string>
     <string name="app_shortcuts_home_group">Pantalla de inicio</string>
