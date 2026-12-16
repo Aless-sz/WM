@@ -1,4 +1,4 @@
-name: WM ES 520 unsigned release
+name: WM ES 520 ARM64 validation
 on:
   push:
     branches: [qa/wm-es-520-release-lux]
@@ -23,8 +23,22 @@ jobs:
           java-version: '21'
       - name: Resolve Gradle configuration
         run: ./gradlew help --no-daemon --stacktrace
+      - name: Set code 520 only for this isolated ARM64 build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/build.gradle.kts")
+          src = p.read_text(encoding="utf-8")
+          original = "output.versionCode.set(baseVersionCode * 10 + (abi?.let(abiDigits::getValue) ?: 0))"
+          assert src.count(original) == 1, "Unexpected version-code rule"
+          replacement = "output.versionCode.set(if (baseVersionCode == 52 && singleAbi == \"arm64-v8a\") 520 else baseVersionCode * 10 + (abi?.let(abiDigits::getValue) ?: 0))"
+          p.write_text(src.replace(original, replacement), encoding="utf-8")
+          PY
+          git diff --check
       - name: Build unsigned ARM64 release
-        run: ./gradlew :app:assembleIntlRelease --stacktrace
+        run: ./gradlew :app:assembleIntlRelease -Pwmkb.abi=arm64-v8a --stacktrace
       - name: Inspect APK
         shell: bash
         run: |
@@ -36,13 +50,13 @@ jobs:
           "$aapt" dump badging "$apk" > apk-info.txt
           grep -F "name='com.wasimaster.wmkeyboard.es' versionCode='520' versionName='0.6.9'" apk-info.txt
           grep -Fx "native-code: 'arm64-v8a'" apk-info.txt
-          mkdir -p deliverable
-          cp "$apk" deliverable/WM-ES-0.6.9-520-arm64-unsigned.apk
-          cp apk-info.txt deliverable/
-          (cd deliverable && sha256sum *.apk > SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: WM-ES-520-unsigned
-          path: deliverable/
-          retention-days: 7
-          if-no-files-found: error
+          test "$(unzip -Z1 "$apk" | awk -F/ '$1=="lib" && NF>2 { print $2 }' | sort -u)" = arm64-v8a
+          apksigner="${aapt%/*}/apksigner"
+          if "$apksigner" verify "$apk"; then
+            echo 'Unexpected signed APK' >&2
+            exit 1
+          fi
+          zipalign="${aapt%/*}/zipalign"
+          "$zipalign" -c -P 16 4 "$apk"
+          sha256sum "$apk"
+          echo 'No APK is uploaded from this public validation run.'
