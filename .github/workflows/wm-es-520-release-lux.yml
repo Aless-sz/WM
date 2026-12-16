@@ -1,0 +1,48 @@
+name: WM ES 520 unsigned release
+on:
+  push:
+    branches: [qa/wm-es-520-release-lux]
+    paths: ['.github/workflows/wm-es-520-release-lux.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      WMKB_ENABLE_PLAY_STORE: 'false'
+      WMKB_ENABLE_GMS: 'false'
+      GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx7g -Dorg.gradle.daemon=false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Resolve Gradle configuration
+        run: ./gradlew help --no-daemon --stacktrace
+      - name: Build unsigned ARM64 release
+        run: ./gradlew :app:assembleIntlRelease --stacktrace
+      - name: Inspect APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find app/build/outputs/apk/intl/release -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > apk-info.txt
+          grep -F "name='com.wasimaster.wmkeyboard.es' versionCode='520' versionName='0.6.9'" apk-info.txt
+          grep -Fx "native-code: 'arm64-v8a'" apk-info.txt
+          mkdir -p deliverable
+          cp "$apk" deliverable/WM-ES-0.6.9-520-arm64-unsigned.apk
+          cp apk-info.txt deliverable/
+          (cd deliverable && sha256sum *.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WM-ES-520-unsigned
+          path: deliverable/
+          retention-days: 7
+          if-no-files-found: error
