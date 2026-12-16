@@ -59,4 +59,39 @@ jobs:
           zipalign="${aapt%/*}/zipalign"
           "$zipalign" -c -P 16 4 "$apk"
           sha256sum "$apk"
-          echo 'No APK is uploaded from this public validation run.'
+          mkdir -p sealed
+          cat > transfer.pem <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEOzCCAqOgAwIBAgIUWzd3xIsDr0KYjnzEDfZA+Looo/cwDQYJKoZIhvcNAQEL
+          BQAwLTErMCkGA1UEAwwiV00gRVMgNTIwIHRlbXBvcmFyeSBidWlsZCB0cmFuc2Zl
+          cjAeFw0yNjEyMTYwMTM1NTVaFw0yNjEyMTkwMTM1NTVaMC0xKzApBgNVBAMMIldN
+          IEVTIDUyMCB0ZW1wb3JhcnkgYnVpbGQgdHJhbnNmZXIwggGiMA0GCSqGSIb3DQEB
+          AQUAA4IBjwAwggGKAoIBgQCM61tgs0chPpKy6fsrB/xumziVV+89wq3jmU/2L+BV
+          /Z0/SDfN+HacjxT8plHIuBzD+4ICApyqS7nrfS6ugJNaXSWw/crOgbGvOxgIPwmL
+          +X7C5hykDuRndZbF8FUiKM3EC7p3l7wvQXdDNgJxgxAKz+sQMcyIhhK4SF6tkV3D
+          KjMWkIqVwQYFmac8T7o5wrN8mC0LmG3u1NvU3H/lHbjwQZiy5lx2F2iYCn1hpHV1
+          dIJ3/l2a+60a5I6HrATglOuNwPu8XBXLfA4+peFqXHYWWGrJALqXPm3dRVDRvxjz
+          4UnifBiAAvmo0runQ1b1d2vsfmCE7X1GF6YqrTQVnCb+465QVDsSE3ozuDcvXe0u
+          muY7GxouR1p9TO8FF9XyTKyJ1GeG4G0IIgocI1graijAV5SZa0a2RQcJe18bZzIq
+          EOuOvwGfaCQd/XMoqjPels18rJ/ef+oy3JZSLTZ4zWu95NsopAZL0DKoX84An8uY
+          QUO4ibWJfwpoO8WwAjl6lykCAwEAAaNTMFEwHQYDVR0OBBYEFB3pwnBHpQ8KtIWo
+          6Vkv7pBXqPZZMB8GA1UdIwQYMBaAFB3pwnBHpQ8KtIWo6Vkv7pBXqPZZMA8GA1Ud
+          EwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAALfP2vJDyCUGWQ2h3osv2zc
+          4HDjBA3sgzy3/4h4g4Z7SFe8/lLFIldIHWzbMXXPJtt2E81F37Pu6wmgXM3z3cxz
+          bcr8HKeJapDgrQEelmfVmtIOsubMWeGiiH26QIP5jMLT5YalXwIm1EAaRf+dOPpD
+          ht54tQbsRI62OhHzdKsTfMBbXAw6PYR7bxrF/x0lBdOtNDvEJxt9BpfsIWfj+vWh
+          aSWWrfs5uAoJebU3bxcnoxmWqmD4KUB+J59ID4U/XTl8+8ES1Pn3umuzDO1NPsSP
+          QaY7Xf0MGbXhf0gdTXDRWSA62lVfNBFpOEAAexXDNq/8mvRfN5G6cybqfYcMfPG7
+          xCOYJEJPXSEzjcPu6Mrc/gh0aeBsa5PUcwTZVaLAoXGWN7YU3IKSA9ezfDZOQSFI
+          eSTfA7iDH0io0h0G9uceTEvvUgs3BLIjgUS+OpbATuWkYo9+xKTInwgaNqZqGApS
+          ZW/kVDrLfsM7pkjlR66nqwRMrwgvlODxcArS+7VmGQ==
+          -----END CERTIFICATE-----
+          PEM
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$apk" -out sealed/wm-es-520-arm64.apk.cms transfer.pem
+          echo 'Only encrypted ciphertext leaves this runner.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wm-es-520-sealed-transfer
+          path: sealed/wm-es-520-arm64.apk.cms
+          retention-days: 1
+          if-no-files-found: error
