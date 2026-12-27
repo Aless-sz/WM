@@ -1,0 +1,60 @@
+name: WM-Testing media EQ
+
+on:
+  push:
+    branches: [WM-Testing]
+    paths:
+      - '.github/workflows/wm-testing-media-eq.yml'
+      - 'app/**'
+      - 'core/content/**'
+      - 'feature/ime/**'
+      - 'gradle/**'
+      - 'gradle.properties'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wm-testing-media-eq
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/WM-Testing'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      WMKB_ENABLE_PLAY_STORE: 'false'
+      WMKB_ENABLE_GMS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - name: SDK for the QA build
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
+      - name: Test the media EQ model
+        run: ./gradlew :core:content:testDebugUnitTest --tests 'com.wasimaster.wmkeyboard.core.media.eq.MediaEqProfileTest' -Pwmkb.skipBenchmarks=true --stacktrace
+      - name: Assemble the explicit side-by-side test build
+        run: ./gradlew :app:assembleIntlDebug -Pwmkb.skipBenchmarks=true -Pwmkb.mediaEqSideBySide=true --stacktrace
+      - name: Verify APK identity, Spanish resources, ARM64 and signature
+        run: |
+          shopt -s nullglob
+          artifacts=(app/build/outputs/apk/intl/debug/*.apk)
+          test "${#artifacts[@]}" -gt 0
+          verified=0
+          for apk in "${artifacts[@]}"; do
+            badging="$( "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" )"
+            grep -F "package: name='com.wasimaster.wmkeyboard.eqtest'" <<< "$badging"
+            grep -F 'application-label-es' <<< "$badging"
+            if grep -Fq "'arm64-v8a'" <<< "$badging"; then
+              "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+              verified=1
+            fi
+          done
+          test "$verified" -eq 1

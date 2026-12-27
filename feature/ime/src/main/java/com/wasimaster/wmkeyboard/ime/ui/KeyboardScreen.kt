@@ -18505,21 +18505,16 @@ private fun KeyboardBody(
                         onQueryTap = onMediaQueryTap,
                     )
                 }
-                PanelMode.MEDIA_CONTROL -> FullBleedTool(
-                    state,
-                    title = stringResource(R.string.ime_tool_media_control),
+                PanelMode.MEDIA_CONTROL -> MediaControlWithEq(
+                    state = state,
                     onClose = { onPanelChange(PanelMode.MEDIA_CONTROL) },
-                ) {
-                    MediaControlPanel(
-                        state = state,
-                        onPlayPause = onMediaPlayPause,
-                        onNext = onMediaNext,
-                        onPrevious = onMediaPrevious,
-                        onSeek = onMediaSeek,
-                        onRequestAccess = onMediaAccessRequest,
-                        onResume = onMediaResume,
-                    )
-                }
+                    onPlayPause = onMediaPlayPause,
+                    onNext = onMediaNext,
+                    onPrevious = onMediaPrevious,
+                    onSeek = onMediaSeek,
+                    onRequestAccess = onMediaAccessRequest,
+                    onResume = onMediaResume,
+                )
                 // A paired computer (#285). While its keys are typing there, or
                 // into the address box, the panel collapses over the key rows
                 // the way the chat composer's does — and keeps enough height

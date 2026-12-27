@@ -291,6 +291,8 @@ android {
     }
 
     defaultConfig {
+        manifestPlaceholders["wmEqAppLabel"] = "@string/app_name"
+        manifestPlaceholders["wmEqImeLabel"] = "@string/ime_name"
         applicationId = "com.wasimaster.wmkeyboard"
         minSdk = 24
         targetSdk = 36
@@ -419,6 +421,11 @@ android {
 
     buildTypes {
         debug {
+            if (providers.gradleProperty("wmkb.mediaEqSideBySide").orNull == "true") {
+                applicationIdSuffix = ".eqtest"
+                manifestPlaceholders["wmEqAppLabel"] = "@string/wm_eq_test_app_name"
+                manifestPlaceholders["wmEqImeLabel"] = "@string/wm_eq_test_app_name"
+            }
             ndk {
                 if (!splitApks) abiFilters += setOf("arm64-v8a")
             }

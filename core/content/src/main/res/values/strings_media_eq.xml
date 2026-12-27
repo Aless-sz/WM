@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wm_eq_title">Media equalizer</string>
+    <string name="wm_eq_notification">Listening for compatible music sessions</string>
+    <string name="wm_eq_android">Requires Android 9 or later.</string>
+    <string name="wm_eq_off">Equalizer off.</string>
+    <string name="wm_eq_starting">Starting equalizer…</string>
+    <string name="wm_eq_waiting">Waiting for a compatible session. Start a new track or reopen the player.</string>
+    <string name="wm_eq_attached">Effect attached to a compatible session.</string>
+    <string name="wm_eq_unavailable">The player or device did not accept the effect.</string>
+    <string name="wm_eq_start_failed">Could not start the equalizer.</string>
+    <string name="wm_eq_settings">Equalizer settings</string>
+    <string name="wm_eq_start">Enable</string>
+    <string name="wm_eq_stop">Disable</string>
+    <string name="wm_eq_flat">Flat</string>
+    <string name="wm_eq_bass">Bass</string>
+    <string name="wm_eq_soft">Soft</string>
+    <string name="wm_eq_lows">Bass</string>
+    <string name="wm_eq_mids">Mids</string>
+    <string name="wm_eq_highs">Treble</string>
+    <string name="wm_eq_db">%1$d dB</string>
+    <string name="wm_eq_custom">Custom bands: up to 5, 40–16,000 Hz, −6 to +6 dB.</string>
+    <string name="wm_eq_hz">Frequency (Hz)</string>
+    <string name="wm_eq_gain">Gain (dB)</string>
+    <string name="wm_eq_add">Add band</string>
+    <string name="wm_eq_save">Save band</string>
+    <string name="wm_eq_remove">Remove band</string>
+    <string name="wm_eq_test_app_name">WM Keyboard EQ Test</string>
+</resources>

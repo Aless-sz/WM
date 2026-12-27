@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wm_eq_title">Ecualizador multimedia</string>
+    <string name="wm_eq_notification">En espera de sesiones de música compatibles</string>
+    <string name="wm_eq_android">Requiere Android 9 o posterior.</string>
+    <string name="wm_eq_off">Ecualizador desactivado.</string>
+    <string name="wm_eq_starting">Iniciando el ecualizador…</string>
+    <string name="wm_eq_waiting">En espera de una sesión compatible. Inicia una pista nueva o vuelve a abrir el reproductor.</string>
+    <string name="wm_eq_attached">Efecto conectado a una sesión compatible.</string>
+    <string name="wm_eq_unavailable">El reproductor o el dispositivo no aceptaron el efecto.</string>
+    <string name="wm_eq_start_failed">No se pudo iniciar el ecualizador.</string>
+    <string name="wm_eq_settings">Ajustes del ecualizador</string>
+    <string name="wm_eq_start">Activar</string>
+    <string name="wm_eq_stop">Desactivar</string>
+    <string name="wm_eq_flat">Plano</string>
+    <string name="wm_eq_bass">Graves</string>
+    <string name="wm_eq_soft">Suave</string>
+    <string name="wm_eq_lows">Graves</string>
+    <string name="wm_eq_mids">Medios</string>
+    <string name="wm_eq_highs">Agudos</string>
+    <string name="wm_eq_db">%1$d dB</string>
+    <string name="wm_eq_custom">Bandas personalizadas: hasta 5, de 40 a 16.000 Hz y de −6 a +6 dB.</string>
+    <string name="wm_eq_hz">Frecuencia (Hz)</string>
+    <string name="wm_eq_gain">Ganancia (dB)</string>
+    <string name="wm_eq_add">Agregar banda</string>
+    <string name="wm_eq_save">Guardar banda</string>
+    <string name="wm_eq_remove">Quitar banda</string>
+    <string name="wm_eq_test_app_name">WM Keyboard · Prueba EQ</string>
+</resources>

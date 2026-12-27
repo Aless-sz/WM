@@ -45,6 +45,8 @@ import com.wasimaster.wmkeyboard.app.SettingsRowIcons
 import com.wasimaster.wmkeyboard.app.StateBanner
 import com.wasimaster.wmkeyboard.app.WmRow
 import com.wasimaster.wmkeyboard.common.R as CommonR
+import com.wasimaster.wmkeyboard.core.media.eq.MediaEqControls
+import com.wasimaster.wmkeyboard.content.R as ContentR
 import com.wasimaster.wmkeyboard.core.settings.DefaultMusicApps
 import com.wasimaster.wmkeyboard.core.settings.SettingsRepository
 import com.wasimaster.wmkeyboard.core.settings.ToolbarTool
@@ -169,6 +171,16 @@ internal fun MusicAppsScreen(repository: SettingsRepository, settings: LiveSetti
                 if (!mediaToolOn) repository.setToolEnabled(ToolbarTool.MEDIA_CONTROL, true)
                 repository.setMediaPinWhilePlaying(true)
             }
+        }
+    }
+
+    SettingsGroup(stringResource(ContentR.string.wm_eq_title)) {
+        item {
+            MediaEqControls(
+                accent = MaterialTheme.colorScheme.primary,
+                textColor = MaterialTheme.colorScheme.onSurface,
+                advanced = true,
+            )
         }
     }
 

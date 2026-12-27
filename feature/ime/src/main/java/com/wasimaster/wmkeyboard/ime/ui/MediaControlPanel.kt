@@ -2,6 +2,8 @@ package com.wasimaster.wmkeyboard.ime.ui
 
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,6 +11,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +38,8 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PlayArrow
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SkipNext
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SkipPrevious
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tune
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -46,6 +52,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +71,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.wasimaster.wmkeyboard.app.MainActivityContract
+import com.wasimaster.wmkeyboard.content.R as ContentR
+import com.wasimaster.wmkeyboard.core.media.eq.MediaEqControls
 import com.wasimaster.wmkeyboard.core.media.MediaSnapshot
 import com.wasimaster.wmkeyboard.core.media.hasNotificationAccess
 import com.wasimaster.wmkeyboard.ime.FocusRegion
@@ -72,6 +82,53 @@ import com.wasimaster.wmkeyboard.ime.PanelMode
 import com.wasimaster.wmkeyboard.ime.R
 import kotlinx.coroutines.delay
 import com.wasimaster.wmkeyboard.core.ui.DisabledReason
+
+/** The EQ is an optional view of the media tool, not part of the keyboard's lifetime. */
+@Composable
+internal fun MediaControlWithEq(
+    state: KeyboardUiState,
+    onClose: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onRequestAccess: () -> Unit,
+    onResume: () -> Unit,
+) {
+    val kb = LocalKbTheme.current
+    val context = LocalContext.current
+    var equalizerOpen by rememberSaveable { mutableStateOf(false) }
+    FullBleedTool(
+        state,
+        title = stringResource(R.string.ime_tool_media_control),
+        onClose = onClose,
+        headerActions = {
+            IconButton(onClick = { equalizerOpen = !equalizerOpen }) {
+                Icon(Icons.Outlined.Tune, stringResource(ContentR.string.wm_eq_title),
+                    tint = if (equalizerOpen) kb.accent else kb.secondaryText)
+            }
+        },
+    ) {
+        AnimatedContent(
+            targetState = equalizerOpen,
+            transitionSpec = {
+                if (kb.motion.any) fadeIn(tween(160)) togetherWith fadeOut(tween(100))
+                else EnterTransition.None togetherWith ExitTransition.None
+            },
+            label = "mediaEqualizer",
+        ) { open ->
+            if (open) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+                    MediaEqControls(accent = kb.accent, textColor = kb.secondaryText, advanced = false) {
+                        context.startActivity(MainActivityContract.intent(context, "musicapps"))
+                    }
+                }
+            } else {
+                MediaControlPanel(state, onPlayPause, onNext, onPrevious, onSeek, onRequestAccess, onResume)
+            }
+        }
+    }
+}
 
 /**
  * Media-control tool: album art, track metadata, a seek bar and the play /

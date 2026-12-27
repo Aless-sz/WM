@@ -1,0 +1,38 @@
+package com.wasimaster.wmkeyboard.core.media.eq
+
+data class MediaEqBand(val hz: Int, val db: Int)
+
+enum class MediaEqPreset(val gains: List<Int>) {
+    FLAT(listOf(0, 0, 0)), BASS(listOf(3, 0, -1)), SOFT(listOf(1, 0, -3)),
+}
+
+object MediaEqProfile {
+    const val MAX_CUSTOM = 5
+    const val MIN_HZ = 40
+    const val MAX_HZ = 16000
+    const val MAX_DB = 6
+    val quickFrequencies = listOf(160, 1800, 8000)
+    val flat = quickFrequencies.map { MediaEqBand(it, 0) }
+
+    fun normalize(bands: List<MediaEqBand>): List<MediaEqBand> {
+        val quick = quickFrequencies.map { hz ->
+            MediaEqBand(hz, (bands.lastOrNull { it.hz == hz }?.db ?: 0).coerceIn(-MAX_DB, MAX_DB))
+        }
+        val extra = bands.filter { it.hz in MIN_HZ..MAX_HZ && it.hz !in quickFrequencies }
+            .distinctBy { it.hz }.take(MAX_CUSTOM).map { it.copy(db = it.db.coerceIn(-MAX_DB, MAX_DB)) }
+        return (quick + extra).sortedBy { it.hz }
+    }
+
+    fun preset(preset: MediaEqPreset): List<MediaEqBand> =
+        quickFrequencies.zip(preset.gains).map { (hz, db) -> MediaEqBand(hz, db) }
+
+    fun encode(bands: List<MediaEqBand>): String = normalize(bands).joinToString(";") { "${it.hz}:${it.db}" }
+
+    fun decode(raw: String?): List<MediaEqBand> = normalize(raw.orEmpty().take(160).split(';').mapNotNull {
+        val parts = it.split(':')
+        if (parts.size != 2) return@mapNotNull null
+        MediaEqBand(parts[0].toIntOrNull() ?: return@mapNotNull null, parts[1].toIntOrNull() ?: return@mapNotNull null)
+    })
+
+    fun headroom(bands: List<MediaEqBand>): Float = -normalize(bands).maxOf { it.db }.coerceAtLeast(0).toFloat()
+}
