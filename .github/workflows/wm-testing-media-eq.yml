@@ -22,7 +22,7 @@ concurrency:
 jobs:
   verify:
     if: github.ref == 'refs/heads/WM-Testing'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       WMKB_ENABLE_PLAY_STORE: 'false'
@@ -37,7 +37,10 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
       - name: SDK for the QA build
-        run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" 'platforms;android-37.0' 'build-tools;36.0.0'
       - name: Test the media EQ model
         run: ./gradlew :core:content:testDebugUnitTest --tests 'com.wasimaster.wmkeyboard.core.media.eq.MediaEqProfileTest' -Pwmkb.skipBenchmarks=true --stacktrace
       - name: Assemble the explicit side-by-side test build
