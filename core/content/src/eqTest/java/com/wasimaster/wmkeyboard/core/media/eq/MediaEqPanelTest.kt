@@ -2,6 +2,8 @@ package com.wasimaster.wmkeyboard.core.media.eq
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -117,15 +119,71 @@ class MediaEqPanelTest {
         }
     }
 
+    @Test fun graphRecomputesHitTargetsWhenKeyboardNarrows() {
+        val width = mutableStateOf(380.dp)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.size(width.value, 298.dp)) {
+                    MediaEqKeyboard(Color.Cyan, Color.White, Color.DarkGray, false, true)
+                }
+            }
+        }
+        fun drag(hz: Int) {
+            val top = compose.onNodeWithText("+").fetchSemanticsNode().boundsInRoot.bottom
+            val bottom = compose.onNodeWithText("160 Hz").fetchSemanticsNode().boundsInRoot.top
+            val x = with(compose.density) { 25.dp.toPx() + (width.value - 50.dp).toPx() * MediaEqProfile.position(hz) }
+            val y = (top + bottom) / 2
+            compose.onRoot().performTouchInput { swipe(Offset(x, y), Offset(x, y - 25f), 240) }
+        }
+        drag(160)
+        compose.runOnIdle {
+            check(MediaEqState.bands.value.first().db > 0)
+            width.value = 260.dp
+        }
+        compose.waitForIdle()
+        drag(8000)
+        compose.runOnIdle {
+            val bands = MediaEqState.bands.value
+            assertEquals(0, bands.single { it.hz == 1800 }.db)
+            check(bands.single { it.hz == 8000 }.db > 0)
+        }
+    }
+
+    @Test fun keyboardCannotOverwriteOrRemoveABandChangedInSettings() {
+        val context = RuntimeEnvironment.getApplication()
+        MediaEqState.update(context, MediaEqProfile.flat + MediaEqBand(500, 0))
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.size(260.dp, 244.dp)) {
+                    MediaEqKeyboard(Color.Cyan, Color.White, Color.DarkGray, false, false)
+                }
+            }
+        }
+        compose.onNodeWithText("500 Hz").performScrollTo().performClick()
+        compose.onNodeWithText("+").performClick()
+        compose.runOnIdle { MediaEqState.update(context, MediaEqProfile.flat + MediaEqBand(500, -3)) }
+        compose.onNodeWithText("Esta banda cambió. Cierra y vuelve a abrir el editor.").assertExists()
+        compose.onNodeWithText("Guardar").assertIsNotEnabled()
+        compose.onNodeWithText("Quitar").assertIsNotEnabled()
+        compose.onNodeWithText("Volver").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(-3, MediaEqState.bands.value.single { it.hz == 500 }.db) }
+    }
+
     // Robolectric #8460: explicit width/height qualifiers make text-field dialogs fail to idle.
     @Config(sdk = [34], qualifiers = "es-rCL")
     @Test fun settingsExplainEmptyAndAcceptNeutralFrequency() {
         compose.setContent {
-            MaterialTheme { MediaEqControls(Color.Blue, Color.Black, advanced = true) }
+            MaterialTheme {
+                // In WM the settings group lives inside a scrolling screen. The
+                // add button moves down a row as soon as 500 Hz is committed.
+                Box(Modifier.verticalScroll(rememberScrollState())) {
+                    MediaEqControls(Color.Blue, Color.Black, advanced = true)
+                }
+            }
         }
         val addButton = hasText("Agregar banda") and hasClickAction()
         val dialogAdd = addButton and hasAnyAncestor(isDialog())
-        compose.onNode(addButton).assertIsEnabled().performClick()
+        compose.onNode(addButton).performScrollTo().assertIsEnabled().performClick()
         compose.onNode(dialogAdd).assertIsNotEnabled()
         compose.onNodeWithText("Falta la frecuencia.").assertExists()
         compose.onNodeWithText("Ejemplo: 500 Hz").assertExists()
@@ -133,21 +191,21 @@ class MediaEqPanelTest {
         compose.onNode(dialogAdd).assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(0, MediaEqState.bands.value.single { it.hz == 500 }.db) }
 
-        compose.onNode(addButton).performClick()
+        compose.onNode(addButton).performScrollTo().performClick()
         compose.onNodeWithText("Ejemplo: 60 Hz").assertExists()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("500")
         compose.onNodeWithText("Esta frecuencia ya existe.").assertExists()
         compose.onNode(dialogAdd).assertIsNotEnabled()
         compose.onNodeWithText("Volver").performClick()
 
-        compose.onNodeWithText("160 Hz").performClick()
+        compose.onNodeWithText("160 Hz").performScrollTo().performClick()
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(1)
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("-2")
         compose.onNodeWithText("Quitar banda").assertDoesNotExist()
         compose.onNodeWithText("Guardar banda").assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(-2, MediaEqState.bands.value.single { it.hz == 160 }.db) }
 
-        compose.onNodeWithText("160 Hz").performClick()
+        compose.onNodeWithText("160 Hz").performScrollTo().performClick()
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("-3")
         compose.runOnIdle {
             val context = RuntimeEnvironment.getApplication()
@@ -162,7 +220,7 @@ class MediaEqPanelTest {
             val context = RuntimeEnvironment.getApplication()
             MediaEqState.update(context, MediaEqState.bands.value + listOf(60, 90, 250, 3500).map { MediaEqBand(it, 0) })
         }
-        compose.onNode(addButton).assertIsNotEnabled()
+        compose.onNode(addButton).performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("Ya hay cinco bandas adicionales.").assertExists()
     }
 

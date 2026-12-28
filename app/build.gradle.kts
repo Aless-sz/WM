@@ -249,6 +249,14 @@ val splitApks = flag("wmkb.splitApks", "WMKB_SPLIT_APKS")
 // is what the update checks compare.
 val abiDigits = linkedMapOf("armeabi-v7a" to 1, "arm64-v8a" to 2)
 val pulsoBuild = providers.gradleProperty("wmkb.pulso").orNull == "true"
+// CI can prepare the same package for signing on a trusted machine. Normal
+// Pulso builds still require the pinned keystore and have no debug fallback.
+val pulsoUnsigned = providers.gradleProperty("wmkb.pulsoUnsigned").orNull == "true"
+require(!pulsoUnsigned || pulsoBuild) { "pulsoUnsigned requires wmkb.pulso=true" }
+// The installable public smoke test has its own ID. A runner's disposable
+// debug certificate must never sign a build intended to upgrade Pulso.
+val pulsoLab = providers.gradleProperty("wmkb.pulsoLab").orNull == "true"
+require(!pulsoLab || (!pulsoBuild && providers.gradleProperty("wmkb.mediaEqSideBySide").orNull != "true"))
 val baseVersionCode = providers.gradleProperty("wmkb.versionCode").get().toInt()
 
 // `-Pwmkb.abi=arm64-v8a`: a release with that ABI's native code alone and that
@@ -411,6 +419,8 @@ android {
         if (pulsoBuild) {
             require(providers.gradleProperty("wmkb.mediaEqSideBySide").orNull != "true")
             require(baseVersionCode >= 52) { "Pulso requires -Pwmkb.versionCode=52 or higher" }
+        }
+        if (pulsoBuild && !pulsoUnsigned) {
             val keyFile = file(providers.environmentVariable("WM_PULSO_STORE").get())
             val passwordFile = file(providers.environmentVariable("WM_PULSO_PASSWORD_FILE").get())
             val secret = passwordFile.readText().trim()
@@ -449,9 +459,14 @@ android {
             if (pulsoBuild) {
                 manifestPlaceholders["wmPulsoPanel"] = "true"
                 applicationIdSuffix = ".eqpulso"
-                signingConfig = signingConfigs.getByName("pulso")
+                signingConfig = if (pulsoUnsigned) null else signingConfigs.getByName("pulso")
                 manifestPlaceholders["wmEqAppLabel"] = "@string/wm_eq_pulso_name"
                 manifestPlaceholders["wmEqImeLabel"] = "@string/wm_eq_pulso_name"
+            } else if (pulsoLab) {
+                manifestPlaceholders["wmPulsoPanel"] = "true"
+                applicationIdSuffix = ".eqpulso.lab"
+                manifestPlaceholders["wmEqAppLabel"] = "@string/wm_eq_pulso_lab_name"
+                manifestPlaceholders["wmEqImeLabel"] = "@string/wm_eq_pulso_lab_name"
             } else if (providers.gradleProperty("wmkb.mediaEqSideBySide").orNull == "true") {
                 applicationIdSuffix = ".eqtest"
                 manifestPlaceholders["wmEqAppLabel"] = "@string/wm_eq_test_app_name"

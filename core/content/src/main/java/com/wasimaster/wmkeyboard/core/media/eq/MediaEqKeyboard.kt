@@ -79,8 +79,13 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
         label = "eqBandEditor",
     ) { edit ->
         if (edit != null) {
-            BandPad(edit.original, bands, accent, ink, surface, onCancel = { editor = null }) { band ->
+            BandPad(edit.original, bands, accent, ink, surface, onCancel = { editor = null }) commit@{ band ->
                 val current = MediaEqState.bands.value
+                if (edit.original != null && edit.original !in current) return@commit
+                if (band != null && MediaEqProfile.validate(
+                        band.hz.toString(), band.db.toString(), current, edit.original?.hz,
+                    ) != null
+                ) return@commit
                 update(current.filterNot { it.hz == edit.original?.hz } + listOfNotNull(band))
                 editor = null
             }
@@ -193,6 +198,7 @@ private fun BandPad(
 ) {
     var hz by remember(original) { mutableStateOf(original?.hz?.toString().orEmpty()) }
     var db by remember(original) { mutableStateOf(original?.db ?: 0) }
+    val changedElsewhere = original != null && original !in bands
     val error = MediaEqProfile.validate(hz, db.toString(), bands, original?.hz)
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -202,7 +208,11 @@ private fun BandPad(
             Text(stringResource(R.string.wm_eq_db, db), color = ink)
             PadKey("+", accent, surface, enabled = db < 6) { db++ }
         }
-        if (error != null) Text(stringResource(error.label()), color = ink, fontSize = 13.sp, lineHeight = 17.sp)
+        if (changedElsewhere || error != null) {
+            val message = if (changedElsewhere) R.string.wm_eq_band_changed else checkNotNull(error).label()
+            Text(stringResource(message), color = ink, fontSize = 13.sp, lineHeight = 17.sp,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
         for (digits in listOf("12345", "67890")) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 for (digit in digits) {
@@ -216,9 +226,9 @@ private fun BandPad(
             PadKey(stringResource(R.string.wm_eq_back), ink, surface, onClick = onCancel)
             val erase = stringResource(R.string.wm_eq_erase)
             PadKey("⌫", ink, surface, Modifier.semantics { contentDescription = erase }) { hz = hz.dropLast(1) }
-            if (original != null) PadKey(stringResource(R.string.wm_eq_delete), ink, surface) { commit(null) }
+            if (original != null) PadKey(stringResource(R.string.wm_eq_delete), ink, surface, enabled = !changedElsewhere) { commit(null) }
             PadKey(stringResource(if (original == null) R.string.wm_eq_insert else R.string.wm_eq_apply),
-                accent, surface, enabled = error == null) {
+                accent, surface, enabled = !changedElsewhere && error == null) {
                 if (error == null) commit(MediaEqBand(hz.toInt(), db))
             }
         }

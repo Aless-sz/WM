@@ -2,6 +2,7 @@ package com.wasimaster.wmkeyboard.core.media.eq
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,6 +21,32 @@ class MediaEqPlaybackTest {
         assertTrue(mediaEqIsPlaying(listOf(MediaEqPlaybackSignal.IDLE, MediaEqPlaybackSignal.UNKNOWN)) { true })
         assertFalse(mediaEqIsPlaying(emptyList()) { false })
     }
+
+    @Test fun compatiblePlayingControllerCanFollowAnIncompatiblePlayer() {
+        val players = listOf(
+            "paused" to MediaEqPlaybackSignal.IDLE,
+            "video" to MediaEqPlaybackSignal.PLAYING,
+            "spotify" to MediaEqPlaybackSignal.PLAYING,
+            "other" to MediaEqPlaybackSignal.PLAYING,
+        )
+        val queried = mutableListOf<String>()
+        val selected = firstPlayingEqSession(players) { player ->
+            queried.add(player)
+            if (player == "video") null else 73 to player
+        }
+        assertEquals(73 to "spotify", selected)
+        assertEquals(listOf("video", "spotify"), queried)
+    }
+
+    @Test fun pausedOrMissingSessionNeverProvidesAnEffectId() {
+        val players = listOf(
+            "spotify" to MediaEqPlaybackSignal.IDLE,
+            "unknown" to MediaEqPlaybackSignal.UNKNOWN,
+            "video" to MediaEqPlaybackSignal.PLAYING,
+        )
+        assertNull(firstPlayingEqSession(players) { if (it == "video") null else 42 to it })
+    }
+
     private data class FakeController(val token: String, val wrapper: Int)
 
     @Test fun twoPausedControllersStayObservedAcrossUnchangedSessionMembership() {

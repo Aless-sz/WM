@@ -80,13 +80,17 @@ internal class MediaEqPlayback(private val context: Context, private val session
         // More than one paused controller can stay on the active-session list.
         // Observe each local token so any of them can resume without a list change.
         watchedControllers.update(localPlayers.map { it.first })
-        val next = runCatching {
-            val attrs = current?.playbackInfo?.audioAttributes
-            val id = current?.extras?.getInt(AudioEffect.EXTRA_AUDIO_SESSION, -1) ?: -1
-            if (id > 0 && attrs?.usage == AudioAttributes.USAGE_MEDIA &&
-                attrs.contentType == AudioAttributes.CONTENT_TYPE_MUSIC
-            ) id to current.packageName else null
-        }.getOrNull()
+        val next = firstPlayingEqSession(localPlayers) { controller ->
+            // A video, an incompatible player or a stale controller ahead of the
+            // music player must not hide a valid, explicitly supplied session.
+            runCatching {
+                val attrs = controller.playbackInfo?.audioAttributes
+                val id = controller.extras?.getInt(AudioEffect.EXTRA_AUDIO_SESSION, -1) ?: -1
+                if (id > 0 && attrs?.usage == AudioAttributes.USAGE_MEDIA &&
+                    attrs.contentType == AudioAttributes.CONTENT_TYPE_MUSIC
+                ) id to controller.packageName else null
+            }.getOrNull()
+        }
         if (next != extra) {
             extra?.let { sessions.removeHint(it.first, it.second) }
             extra = next
@@ -98,6 +102,7 @@ internal class MediaEqPlayback(private val context: Context, private val session
         running = false
         runCatching { audio?.unregisterAudioPlaybackCallback(audioChanges) }
         if (observing) runCatching { manager?.removeOnActiveSessionsChangedListener(sessionListener) }
+        observing = false
         watchedControllers.update(emptyList())
         lastPlayingToken = null
         extra?.let { sessions.removeHint(it.first, it.second) }
@@ -115,6 +120,13 @@ internal fun mediaEqIsPlaying(local: List<MediaEqPlaybackSignal>, fallback: () -
     MediaEqPlaybackSignal.PLAYING in local -> true
     local.singleOrNull() == MediaEqPlaybackSignal.IDLE -> false
     else -> fallback()
+}
+
+internal fun <T> firstPlayingEqSession(
+    local: List<Pair<T, MediaEqPlaybackSignal>>,
+    readMusicSession: (T) -> Pair<Int, String>?,
+): Pair<Int, String>? = local.firstNotNullOfOrNull { (controller, signal) ->
+    if (signal == MediaEqPlaybackSignal.PLAYING) readMusicSession(controller) else null
 }
 
 // MediaSessionManager can supply new MediaController wrappers for the same
