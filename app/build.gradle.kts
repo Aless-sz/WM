@@ -532,6 +532,15 @@ android {
         // `release`'s job; this one is for iterating.
         create("fast") {
             initWith(getByName("release"))
+            // The daily EQ build keeps Pulso's package and signing contract,
+            // with release libraries and no debuggable keyboard process.
+            if (pulsoBuild) {
+                applicationIdSuffix = ".eqpulso"
+                signingConfig = if (pulsoUnsigned) null else signingConfigs.getByName("pulso")
+                manifestPlaceholders["wmPulsoPanel"] = "true"
+                manifestPlaceholders["wmEqAppLabel"] = "@string/wm_eq_pulso_name"
+                manifestPlaceholders["wmEqImeLabel"] = "@string/wm_eq_pulso_name"
+            }
             // The whole point. Both switches, not one: under AGP 9
             // `optimization.enable` is a second, independent way to turn R8
             // on ("when enabled the Android plugin uses R8 for optimization"),
