@@ -27,7 +27,6 @@ internal class MediaEqPlayback(private val context: Context, private val session
     private val listener = ComponentName(context, "com.wasimaster.wmkeyboard.core.media.MediaNotificationListener")
     private val main = Handler(Looper.getMainLooper())
     private var observing = false
-    private var player: MediaController? = null
     private var lastPlayingToken: MediaSession.Token? = null
     private var extra: Pair<Int, String>? = null
     private var running = false
@@ -37,6 +36,11 @@ internal class MediaEqPlayback(private val context: Context, private val session
         override fun onExtrasChanged(extras: Bundle?) = refresh()
         override fun onSessionDestroyed() = refresh()
     }
+    private val watchedControllers = MediaEqControllerWatches(
+        tokenOf = { controller: MediaController -> controller.sessionToken },
+        attach = { controller -> runCatching { controller.registerCallback(callback, main) }.isSuccess },
+        detach = { controller -> runCatching { controller.unregisterCallback(callback) }; Unit },
+    )
     private val audioChanges = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>?) = refresh()
     }
@@ -73,14 +77,9 @@ internal class MediaEqPlayback(private val context: Context, private val session
         MediaEqState.playing.value = mediaEqIsPlaying(localPlayers.map { it.second }) {
             runCatching { audio?.isMusicActive == true }.getOrDefault(false)
         }
-        // Watch the paused player too so its next Play is observed even with
-        // an unchanged active-session list. Only live playback can hint an ID.
-        val watched = current ?: localPlayers.singleOrNull()?.first
-        if (watched?.sessionToken != player?.sessionToken) {
-            runCatching { player?.unregisterCallback(callback) }
-            player = watched
-            runCatching { watched?.registerCallback(callback, main) }
-        }
+        // More than one paused controller can stay on the active-session list.
+        // Observe each local token so any of them can resume without a list change.
+        watchedControllers.update(localPlayers.map { it.first })
         val next = runCatching {
             val attrs = current?.playbackInfo?.audioAttributes
             val id = current?.extras?.getInt(AudioEffect.EXTRA_AUDIO_SESSION, -1) ?: -1
@@ -99,8 +98,7 @@ internal class MediaEqPlayback(private val context: Context, private val session
         running = false
         runCatching { audio?.unregisterAudioPlaybackCallback(audioChanges) }
         if (observing) runCatching { manager?.removeOnActiveSessionsChangedListener(sessionListener) }
-        runCatching { player?.unregisterCallback(callback) }
-        player = null
+        watchedControllers.update(emptyList())
         lastPlayingToken = null
         extra?.let { sessions.removeHint(it.first, it.second) }
         extra = null
@@ -108,15 +106,33 @@ internal class MediaEqPlayback(private val context: Context, private val session
     }
 }
 
-// A single known local music controller's explicit pause/stop is a stronger
-// signal than the global audio flag, which cannot identify the source. Keep
-// that fallback when controller evidence is missing or other players compete.
+// Keep the original conservative global fallback if controller evidence is
+// missing or multiple players compete. Callback coverage does not confer
+// authority on a token or alter which players can supply an effect ID.
 internal enum class MediaEqPlaybackSignal { PLAYING, IDLE, UNKNOWN }
 
 internal fun mediaEqIsPlaying(local: List<MediaEqPlaybackSignal>, fallback: () -> Boolean): Boolean = when {
     MediaEqPlaybackSignal.PLAYING in local -> true
     local.singleOrNull() == MediaEqPlaybackSignal.IDLE -> false
     else -> fallback()
+}
+
+// MediaSessionManager can supply new MediaController wrappers for the same
+// token. Retain the actually registered wrapper so unregister is symmetric.
+internal class MediaEqControllerWatches<T, K>(
+    private val tokenOf: (T) -> K,
+    private val attach: (T) -> Boolean,
+    private val detach: (T) -> Unit,
+) {
+    private val watched = mutableMapOf<K, T>()
+
+    fun update(controllers: List<T>) {
+        val current = controllers.associateBy(tokenOf)
+        (watched.keys - current.keys).forEach { token -> watched.remove(token)?.let(detach) }
+        current.forEach { (token, controller) ->
+            if (token !in watched && attach(controller)) watched[token] = controller
+        }
+    }
 }
 
 internal fun MediaEqStatus.panelLabel(playing: Boolean): Int = when (this) {
