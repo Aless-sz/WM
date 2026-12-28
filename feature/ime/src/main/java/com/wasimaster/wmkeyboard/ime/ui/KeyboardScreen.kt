@@ -16962,6 +16962,8 @@ internal fun FullBleedTool(
     // Folds the header away and gives its row to [content]: the GIF and
     // sticker panels' search box while their results scroll down.
     headerHidden: Boolean = false,
+    // A nested editor can pop out independently of the panel that opened it.
+    floatPanel: PanelMode = state.panel,
     content: @Composable () -> Unit,
 ) {
     val kb = LocalKbTheme.current
@@ -17044,7 +17046,7 @@ internal fun FullBleedTool(
                 // Pops a tool that can float out into its box (#1240). Not in
                 // the box itself, whose tool's header this may be while the
                 // keyboard has a panel of its own.
-                floatingToolFor(state.panel)?.takeIf { !LocalInFloatingBox.current }?.let { tool ->
+                floatingToolFor(floatPanel)?.takeIf { !LocalInFloatingBox.current }?.let { tool ->
                     val float = LocalToolFloat.current
                     if (headerActions == null) Spacer(Modifier.weight(1f))
                     KitIconButton(
@@ -17085,6 +17087,7 @@ internal fun floatingToolFor(panel: PanelMode): ToolbarTool? = when (panel) {
     PanelMode.CLIPBOARD -> ToolbarTool.CLIPBOARD
     PanelMode.CALENDAR -> ToolbarTool.CALENDAR
     PanelMode.MEDIA_CONTROL -> ToolbarTool.MEDIA_CONTROL
+    PanelMode.MEDIA_EQ -> ToolbarTool.MEDIA_EQ
     PanelMode.DICTIONARY -> ToolbarTool.DICTIONARY
     PanelMode.WIKIPEDIA -> ToolbarTool.WIKIPEDIA
     PanelMode.WEB_SEARCH -> ToolbarTool.WEB_SEARCH

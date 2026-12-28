@@ -116,13 +116,21 @@ internal fun MediaControlWithEq(
     onSeek: (Long) -> Unit,
     onRequestAccess: () -> Unit,
     onResume: () -> Unit,
+    boxEditor: androidx.compose.runtime.MutableState<Boolean>? = null,
 ) {
     val kb = LocalKbTheme.current
+    val inBox = LocalInFloatingBox.current
+    val float = LocalToolFloat.current
     // Keep MEDIA_CONTROL as the parent so WM continues tracking playback
     // and the header's back arrow returns to the player, even in a floating box.
-    val editor = rememberSaveable { mutableStateOf(false) }
+    val editor = boxEditor ?: rememberSaveable { mutableStateOf(false) }
     var equalizerOpen by editor
-    if (!LocalInFloatingBox.current && state.panel == PanelMode.MEDIA_CONTROL) {
+    if (!inBox && state.panel == PanelMode.MEDIA_CONTROL) {
+        // Do not dismiss the inline editor until WM actually opens the box.
+        // Denying overlay access must leave the user's editor intact.
+        if (state.boxShows(PanelMode.MEDIA_EQ) && equalizerOpen) {
+            LaunchedEffect(editor) { equalizerOpen = false }
+        }
         DisposableEffect(editor) {
             MediaEqBack.bind(editor)
             onDispose { MediaEqBack.unbind(editor) }
@@ -137,7 +145,26 @@ internal fun MediaControlWithEq(
         label = "mediaEqualizer",
     ) { open ->
         if (open) {
-            KeyboardEqPanel(state) { equalizerOpen = false }
+            KeyboardEqPanel(state, fromPlayer = true) { equalizerOpen = false }
+        } else if (inBox) {
+            // The floating frame already supplies the title and window controls.
+            Box(Modifier.fillMaxSize()) {
+                MediaControlPanel(state, onPlayPause, onNext, onPrevious, onSeek, onRequestAccess, onResume)
+                if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    IconButton(
+                        onClick = { equalizerOpen = true },
+                        modifier = Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 2.dp),
+                    ) {
+                        Box(
+                            Modifier.size(34.dp).background(kb.toolCircle.copy(alpha = .94f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Outlined.Tune, stringResource(ContentR.string.wm_eq_title),
+                                modifier = Modifier.size(20.dp), tint = kb.accent)
+                        }
+                    }
+                }
+            }
         } else {
             FullBleedTool(
                 state,
@@ -145,7 +172,11 @@ internal fun MediaControlWithEq(
                 onClose = onClose,
                 headerActions = {
                     if (android.os.Build.VERSION.SDK_INT >= 28) {
-                        IconButton(onClick = { equalizerOpen = true }) {
+                        IconButton(onClick = {
+                            if (state.boxShows(PanelMode.MEDIA_EQ)) {
+                                float(com.wasimaster.wmkeyboard.core.settings.ToolbarTool.MEDIA_EQ)
+                            } else equalizerOpen = true
+                        }) {
                             Icon(Icons.Outlined.Tune, stringResource(ContentR.string.wm_eq_title),
                                 tint = kb.secondaryText)
                         }
@@ -626,15 +657,21 @@ private fun formatTime(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
+// Preserve the active view when the panel moves to a different Compose window.
+// Only the display preference lives here. The audio service owns the effect.
+private var showEqGraph by mutableStateOf(false)
+
 @Composable
-internal fun KeyboardEqPanel(state: KeyboardUiState, onClose: () -> Unit) {
+internal fun KeyboardEqPanel(state: KeyboardUiState, fromPlayer: Boolean = false, onClose: () -> Unit) {
     val kb = LocalKbTheme.current
     val context = LocalContext.current
-    var graph by rememberSaveable { mutableStateOf(false) }
+    val graph = showEqGraph
     FullBleedTool(
         state,
         title = "",
         onClose = onClose,
+        showBack = fromPlayer || !LocalInFloatingBox.current,
+        floatPanel = PanelMode.MEDIA_EQ,
         headerActions = {
             // Let the title and view selector scroll on very narrow keyboards.
             // Keep power and the host's optional pop-out button within reach.
@@ -647,7 +684,7 @@ internal fun KeyboardEqPanel(state: KeyboardUiState, onClose: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 8.dp),
                     color = kb.secondaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                 )
-                OutlinedButton(onClick = { graph = !graph }) {
+                OutlinedButton(onClick = { showEqGraph = !showEqGraph }) {
                     Text(
                         stringResource(if (graph) ContentR.string.wm_eq_bands else ContentR.string.wm_eq_graph),
                         color = kb.accent,

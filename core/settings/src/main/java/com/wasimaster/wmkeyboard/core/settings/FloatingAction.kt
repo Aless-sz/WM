@@ -249,6 +249,7 @@ val AppletTools: List<ToolbarTool> = listOf(
     ToolbarTool.CLIPBOARD,
     ToolbarTool.CALENDAR,
     ToolbarTool.MEDIA_CONTROL,
+    ToolbarTool.MEDIA_EQ,
     ToolbarTool.DICTIONARY,
     ToolbarTool.WIKIPEDIA,
     ToolbarTool.WEB_SEARCH,

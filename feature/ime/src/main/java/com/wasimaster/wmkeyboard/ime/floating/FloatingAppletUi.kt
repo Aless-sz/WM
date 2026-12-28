@@ -89,7 +89,8 @@ import com.wasimaster.wmkeyboard.ime.ui.ClipboardFieldCallbacks
 import com.wasimaster.wmkeyboard.ime.ui.DictionaryHeaderSearchBar
 import com.wasimaster.wmkeyboard.ime.ui.DictionaryPanel
 import com.wasimaster.wmkeyboard.ime.ui.LocalSearchActions
-import com.wasimaster.wmkeyboard.ime.ui.MediaControlPanel
+import com.wasimaster.wmkeyboard.ime.ui.KeyboardEqPanel
+import com.wasimaster.wmkeyboard.ime.ui.MediaControlWithEq
 import com.wasimaster.wmkeyboard.ime.ui.MediaHeaderSearchBar
 import com.wasimaster.wmkeyboard.ime.ui.SearchActions
 import com.wasimaster.wmkeyboard.ime.ui.ToolCircle
@@ -242,6 +243,8 @@ internal fun FloatingAppletFrame(
     onOpenInKeyboard: () -> Unit,
 ) {
     val panel = box.panel ?: return
+    // Keep the nested EQ while tucked or rolled up, independently for each window.
+    val mediaEditor = remember(panel) { mutableStateOf(false) }
     KeyboardThemeProvider(state.settings) {
         val tuckedLeft = box.tuckedLeft
         if (tuckedLeft != null) {
@@ -398,7 +401,7 @@ internal fun FloatingAppletFrame(
                             LocalSelectionOverlay provides selectionOverlay,
                             LocalSelectionTools provides selectionTools,
                         ) {
-                            AppletPanel(panel, state, callbacks, onClose)
+                            AppletPanel(panel, state, callbacks, onClose, mediaEditor)
                         }
                         // Last, over the tool; it takes no touch but its handles' and bar's.
                         SelectionOverlay(selectionOverlay, Modifier.matchParentSize())
@@ -588,7 +591,13 @@ private fun AppletTab(
  * Only the [com.wasimaster.wmkeyboard.core.settings.AppletTools] have one here.
  */
 @Composable
-internal fun AppletPanel(panel: PanelMode, state: KeyboardUiState, callbacks: AppletCallbacks, onClose: () -> Unit) {
+internal fun AppletPanel(
+    panel: PanelMode,
+    state: KeyboardUiState,
+    callbacks: AppletCallbacks,
+    onClose: () -> Unit,
+    mediaEditor: androidx.compose.runtime.MutableState<Boolean>? = null,
+) {
     when (panel) {
         PanelMode.CALCULATOR -> CalculatorBox(state, callbacks.onInsert, callbacks.converter)
         PanelMode.UNIT_CONVERT -> UnitConverterPanel(state, callbacks.onInsert, callbacks.converter, callbacks.onPrefillConsumed)
@@ -629,8 +638,11 @@ internal fun AppletPanel(panel: PanelMode, state: KeyboardUiState, callbacks: Ap
             callbacks = callbacks.box.clipboard,
         )
         PanelMode.CALENDAR -> CalendarPanel(state = state, callbacks = callbacks.box.calendar.value, onClose = onClose)
-        PanelMode.MEDIA_CONTROL -> MediaControlPanel(
+        PanelMode.MEDIA_EQ -> KeyboardEqPanel(state, onClose = onClose)
+        PanelMode.MEDIA_CONTROL -> MediaControlWithEq(
             state = state,
+            onClose = onClose,
+            boxEditor = mediaEditor,
             onPlayPause = callbacks.box.onMediaPlayPause,
             onNext = callbacks.box.onMediaNext,
             onPrevious = callbacks.box.onMediaPrevious,

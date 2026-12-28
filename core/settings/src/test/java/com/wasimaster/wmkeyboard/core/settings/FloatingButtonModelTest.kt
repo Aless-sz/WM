@@ -56,6 +56,19 @@ class FloatingButtonModelTest {
     }
 
     @Test
+    fun equalizerAndPlayerUseDistinctFloatingSlots() {
+        val eq = FloatingAction.Applet(ToolbarTool.MEDIA_EQ)
+        val player = FloatingAction.Applet(ToolbarTool.MEDIA_CONTROL)
+        assertEquals(eq, FloatingAction.Tool(ToolbarTool.MEDIA_EQ).floatingVersion)
+        assertEquals(eq, FloatingAction.parse("applet:MEDIA_EQ"))
+        assertEquals(player, FloatingAction.parse("applet:MEDIA_CONTROL"))
+        val menu = listOf(player, eq)
+        assertEquals(menu, FloatingAction.parseMenu(FloatingAction.menuToken(menu)))
+        assertEquals(mapOf(ToolbarTool.MEDIA_EQ to ToolHoldAction.Floating),
+            ToolHoldActions.decode("MEDIA_EQ=FLOAT"))
+    }
+
+    @Test
     fun aFloatingToolReadsBackOnlyForAToolThatFloats() {
         val calc = FloatingAction.Applet(ToolbarTool.CALCULATOR)
         assertEquals("applet:CALCULATOR", calc.token)
