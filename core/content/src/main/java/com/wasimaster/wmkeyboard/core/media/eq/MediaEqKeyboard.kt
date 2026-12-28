@@ -44,8 +44,10 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
@@ -92,7 +94,13 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).height(panelHeight),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(stringResource(status.panelLabel(playing)), color = ink, fontSize = 12.sp, lineHeight = 16.sp)
+                    Text(
+                        stringResource(status.panelLabel(playing)),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        color = ink,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                    )
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         for (preset in MediaEqPreset.entries) {
