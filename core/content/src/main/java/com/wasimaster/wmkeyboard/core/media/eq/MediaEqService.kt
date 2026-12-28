@@ -89,7 +89,17 @@ object MediaEqState {
 /** No capture or global mix: only a player-announced, explicitly music-classified session. */
 @RequiresApi(28)
 class MediaEqService : Service() {
-    private val effects = linkedMapOf<Int, DynamicsProcessing>()
+    private class Attached(val effect: DynamicsProcessing) {
+        val writer = MediaEqWriter(
+            setGain = { effect.setInputGainAllChannelsTo(it) },
+            setBand = { index, band ->
+                effect.setPreEqBandAllChannelsTo(index,
+                    DynamicsProcessing.EqBand(true, band.hz.toFloat(), band.db.toFloat()))
+            },
+        )
+    }
+
+    private val effects = linkedMapOf<Int, Attached>()
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val playback by lazy { MediaEqPlayback(this, MediaEqReceiver.sessions) }
     private var registered = false
@@ -103,7 +113,7 @@ class MediaEqService : Service() {
     }
 
     private fun detach(id: Int) {
-        val effect = effects.remove(id) ?: return
+        val effect = effects.remove(id)?.effect ?: return
         runCatching { effect.setEnabled(false) }
         runCatching { effect.release() }
     }
@@ -136,13 +146,17 @@ class MediaEqService : Service() {
             playback.start()
             scope.launch {
                 MediaEqState.bands.collect { bands ->
+                    if (effects.isEmpty()) {
+                        bandCount = bands.size
+                        return@collect
+                    }
                     val sessions = effects.keys.toList()
                     if (bandCount != bands.size) {
                         bandCount = bands.size
                         sessions.forEach(::attach)
                     } else {
                         sessions.forEach { id ->
-                            if (runCatching { applyBands(checkNotNull(effects[id]), bands) }.isFailure)
+                            if (runCatching { checkNotNull(effects[id]).writer.applyBands(bands) }.isFailure)
                                 detach(id)
                         }
                         if (sessions.isNotEmpty() && effects.isEmpty()) MediaEqState.report(MediaEqStatus.EFFECT_UNAVAILABLE)
@@ -167,21 +181,15 @@ class MediaEqService : Service() {
             DynamicsProcessing(0, id, config)
         }.getOrNull()
         if (effect != null) {
+            val attached = Attached(effect)
             val ready = runCatching {
                 check(effect.hasControl())
-                applyBands(effect, bands)
+                attached.writer.applyBands(bands)
                 check(effect.setEnabled(true) == AudioEffect.SUCCESS)
             }.isSuccess
-            if (ready) effects[id] = effect else runCatching { effect.release() }
+            if (ready) effects[id] = attached else runCatching { effect.release() }
         }
         MediaEqState.report(if (effects.isEmpty()) MediaEqStatus.EFFECT_UNAVAILABLE else MediaEqStatus.ATTACHED)
-    }
-
-    private fun applyBands(effect: DynamicsProcessing, bands: List<MediaEqBand>) {
-        effect.setInputGainAllChannelsTo(MediaEqProfile.headroom(bands))
-        bands.forEachIndexed { i, band ->
-            effect.setPreEqBandAllChannelsTo(i, DynamicsProcessing.EqBand(true, band.hz.toFloat(), band.db.toFloat()))
-        }
     }
 
     override fun onDestroy() {

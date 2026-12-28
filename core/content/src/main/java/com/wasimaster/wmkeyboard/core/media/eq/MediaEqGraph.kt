@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -59,6 +60,18 @@ internal fun ColumnScope.BandGraph(
     val context = LocalContext.current
     val active = bands.firstOrNull { it.hz == selected } ?: bands.first { it.quick }
     val labels = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val curve = remember { Path() }
+    val guide = remember(density.density) {
+        with(density) { PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())) }
+    }
+    val fill = remember(accent) { Brush.verticalGradient(listOf(accent.copy(alpha = .32f), Color.Transparent)) }
+    val grid = remember {
+        val hz = intArrayOf(40, 100, 500, 1000, 5000, 16000)
+        FloatArray(hz.size) { MediaEqProfile.position(hz[it]) }
+    }
+    val ticks = remember { listOf("+6" to 6, "0" to 0, "−6" to -6) }
+    val xs = remember(bands.size) { FloatArray(bands.size) }
     var undo by remember { mutableStateOf<GraphMove?>(null) }
     var dragging by remember { mutableStateOf(false) }
     fun gain(db: Int) {
@@ -133,7 +146,11 @@ internal fun ColumnScope.BandGraph(
                             val moved = MediaEqProfile.dragged(original, others,
                                 if (horizontal) delta.x / w else 0f, delta.y / h)
                             if (moved != previous) {
-                                val next = (others + moved).sortedBy { it.hz }
+                                // All stationary points already have the right order.
+                                val index = others.indexOfFirst { it.hz > moved.hz }
+                                val next = ArrayList<MediaEqBand>(initial.size)
+                                next.addAll(others)
+                                next.add(if (index < 0) others.size else index, moved)
                                 if (!MediaEqState.previewMove(expected, next)) break
                                 previous = moved
                                 expected = next
@@ -157,38 +174,40 @@ internal fun ColumnScope.BandGraph(
         val w = size.width - 2 * m
         val h = size.height - 2 * m
         if (w <= 0 || h <= 0) return@Canvas
-        fun x(hz: Int) = m + w * MediaEqProfile.position(hz)
+        for (i in bands.indices) xs[i] = m + w * MediaEqProfile.position(bands[i].hz)
         fun y(db: Int) = m + h * (6 - db) / 12f
         for (db in -6..6 step 3) drawLine(ink.copy(alpha = if (db == 0) .44f else .12f),
             Offset(m, y(db)), Offset(size.width - m, y(db)), 1.dp.toPx())
-        for (hz in listOf(40, 100, 500, 1000, 5000, 16000)) {
-            drawLine(ink.copy(alpha = .12f), Offset(x(hz), m), Offset(x(hz), m + h))
+        for (fraction in grid) {
+            val x = m + w * fraction
+            drawLine(ink.copy(alpha = .12f), Offset(x, m), Offset(x, m + h))
         }
-        val guide = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()))
-        val center = Offset(x(active.hz), y(active.db))
+        val selectedIndex = bands.indexOf(active)
+        val center = Offset(xs[selectedIndex], y(active.db))
         drawLine(accent.copy(alpha = .6f), Offset(center.x, m), Offset(center.x, m + h),
             strokeWidth = 1.dp.toPx(), pathEffect = guide)
         if (dragging) drawLine(accent.copy(alpha = .6f), Offset(m, center.y), Offset(m + w, center.y),
             strokeWidth = 1.dp.toPx(), pathEffect = guide)
         if (h > 55.dp.toPx()) {
             val style = TextStyle(color = ink.copy(alpha = .68f), fontSize = 10.sp)
-            for ((title, db) in listOf("+6" to 6, "0" to 0, "−6" to -6)) {
-                if (bands.any { x(it.hz) < m + 12.dp.toPx() && abs(y(it.db) - y(db)) < 12.dp.toPx() }) continue
+            for ((title, db) in ticks) {
+                if (bands.indices.any { xs[it] < m + 12.dp.toPx() && abs(y(bands[it].db) - y(db)) < 12.dp.toPx() }) continue
                 val label = labels.measure(title, style)
                 drawText(label, topLeft = Offset(0f, y(db) - label.size.height / 2f))
             }
         }
-        val curve = Path().apply {
+        curve.apply {
+            reset()
             moveTo(m, y(bands.first().db))
             // Rounded links stay between their endpoints. This is the editable
             // profile, not a measured response or a calculated Q curve.
-            lineTo(x(bands.first().hz), y(bands.first().db))
+            lineTo(xs.first(), y(bands.first().db))
             for (index in 1 until bands.size) {
                 val left = bands[index - 1]
                 val right = bands[index]
-                val dx = (x(right.hz) - x(left.hz)) * .38f
-                cubicTo(x(left.hz) + dx, y(left.db), x(right.hz) - dx, y(right.db),
-                    x(right.hz), y(right.db))
+                val dx = (xs[index] - xs[index - 1]) * .38f
+                cubicTo(xs[index - 1] + dx, y(left.db), xs[index] - dx, y(right.db),
+                    xs[index], y(right.db))
             }
             lineTo(m + w, y(bands.last().db))
         }
@@ -196,13 +215,16 @@ internal fun ColumnScope.BandGraph(
         curve.lineTo(m + w, m + h)
         curve.lineTo(m, m + h)
         curve.close()
-        drawPath(curve, Brush.verticalGradient(listOf(accent.copy(alpha = .32f), Color.Transparent)))
-        for (band in bands.sortedBy { it.hz == active.hz }) {
-            val at = Offset(x(band.hz), y(band.db))
-            if (band.hz == active.hz) drawCircle(accent.copy(alpha = .25f), (if (dragging) 18.dp else 13.dp).toPx(), at)
-            drawCircle(accent, if (band.hz == active.hz) 8.dp.toPx() else 6.dp.toPx(), at)
+        drawPath(curve, fill)
+        for (i in bands.indices) {
+            if (i == selectedIndex) continue
+            val at = Offset(xs[i], y(bands[i].db))
+            drawCircle(accent, 6.dp.toPx(), at)
             drawCircle(surface, 3.dp.toPx(), at)
         }
+        drawCircle(accent.copy(alpha = .25f), (if (dragging) 18.dp else 13.dp).toPx(), center)
+        drawCircle(accent, 8.dp.toPx(), center)
+        drawCircle(surface, 3.dp.toPx(), center)
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (band in bands) {

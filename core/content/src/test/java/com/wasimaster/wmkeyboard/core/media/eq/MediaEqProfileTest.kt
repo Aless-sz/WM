@@ -27,6 +27,53 @@ class MediaEqProfileTest {
         assertEquals(0f, MediaEqProfile.headroom(MediaEqProfile.flat), 0f)
     }
 
+    @Test fun eightBandDragWritesOnlyTheChangedCutoffAndANewSessionGetsAllBands() {
+        var profile = (MediaEqProfile.flat + listOf(80, 250, 400, 4000, 12000)
+            .map { MediaEqBand(it, -2) }).sortedBy { it.hz }
+        var gainWrites = 0
+        var bandWrites = 0
+        fun writer() = MediaEqWriter({ gainWrites++ }, { _, _ -> bandWrites++ })
+        val active = writer()
+        active.applyBands(profile)
+        active.applyBands(profile)
+        assertEquals(9, gainWrites + bandWrites)
+        gainWrites = 0
+        bandWrites = 0
+        repeat(100) { step ->
+            profile = profile.map { if (it.hz == 400 + step) it.copy(hz = it.hz + 1) else it }
+            active.applyBands(profile)
+        }
+        assertEquals(100, bandWrites)
+        assertEquals(0, gainWrites)
+        writer().applyBands(profile)
+        assertEquals(108, bandWrites)
+        assertEquals(1, gainWrites)
+    }
+
+    @Test fun crossingAndChangingPeaksKeepCutoffsOrderedAndHeadroomSafe() {
+        val applied = mutableListOf<MediaEqBand>()
+        var gain = 0f
+        val writer = MediaEqWriter({ gain = it }, { index, band ->
+            if (index == applied.size) applied.add(band) else applied[index] = band
+            assertTrue(applied.zipWithNext().all { (a, b) -> a.hz < b.hz })
+            assertTrue(applied.all { it.db + gain <= 0 })
+        })
+        val random = kotlin.random.Random(43)
+        repeat(500) {
+            val next = (40..16000).let { range ->
+                List(8) { range.first + random.nextInt(range.last - range.first) }.distinct().sorted()
+            }
+            if (next.size == 8) {
+                val bands = next.mapIndexed { index, hz -> MediaEqBand(hz, random.nextInt(-6, 7), index < 3) }
+                writer.applyBands(bands)
+                assertEquals(bands.map { it.hz to it.db }, applied.map { it.hz to it.db })
+                assertEquals(MediaEqProfile.headroom(bands), gain, 0f)
+                for (preset in MediaEqPreset.entries) assertEquals(
+                    MediaEqProfile.withPreset(bands, preset) == bands, MediaEqProfile.matches(bands, preset))
+            }
+        }
+    }
+
     @Test fun logarithmicGraphCanReachEveryIntegerFrequency() {
         for (hz in MediaEqProfile.MIN_HZ..MediaEqProfile.MAX_HZ) {
             assertEquals(hz, MediaEqProfile.frequency(MediaEqProfile.position(hz)))

@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wasimaster.wmkeyboard.content.R
-import kotlin.math.roundToInt
 
 private data class Editor(val original: MediaEqBand?)
 
@@ -116,9 +115,11 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                                 MediaEqPreset.BASS -> R.string.wm_eq_bass
                                 MediaEqPreset.SOFT -> R.string.wm_eq_soft
                             }
-                            val next = MediaEqProfile.withPreset(bands, preset)
-                            PadKey(stringResource(name), if (bands == next) accent else ink,
-                                if (bands == next) accent.copy(alpha = .16f) else surface) { update(next) }
+                            val chosen = MediaEqProfile.matches(bands, preset)
+                            PadKey(stringResource(name), if (chosen) accent else ink,
+                                if (chosen) accent.copy(alpha = .16f) else surface) {
+                                update(MediaEqProfile.withPreset(MediaEqState.bands.value, preset))
+                            }
                         }
                         if (bands.count { !it.quick } < MediaEqProfile.MAX_CUSTOM) {
                             PadKey("+ " + stringResource(R.string.wm_eq_insert), accent, surface) { editor = Editor(null) }
@@ -141,14 +142,11 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                                     color = if (band.db == 0) ink else accent, fontSize = 13.sp, lineHeight = 17.sp)
                                 // Give the slider real vertical bounds, including touch and accessibility.
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    val gesture = rememberEqGainGesture(band)
                                     Slider(
                                         value = band.db.toFloat(),
-                                        onValueChange = { gain ->
-                                            val db = gain.roundToInt()
-                                            if (db != band.db) update(MediaEqState.bands.value.map {
-                                                if (it.hz == band.hz) it.copy(db = db) else it
-                                            })
-                                        },
+                                        onValueChange = gesture::preview,
+                                        onValueChangeFinished = gesture::finish,
                                         steps = 11,
                                         valueRange = -6f..6f,
                                         colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent,

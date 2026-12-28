@@ -49,6 +49,21 @@ class MediaEqPanelTest {
         MediaEqState.favorite.value = null
     }
 
+    @Test fun gainGesturePublishesLiveAndCommitsOnceEvenIfThePanelCloses() {
+        var saves = 0
+        val gesture = EqGainGesture(160, true) { saves++ }
+        for (db in -6..6) {
+            gesture.preview(db.toFloat())
+            assertEquals(db, MediaEqState.bands.value.first().db)
+        }
+        assertEquals(0, saves)
+        gesture.finish()
+        gesture.finish()
+        gesture.preview(6f)
+        gesture.finish()
+        assertEquals(1, saves)
+    }
+
     @Test fun keyboardAddGraphEditDeleteAndPreset() {
         val graph = mutableStateOf(false)
         compose.setContent {
@@ -116,6 +131,8 @@ class MediaEqPanelTest {
         }
         compose.runOnIdle {
             check(MediaEqState.bands.value.first().db < 0) { "Dragging down should lower the 160 Hz slider" }
+            val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("wm_media_eq", 0)
+            assertEquals(MediaEqState.bands.value, MediaEqProfile.decode(prefs.getString("bands", null)))
         }
     }
 

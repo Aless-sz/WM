@@ -21,6 +21,7 @@ object MediaEqProfile {
     const val MIN_HZ = 40
     const val MAX_HZ = 16000
     const val MAX_DB = 6
+    private val logRange = ln(MAX_HZ.toDouble() / MIN_HZ)
     val quickFrequencies = listOf(160, 1800, 8000)
     val flat = quickFrequencies.map { MediaEqBand(it, 0) }
 
@@ -35,16 +36,22 @@ object MediaEqProfile {
         else -> null
     }
 
+    internal fun matches(bands: List<MediaEqBand>, preset: MediaEqPreset): Boolean {
+        var i = 0
+        for (band in bands) if (band.quick && preset.gains.getOrNull(i++) != band.db) return false
+        return i == preset.gains.size
+    }
+
     fun withPreset(bands: List<MediaEqBand>, preset: MediaEqPreset): List<MediaEqBand> {
         var index = 0
         return normalize(bands).map { if (it.quick) it.copy(db = preset.gains[index++]) else it }
     }
 
     fun position(hz: Int): Float =
-        ln(hz.coerceIn(MIN_HZ, MAX_HZ).toFloat() / MIN_HZ) / ln(MAX_HZ.toFloat() / MIN_HZ)
+        ln(hz.coerceIn(MIN_HZ, MAX_HZ).toFloat() / MIN_HZ) / logRange.toFloat()
 
     fun frequency(position: Float): Int =
-        (MIN_HZ * exp(position.coerceIn(0f, 1f) * ln(MAX_HZ.toDouble() / MIN_HZ)))
+        (MIN_HZ * exp(position.coerceIn(0f, 1f) * logRange))
             .roundToInt().coerceIn(MIN_HZ, MAX_HZ)
 
     // Always use the original touch offset. At a collision, stay one free
@@ -111,5 +118,42 @@ object MediaEqProfile {
         MediaEqBand(hz, db, quick)
     })
 
-    fun headroom(bands: List<MediaEqBand>): Float = -normalize(bands).maxOf { it.db }.coerceAtLeast(0).toFloat()
+    fun headroom(bands: List<MediaEqBand>): Float = normalizedHeadroom(normalize(bands))
+
+    internal fun normalizedHeadroom(bands: List<MediaEqBand>): Float =
+        -bands.maxOf { it.db }.coerceAtLeast(0).toFloat()
+}
+
+/** One writer per attached effect. Only receives immutable, sorted, normalized profiles.
+ * The service recreates the effect and its writer when the band count changes. */
+internal class MediaEqWriter(
+    private val setGain: (Float) -> Unit,
+    private val setBand: (Int, MediaEqBand) -> Unit,
+) {
+    private var last: List<MediaEqBand>? = null
+    private var gain = 0f
+
+    fun applyBands(next: List<MediaEqBand>) {
+        val old = last
+        if (next == old) return
+        val targetGain = MediaEqProfile.normalizedHeadroom(next)
+        // Attenuate before boosting, release headroom only after the old peak is gone.
+        if (old == null || targetGain < gain) setGain(targetGain)
+        if (old == null) {
+            next.forEachIndexed(setBand)
+        } else {
+            check(old.size == next.size)
+            // Keep cutoffs ordered even between two native calls when points cross.
+            for (i in next.indices) {
+                if (next[i].hz < old[i].hz ||
+                    (next[i].hz == old[i].hz && next[i].db != old[i].db)) setBand(i, next[i])
+            }
+            for (i in next.lastIndex downTo 0) {
+                if (next[i].hz > old[i].hz) setBand(i, next[i])
+            }
+            if (targetGain > gain) setGain(targetGain)
+        }
+        gain = targetGain
+        last = next
+    }
 }

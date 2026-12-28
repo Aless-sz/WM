@@ -27,7 +27,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +44,38 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmkeyboard.content.R
 import kotlin.math.roundToInt
+
+/** Keep continuous edits live. Commit only the final value, including when
+ * the user leaves the panel before the slider can dispatch its finish event. */
+internal class EqGainGesture(private val hz: Int, private val quick: Boolean, private val save: () -> Unit) {
+    private var pending = false
+
+    fun preview(gain: Float) {
+        val current = MediaEqState.bands.value
+        val i = current.indexOfFirst { it.hz == hz && it.quick == quick }
+        val db = gain.roundToInt().coerceIn(-MediaEqProfile.MAX_DB, MediaEqProfile.MAX_DB)
+        if (i < 0 || current[i].db == db) return
+        val next = current.toMutableList()
+        next[i] = current[i].copy(db = db)
+        if (MediaEqState.previewMove(current, next)) pending = true
+    }
+
+    fun finish() {
+        if (!pending) return
+        pending = false
+        save()
+    }
+}
+
+@Composable
+internal fun rememberEqGainGesture(band: MediaEqBand): EqGainGesture {
+    val context = LocalContext.current
+    val gesture = remember(context, band.hz, band.quick) {
+        EqGainGesture(band.hz, band.quick) { MediaEqState.persist(context) }
+    }
+    DisposableEffect(gesture) { onDispose { gesture.finish() } }
+    return gesture
+}
 
 @Composable
 fun MediaEqControls(
@@ -74,10 +108,11 @@ fun MediaEqControls(
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (preset in MediaEqPreset.entries) {
-                val presetBands = MediaEqProfile.withPreset(bands, preset)
                 FilterChip(
-                    selected = presetBands == bands,
-                    onClick = { MediaEqState.update(context, presetBands) },
+                    selected = MediaEqProfile.matches(bands, preset),
+                    onClick = {
+                        MediaEqState.update(context, MediaEqProfile.withPreset(MediaEqState.bands.value, preset))
+                    },
                     label = { Text(stringResource(when (preset) {
                         MediaEqPreset.FLAT -> R.string.wm_eq_flat
                         MediaEqPreset.BASS -> R.string.wm_eq_bass
@@ -106,11 +141,11 @@ fun MediaEqControls(
                         Text(stringResource(label), color = textColor)
                         Text("$hz Hz", color = textColor, style = MaterialTheme.typography.labelSmall)
                     }
+                    val gesture = rememberEqGainGesture(band)
                     Slider(
                         band.db.toFloat(),
-                        onValueChange = { gain -> MediaEqState.update(context, MediaEqState.bands.value.map {
-                            if (it.hz == hz) it.copy(db = gain.roundToInt()) else it
-                        }) },
+                        onValueChange = gesture::preview,
+                        onValueChangeFinished = gesture::finish,
                         valueRange = -6f..6f,
                         steps = 11,
                         colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
