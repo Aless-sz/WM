@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.os.ConfigurationCompat
 import com.wasimaster.wmkeyboard.BuildConfig
 import com.wasimaster.wmkeyboard.core.netlog.NetLog
 import com.wasimaster.wmkeyboard.core.netlog.NetSource
@@ -29,13 +31,26 @@ internal object InstalledReleaseNotes {
     const val ASSET = "release-notes.md"
 
     /** This version's notes, or an empty string when there are none anywhere. */
-    suspend fun load(context: Context): String = withContext(Dispatchers.IO) {
-        bundled(context) ?: fetched() ?: ""
+    suspend fun load(context: Context, language: String? = null): String = withContext(Dispatchers.IO) {
+        val spanish = if (language == "es") {
+            // The bundled translation is trusted build content and can be longer
+            // than the cap on remote notes. Keep the entire installed changelog.
+            bundled(context, "release-notes-es/${BuildConfig.VERSION_NAME}.md", MAX_BUNDLED_TRANSLATION_CHARS)
+        } else {
+            null
+        }
+        spanish ?: bundled(context, ASSET) ?: fetched() ?: ""
     }
 
-    private fun bundled(context: Context): String? = runCatching {
-        context.assets.open(ASSET).bufferedReader().use { it.readText() }
-    }.getOrNull()?.trim()?.take(GithubReleases.MAX_NOTES_CHARS)?.takeIf { it.isNotBlank() }
+    private const val MAX_BUNDLED_TRANSLATION_CHARS = 48_000
+
+    private fun bundled(
+        context: Context,
+        asset: String,
+        maxChars: Int = GithubReleases.MAX_NOTES_CHARS,
+    ): String? = runCatching {
+        context.assets.open(asset).bufferedReader().use { it.readText() }
+    }.getOrNull()?.trim()?.take(maxChars)?.takeIf { it.isNotBlank() }
 
     private fun fetched(): String? = runCatching {
         val url = GithubReleases.releaseNotesUrl("v" + BuildConfig.VERSION_NAME, BuildConfig.VERSION_NAME)
@@ -47,6 +62,9 @@ internal object InstalledReleaseNotes {
 @Composable
 internal fun InstalledReleaseNotesDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val notes by produceState<String?>(null) { value = InstalledReleaseNotes.load(context.applicationContext) }
+    val language = ConfigurationCompat.getLocales(LocalConfiguration.current)[0]?.language
+    val notes by produceState<String?>(null, language) {
+        value = InstalledReleaseNotes.load(context.applicationContext, language)
+    }
     ReleaseNotesDialog(version = BuildConfig.VERSION_NAME, notes = notes, onDismiss = onDismiss)
 }
