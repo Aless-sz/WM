@@ -61,4 +61,6 @@
     <string name="wm_eq_named_long">Usa hasta %1$d caracteres.</string>
     <string name="wm_eq_named_duplicate">Ese nombre ya está en uso. Elige otro.</string>
     <string name="wm_eq_named_full">Puedes guardar hasta %1$d presets.</string>
+    <string name="wm_eq_undo">Deshacer el último cambio</string>
+    <string name="wm_eq_drag_help">Arrastra un punto a los lados para cambiar la frecuencia y arriba o abajo para cambiar la ganancia.</string>
 </resources>

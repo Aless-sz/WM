@@ -256,6 +256,8 @@ require(!pulsoUnsigned || pulsoBuild) { "pulsoUnsigned requires wmkb.pulso=true"
 // The installable public smoke test has its own ID. A runner's disposable
 // debug certificate must never sign a build intended to upgrade Pulso.
 val pulsoLab = providers.gradleProperty("wmkb.pulsoLab").orNull == "true"
+val pulsoCurve = providers.gradleProperty("wmkb.pulsoCurve").orNull == "true"
+require(!pulsoCurve || pulsoLab) { "The Curva preview requires wmkb.pulsoLab=true" }
 require(!pulsoLab || (!pulsoBuild && providers.gradleProperty("wmkb.mediaEqSideBySide").orNull != "true"))
 val baseVersionCode = providers.gradleProperty("wmkb.versionCode").get().toInt()
 
@@ -464,9 +466,11 @@ android {
                 manifestPlaceholders["wmEqImeLabel"] = "@string/wm_eq_pulso_name"
             } else if (pulsoLab) {
                 manifestPlaceholders["wmPulsoPanel"] = "true"
-                applicationIdSuffix = ".eqpulso.lab"
-                manifestPlaceholders["wmEqAppLabel"] = "@string/wm_eq_pulso_lab_name"
-                manifestPlaceholders["wmEqImeLabel"] = "@string/wm_eq_pulso_lab_name"
+                // Lab 530 was signed on a different runner. Keep it installed alongside Curva.
+                applicationIdSuffix = if (pulsoCurve) ".eqpulso.curva" else ".eqpulso.lab"
+                val label = if (pulsoCurve) "@string/wm_eq_pulso_curve_name" else "@string/wm_eq_pulso_lab_name"
+                manifestPlaceholders["wmEqAppLabel"] = label
+                manifestPlaceholders["wmEqImeLabel"] = label
             } else if (providers.gradleProperty("wmkb.mediaEqSideBySide").orNull == "true") {
                 applicationIdSuffix = ".eqtest"
                 manifestPlaceholders["wmEqAppLabel"] = "@string/wm_eq_test_app_name"

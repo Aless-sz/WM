@@ -53,9 +53,17 @@ object MediaEqState {
 
     fun update(context: Context, bands: List<MediaEqBand>) {
         loaded = true
-        val normalized = MediaEqProfile.normalize(bands)
-        _bands.value = normalized
-        prefs(context).edit().putString("bands", MediaEqProfile.encode(normalized)).apply()
+        _bands.value = MediaEqProfile.normalize(bands)
+        persist(context)
+    }
+
+    // Graph gestures publish live values to the service and both panels.
+    // Keep disk writes off the touch path and never overwrite a newer edit.
+    internal fun previewMove(expected: List<MediaEqBand>, moved: List<MediaEqBand>): Boolean =
+        _bands.compareAndSet(expected, moved)
+
+    internal fun persist(context: Context) {
+        prefs(context).edit().putString("bands", MediaEqProfile.encode(_bands.value)).apply()
     }
 
     fun start(context: Context) {

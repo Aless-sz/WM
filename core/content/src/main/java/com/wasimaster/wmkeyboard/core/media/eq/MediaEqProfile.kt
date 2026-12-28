@@ -1,9 +1,16 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
+import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
-data class MediaEqBand(val hz: Int, val db: Int)
+// A band keeps its role even when it crosses another point or vacates a
+// factory frequency. The default also reads the original two-field profiles.
+data class MediaEqBand(
+    val hz: Int,
+    val db: Int,
+    val quick: Boolean = hz in MediaEqProfile.quickFrequencies,
+)
 
 enum class MediaEqPreset(val gains: List<Int>) {
     FLAT(listOf(0, 0, 0)), BASS(listOf(3, 0, -1)), SOFT(listOf(1, 0, -3)),
@@ -24,37 +31,84 @@ object MediaEqProfile {
         (hz.toIntOrNull() ?: 0) !in MIN_HZ..MAX_HZ -> InvalidBand.FREQUENCY
         (db.toIntOrNull() ?: Int.MAX_VALUE) !in -MAX_DB..MAX_DB -> InvalidBand.GAIN
         bands.any { it.hz == hz.toInt() && it.hz != previous } -> InvalidBand.DUPLICATE
-        previous == null && bands.count { it.hz !in quickFrequencies } >= MAX_CUSTOM -> InvalidBand.FULL
+        previous == null && bands.count { !it.quick } >= MAX_CUSTOM -> InvalidBand.FULL
         else -> null
     }
 
-    fun withPreset(bands: List<MediaEqBand>, preset: MediaEqPreset): List<MediaEqBand> =
-        normalize(bands.filterNot { it.hz in quickFrequencies } + preset(preset))
+    fun withPreset(bands: List<MediaEqBand>, preset: MediaEqPreset): List<MediaEqBand> {
+        var index = 0
+        return normalize(bands).map { if (it.quick) it.copy(db = preset.gains[index++]) else it }
+    }
 
     fun position(hz: Int): Float =
         ln(hz.coerceIn(MIN_HZ, MAX_HZ).toFloat() / MIN_HZ) / ln(MAX_HZ.toFloat() / MIN_HZ)
+
+    fun frequency(position: Float): Int =
+        (MIN_HZ * exp(position.coerceIn(0f, 1f) * ln(MAX_HZ.toDouble() / MIN_HZ)))
+            .roundToInt().coerceIn(MIN_HZ, MAX_HZ)
+
+    // Always use the original touch offset. At a collision, stay one free
+    // Hz away rather than merging bands or shifting the stationary point.
+    fun dragged(
+        original: MediaEqBand, others: List<MediaEqBand>, across: Float, down: Float,
+    ): MediaEqBand {
+        val target = frequency(position(original.hz) + across)
+        val hz = if (others.none { it.hz == target }) target else {
+            val towardStart = if (target > original.hz) -1 else 1
+            (1..others.size + 1).firstNotNullOfOrNull { distance ->
+                val candidate = target + distance * towardStart
+                candidate.takeIf { it in MIN_HZ..MAX_HZ && others.none { other -> other.hz == it } }
+            } ?: original.hz
+        }
+        return original.copy(hz = hz, db = dragGain(original.db, down))
+    }
 
     fun dragGain(initial: Int, fractionDown: Float): Int =
         (initial - 2 * MAX_DB * fractionDown).roundToInt().coerceIn(-MAX_DB, MAX_DB)
 
     fun normalize(bands: List<MediaEqBand>): List<MediaEqBand> {
-        val quick = quickFrequencies.map { hz ->
-            MediaEqBand(hz, (bands.lastOrNull { it.hz == hz }?.db ?: 0).coerceIn(-MAX_DB, MAX_DB))
+        fun MediaEqBand.safe() = copy(db = db.coerceIn(-MAX_DB, MAX_DB))
+        val valid = bands.filter { it.hz in MIN_HZ..MAX_HZ }
+        val quick = valid.filter { it.quick }.associateBy { it.hz }.values
+            .take(quickFrequencies.size).map { it.safe() }.toMutableList()
+        val extra = valid.filter { !it.quick && quick.none { q -> q.hz == it.hz } }
+            .distinctBy { it.hz }.take(MAX_CUSTOM).map { it.safe() }
+        // Only malformed or incomplete profiles need missing bands restored.
+        for (hz in quickFrequencies) {
+            if (quick.size == quickFrequencies.size) break
+            if (quick.any { it.hz == hz }) continue
+            val free = generateSequence(hz) { it + 1 }.first { n ->
+                quick.none { it.hz == n } && extra.none { it.hz == n }
+            }
+            quick += MediaEqBand(free, 0, quick = true)
         }
-        val extra = bands.filter { it.hz in MIN_HZ..MAX_HZ && it.hz !in quickFrequencies }
-            .distinctBy { it.hz }.take(MAX_CUSTOM).map { it.copy(db = it.db.coerceIn(-MAX_DB, MAX_DB)) }
         return (quick + extra).sortedBy { it.hz }
     }
 
     fun preset(preset: MediaEqPreset): List<MediaEqBand> =
         quickFrequencies.zip(preset.gains).map { (hz, db) -> MediaEqBand(hz, db) }
 
-    fun encode(bands: List<MediaEqBand>): String = normalize(bands).joinToString(";") { "${it.hz}:${it.db}" }
+    fun encode(bands: List<MediaEqBand>): String = normalize(bands).joinToString(";") {
+        val role = when {
+            it.quick == (it.hz in quickFrequencies) -> ""
+            it.quick -> ":q"
+            else -> ":x"
+        }
+        "${it.hz}:${it.db}$role"
+    }
 
     fun decode(raw: String?): List<MediaEqBand> = normalize(raw.orEmpty().take(160).split(';').mapNotNull {
         val parts = it.split(':')
-        if (parts.size != 2) return@mapNotNull null
-        MediaEqBand(parts[0].toIntOrNull() ?: return@mapNotNull null, parts[1].toIntOrNull() ?: return@mapNotNull null)
+        if (parts.size !in 2..3) return@mapNotNull null
+        val hz = parts[0].toIntOrNull() ?: return@mapNotNull null
+        val db = parts[1].toIntOrNull() ?: return@mapNotNull null
+        val quick = when (parts.getOrNull(2)) {
+            null -> hz in quickFrequencies
+            "q" -> true
+            "x" -> false
+            else -> return@mapNotNull null
+        }
+        MediaEqBand(hz, db, quick)
     })
 
     fun headroom(bands: List<MediaEqBand>): Float = -normalize(bands).maxOf { it.db }.coerceAtLeast(0).toFloat()

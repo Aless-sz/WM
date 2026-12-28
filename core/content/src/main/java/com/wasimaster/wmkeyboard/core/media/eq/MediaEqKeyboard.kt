@@ -67,6 +67,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
     val status by MediaEqState.status.collectAsState()
     val playing by MediaEqState.playing.collectAsState()
     val favorite by MediaEqState.favorite.collectAsState()
+    var selectedHz by remember { mutableStateOf(160) }
     var editor by remember { mutableStateOf<Editor?>(null) }
     fun update(next: List<MediaEqBand>) = MediaEqState.update(context, next)
     AnimatedContent(
@@ -86,6 +87,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                         band.hz.toString(), band.db.toString(), current, edit.original?.hz,
                     ) != null
                 ) return@commit
+                if (edit.original != null && band != null) selectedHz = band.hz
                 update(current.filterNot { it.hz == edit.original?.hz } + listOfNotNull(band))
                 editor = null
             }
@@ -107,7 +109,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                         lineHeight = 16.sp,
                     )
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         for (preset in MediaEqPreset.entries) {
                             val name = when (preset) {
                                 MediaEqPreset.FLAT -> R.string.wm_eq_flat
@@ -118,7 +120,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                             PadKey(stringResource(name), if (bands == next) accent else ink,
                                 if (bands == next) accent.copy(alpha = .16f) else surface) { update(next) }
                         }
-                        if (bands.count { it.hz !in MediaEqProfile.quickFrequencies } < MediaEqProfile.MAX_CUSTOM) {
+                        if (bands.count { !it.quick } < MediaEqProfile.MAX_CUSTOM) {
                             PadKey("+ " + stringResource(R.string.wm_eq_insert), accent, surface) { editor = Editor(null) }
                         }
                         favorite?.let { saved ->
@@ -128,7 +130,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                             ink, surface, enabled = favorite != bands) { MediaEqState.savePreset(context) }
                     }
                     if (graph) {
-                        BandGraph(bands, accent, ink, surface, ::update) {
+                        BandGraph(bands, accent, ink, surface, selectedHz, { selectedHz = it }, ::update) {
                             editor = Editor(it)
                         }
                     } else Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
@@ -163,7 +165,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                                             },
                                     )
                                 }
-                                val custom = band.hz !in MediaEqProfile.quickFrequencies
+                                val custom = !band.quick
                                 val editModifier = if (custom) {
                                     val editLabel = stringResource(R.string.wm_eq_edit, band.hz)
                                     Modifier.clip(RoundedCornerShape(16.dp))
@@ -226,10 +228,10 @@ private fun BandPad(
             PadKey(stringResource(R.string.wm_eq_back), ink, surface, onClick = onCancel)
             val erase = stringResource(R.string.wm_eq_erase)
             PadKey("⌫", ink, surface, Modifier.semantics { contentDescription = erase }) { hz = hz.dropLast(1) }
-            if (original != null) PadKey(stringResource(R.string.wm_eq_delete), ink, surface, enabled = !changedElsewhere) { commit(null) }
+            if (original?.quick == false) PadKey(stringResource(R.string.wm_eq_delete), ink, surface, enabled = !changedElsewhere) { commit(null) }
             PadKey(stringResource(if (original == null) R.string.wm_eq_insert else R.string.wm_eq_apply),
                 accent, surface, enabled = !changedElsewhere && error == null) {
-                if (error == null) commit(MediaEqBand(hz.toInt(), db))
+                if (error == null) commit(MediaEqBand(hz.toInt(), db, quick = original?.quick == true))
             }
         }
     }
@@ -238,14 +240,14 @@ private fun BandPad(
 @Composable
 internal fun PadKey(
     title: String, ink: Color, surface: Color, modifier: Modifier = Modifier,
-    enabled: Boolean = true, onClick: () -> Unit,
+    enabled: Boolean = true, compact: Boolean = false, onClick: () -> Unit,
 ) {
     Box(
         modifier.clip(RoundedCornerShape(16.dp)).background(surface)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 8.dp),
+            .padding(horizontal = if (compact) 5.dp else 9.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(title, color = if (enabled) ink else ink.copy(alpha = .45f), fontSize = 13.sp, lineHeight = 17.sp)
+        Text(title, color = if (enabled) ink else ink.copy(alpha = .45f), fontSize = if (compact) 12.sp else 13.sp, lineHeight = 17.sp)
     }
 }

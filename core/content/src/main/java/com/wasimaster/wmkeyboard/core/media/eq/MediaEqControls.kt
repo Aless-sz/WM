@@ -74,11 +74,10 @@ fun MediaEqControls(
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (preset in MediaEqPreset.entries) {
-                val presetBands = MediaEqProfile.preset(preset)
-                val quick = bands.filter { it.hz in MediaEqProfile.quickFrequencies }
+                val presetBands = MediaEqProfile.withPreset(bands, preset)
                 FilterChip(
-                    selected = presetBands == quick,
-                    onClick = { MediaEqState.update(context, MediaEqProfile.withPreset(bands, preset)) },
+                    selected = presetBands == bands,
+                    onClick = { MediaEqState.update(context, presetBands) },
                     label = { Text(stringResource(when (preset) {
                         MediaEqPreset.FLAT -> R.string.wm_eq_flat
                         MediaEqPreset.BASS -> R.string.wm_eq_bass
@@ -95,8 +94,8 @@ fun MediaEqControls(
             }
         }
         if (!advanced) {
-            for ((index, hz) in MediaEqProfile.quickFrequencies.withIndex()) {
-                val band = bands.first { it.hz == hz }
+            for ((index, band) in bands.filter { it.quick }.withIndex()) {
+                val hz = band.hz
                 val label = when (index) {
                     0 -> R.string.wm_eq_lows
                     1 -> R.string.wm_eq_mids
@@ -109,7 +108,7 @@ fun MediaEqControls(
                     }
                     Slider(
                         band.db.toFloat(),
-                        onValueChange = { gain -> MediaEqState.update(context, bands.map {
+                        onValueChange = { gain -> MediaEqState.update(context, MediaEqState.bands.value.map {
                             if (it.hz == hz) it.copy(db = gain.roundToInt()) else it
                         }) },
                         valueRange = -6f..6f,
@@ -137,7 +136,7 @@ private fun SettingsBandList(
     var editHz by rememberSaveable { mutableStateOf<Int?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val editing = bands.firstOrNull { it.hz == editHz }
-    val hasRoom = bands.count { it.hz !in MediaEqProfile.quickFrequencies } < MediaEqProfile.MAX_CUSTOM
+    val hasRoom = bands.count { !it.quick } < MediaEqProfile.MAX_CUSTOM
     val dismiss: () -> Unit = { editHz = null; adding = false }
 
     Text(stringResource(R.string.wm_eq_bands), color = textColor, style = MaterialTheme.typography.titleSmall)
@@ -190,12 +189,12 @@ private fun EqBandEditor(
     val initialDb = rememberSaveable(band?.hz) { band?.db ?: 0 }
     val changedElsewhere = band != null && band.db != initialDb
     var frequencyTouched by rememberSaveable(band?.hz) { mutableStateOf(false) }
-    val fixed = band != null && band.hz in MediaEqProfile.quickFrequencies
+    val fixed = band?.quick == true
     val candidate = if (band == null) {
         sequenceOf(500, 60, 3500, 250, 1000, 12000).firstOrNull { candidateHz -> bands.none { it.hz == candidateHz } }
     } else null
     val error = MediaEqProfile.validate(hz, db, bands, band?.hz)
-    val next = if (error == null) MediaEqBand(hz.toInt(), db.toInt()) else null
+    val next = if (error == null) MediaEqBand(hz.toInt(), db.toInt(), quick = fixed) else null
     val showError = error != null && (error != MediaEqProfile.InvalidBand.EMPTY || frequencyTouched)
     AlertDialog(
         onDismissRequest = dismiss,

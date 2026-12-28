@@ -71336,6 +71336,9 @@ open class WMKeyboardService : InputMethodService() {
                 state.panelFieldTarget() != CaptureTarget.AI_CHAT &&
                 state.panelFieldTarget() != CaptureTarget.PLUGIN &&
                 captureKeysLowerable(state) -> ({ lowerCaptureKeys() })
+            // Match the EQ header's Back arrow when opened from the player.
+            state.panel == PanelMode.MEDIA_CONTROL && com.wasimaster.wmkeyboard.ime.ui.MediaEqBack.open ->
+                com.wasimaster.wmkeyboard.ime.ui.MediaEqBack::close
             // The file manager walks back out through its own layers and
             // folders, and last to the tool that opened it, never to the keys.
             state.panel == PanelMode.FILES -> ({ filesTool.onBack() })

@@ -67,28 +67,28 @@ jobs:
           assert all(not any(int(s.get(k, '0')) for k in ('failures', 'errors', 'skipped')) for s in suites)
           print('Verified tests:', sum(int(s.get('tests', '0')) for s in suites))
           PY
-      # No repository secrets. The installable Lab has a distinct package and
+      # No repository secrets. The installable Curva has a distinct package and
       # uses AGP's runner-local debug key. The update stays unsigned until it
       # is signed outside CI with the existing, pinned Pulso certificate.
-      - name: Assemble and check Pulso Lab
+      - name: Assemble and check Pulso Curva
         run: |
           set -euo pipefail
-          ./gradlew --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs=-Xmx6500m -Pkotlin.compiler.execution.strategy=in-process :app:assembleIntlDebug -Pwmkb.skipBenchmarks=true -Pwmkb.versionCode=53 -Pwmkb.pulsoLab=true
+          ./gradlew --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs=-Xmx6500m -Pkotlin.compiler.execution.strategy=in-process :app:assembleIntlDebug -Pwmkb.skipBenchmarks=true -Pwmkb.versionCode=54 -Pwmkb.pulsoLab=true -Pwmkb.pulsoCurve=true
           tools="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p out/lab
-          apk=out/lab/WM-EQ-Pulso-Lab-530-arm64.apk
+          apk=out/lab/WM-EQ-Pulso-Curva-540-arm64.apk
           cp app/build/outputs/apk/intl/debug/*.apk "$apk"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/lab.txt"
-          grep -F "package: name='com.wasimaster.wmkeyboard.eqpulso.lab' versionCode='530'" "$RUNNER_TEMP/lab.txt"
+          grep -F "package: name='com.wasimaster.wmkeyboard.eqpulso.curva' versionCode='540'" "$RUNNER_TEMP/lab.txt"
           grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/lab.txt"
           grep -F 'application-label-es' "$RUNNER_TEMP/lab.txt"
           "$tools/apksigner" verify --verbose "$apk"
           (cd out/lab && sha256sum *.apk | tee SHA256SUMS)
-      - name: Upload installable Lab only
+      - name: Upload installable Curva only
         id: lab
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: Pulso-Lab-530-ARM64
+          name: Pulso-Curva-540-ARM64
           path: out/lab/
           if-no-files-found: error
           compression-level: 0
@@ -96,13 +96,13 @@ jobs:
       - name: Prepare unsigned Pulso for private signing
         run: |
           set -euo pipefail
-          ./gradlew --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs=-Xmx6500m -Pkotlin.compiler.execution.strategy=in-process :app:assembleIntlDebug -Pwmkb.skipBenchmarks=true -Pwmkb.versionCode=53 -Pwmkb.pulso=true -Pwmkb.pulsoUnsigned=true
+          ./gradlew --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs=-Xmx6500m -Pkotlin.compiler.execution.strategy=in-process :app:assembleIntlDebug -Pwmkb.skipBenchmarks=true -Pwmkb.versionCode=54 -Pwmkb.pulso=true -Pwmkb.pulsoUnsigned=true
           tools="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p out/unsigned
-          apk=out/unsigned/WM-EQ-Pulso-530-arm64-unsigned.apk
+          apk=out/unsigned/WM-EQ-Pulso-540-arm64-unsigned.apk
           cp app/build/outputs/apk/intl/debug/*.apk "$apk"
           "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/unsigned.txt"
-          grep -F "package: name='com.wasimaster.wmkeyboard.eqpulso' versionCode='530'" "$RUNNER_TEMP/unsigned.txt"
+          grep -F "package: name='com.wasimaster.wmkeyboard.eqpulso' versionCode='540'" "$RUNNER_TEMP/unsigned.txt"
           grep -Fx "native-code: 'arm64-v8a'" "$RUNNER_TEMP/unsigned.txt"
           grep -F 'application-label-es' "$RUNNER_TEMP/unsigned.txt"
           unzip -tqq "$apk"
@@ -114,7 +114,7 @@ jobs:
       - name: Upload unsigned input for the Pulso signer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: Pulso-530-ARM64-UNSIGNED-not-installable
+          name: Pulso-540-ARM64-UNSIGNED-not-installable
           path: out/unsigned/
           if-no-files-found: error
           compression-level: 0

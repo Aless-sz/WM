@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="wm_eq_pulso_name" translatable="false">WM EQ Pulso</string>
+    <string name="wm_eq_pulso_curve_name" translatable="false">WM EQ Pulso Curva</string>
     <string name="wm_eq_pulso_lab_name" translatable="false">WM EQ Pulso Lab</string>
     <string name="wm_eq_short" translatable="false">EQ</string>
     <string name="wm_eq_title">Media equalizer</string>
@@ -64,4 +65,6 @@
     <string name="wm_eq_named_long">Use up to %1$d characters.</string>
     <string name="wm_eq_named_duplicate">That name is already in use. Choose a different one.</string>
     <string name="wm_eq_named_full">You can save up to %1$d presets.</string>
+    <string name="wm_eq_undo">Undo last change</string>
+    <string name="wm_eq_drag_help">Drag a point sideways to change frequency or up and down to change gain.</string>
 </resources>

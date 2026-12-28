@@ -12,7 +12,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +38,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PlayArrow
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SkipNext
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SkipPrevious
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tune
@@ -75,7 +75,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.wasimaster.wmkeyboard.app.MainActivityContract
 import com.wasimaster.wmkeyboard.content.R as ContentR
-import com.wasimaster.wmkeyboard.core.media.eq.MediaEqControls
+import com.wasimaster.wmkeyboard.core.media.eq.EqPower
+import com.wasimaster.wmkeyboard.core.media.eq.MediaEqKeyboard
 import com.wasimaster.wmkeyboard.core.media.MediaSnapshot
 import com.wasimaster.wmkeyboard.core.media.hasNotificationAccess
 import com.wasimaster.wmkeyboard.ime.FocusRegion
@@ -84,6 +85,25 @@ import com.wasimaster.wmkeyboard.ime.PanelMode
 import com.wasimaster.wmkeyboard.ime.R
 import kotlinx.coroutines.delay
 import com.wasimaster.wmkeyboard.core.ui.DisabledReason
+
+/** Expose just the inline editor to the IME's existing Back dispatcher.
+ * The floating player has its own window and must never claim the board's Back. */
+internal object MediaEqBack {
+    private var editor: androidx.compose.runtime.MutableState<Boolean>? = null
+    val open: Boolean get() = editor?.value == true
+
+    fun close() {
+        editor?.value = false
+    }
+
+    fun bind(state: androidx.compose.runtime.MutableState<Boolean>) {
+        editor = state
+    }
+
+    fun unbind(state: androidx.compose.runtime.MutableState<Boolean>) {
+        if (editor === state) editor = null
+    }
+}
 
 /** The EQ is an optional view of the media tool, not part of the keyboard's lifetime. */
 @Composable
@@ -98,34 +118,40 @@ internal fun MediaControlWithEq(
     onResume: () -> Unit,
 ) {
     val kb = LocalKbTheme.current
-    val context = LocalContext.current
-    var equalizerOpen by rememberSaveable { mutableStateOf(false) }
-    FullBleedTool(
-        state,
-        title = stringResource(R.string.ime_tool_media_control),
-        onClose = onClose,
-        headerActions = {
-            IconButton(onClick = { equalizerOpen = !equalizerOpen }) {
-                Icon(Icons.Outlined.Tune, stringResource(ContentR.string.wm_eq_title),
-                    tint = if (equalizerOpen) kb.accent else kb.secondaryText)
-            }
+    // Keep MEDIA_CONTROL as the parent so WM continues tracking playback
+    // and the header's back arrow returns to the player, even in a floating box.
+    val editor = rememberSaveable { mutableStateOf(false) }
+    var equalizerOpen by editor
+    if (!LocalInFloatingBox.current && state.panel == PanelMode.MEDIA_CONTROL) {
+        DisposableEffect(editor) {
+            MediaEqBack.bind(editor)
+            onDispose { MediaEqBack.unbind(editor) }
+        }
+    }
+    AnimatedContent(
+        targetState = equalizerOpen,
+        transitionSpec = {
+            if (kb.motion.any) fadeIn(tween(160)) togetherWith fadeOut(tween(100))
+            else EnterTransition.None togetherWith ExitTransition.None
         },
-    ) {
-        AnimatedContent(
-            targetState = equalizerOpen,
-            transitionSpec = {
-                if (kb.motion.any) fadeIn(tween(160)) togetherWith fadeOut(tween(100))
-                else EnterTransition.None togetherWith ExitTransition.None
-            },
-            label = "mediaEqualizer",
-        ) { open ->
-            if (open) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-                    MediaEqControls(accent = kb.accent, textColor = kb.secondaryText, advanced = false) {
-                        context.startActivity(MainActivityContract.intent(context, "musicapps"))
+        label = "mediaEqualizer",
+    ) { open ->
+        if (open) {
+            KeyboardEqPanel(state) { equalizerOpen = false }
+        } else {
+            FullBleedTool(
+                state,
+                title = stringResource(R.string.ime_tool_media_control),
+                onClose = onClose,
+                headerActions = {
+                    if (android.os.Build.VERSION.SDK_INT >= 28) {
+                        IconButton(onClick = { equalizerOpen = true }) {
+                            Icon(Icons.Outlined.Tune, stringResource(ContentR.string.wm_eq_title),
+                                tint = kb.secondaryText)
+                        }
                     }
-                }
-            } else {
+                },
+            ) {
                 MediaControlPanel(state, onPlayPause, onNext, onPrevious, onSeek, onRequestAccess, onResume)
             }
         }
@@ -603,28 +629,38 @@ private fun formatTime(ms: Long): String {
 @Composable
 internal fun KeyboardEqPanel(state: KeyboardUiState, onClose: () -> Unit) {
     val kb = LocalKbTheme.current
+    val context = LocalContext.current
     var graph by rememberSaveable { mutableStateOf(false) }
     FullBleedTool(
         state,
-        title = stringResource(ContentR.string.wm_eq_short),
+        title = "",
         onClose = onClose,
         headerActions = {
-            OutlinedButton(onClick = { graph = !graph }) {
-                Text(
-                    stringResource(if (graph) ContentR.string.wm_eq_bands else ContentR.string.wm_eq_graph),
-                    color = kb.accent,
-                )
-            }
+            // Let the title and view selector scroll on very narrow keyboards.
+            // Keep power and the host's optional pop-out button within reach.
             Row(
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(ContentR.string.wm_eq_short), color = kb.secondaryText, fontSize = 12.sp)
-                com.wasimaster.wmkeyboard.core.media.eq.EqPower(kb.accent)
+                Text(
+                    stringResource(ContentR.string.wm_eq_short),
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    color = kb.secondaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                )
+                OutlinedButton(onClick = { graph = !graph }) {
+                    Text(
+                        stringResource(if (graph) ContentR.string.wm_eq_bands else ContentR.string.wm_eq_graph),
+                        color = kb.accent,
+                    )
+                }
+                IconButton(onClick = { context.startActivity(MainActivityContract.intent(context, "tool/MEDIA_EQ")) }) {
+                    Icon(Icons.Outlined.Settings, stringResource(ContentR.string.wm_eq_settings), tint = kb.secondaryText)
+                }
             }
+            EqPower(kb.accent)
         },
     ) {
-        com.wasimaster.wmkeyboard.core.media.eq.MediaEqKeyboard(
+        MediaEqKeyboard(
             accent = kb.accent, ink = kb.suggestionText, surface = kb.toolCircle, motion = kb.motion.any, graph = graph,
         )
     }

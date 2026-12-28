@@ -119,6 +119,41 @@ class MediaEqPanelTest {
         }
     }
 
+    @Test fun diagonalDragPersistsFollowsSelectionAndCanBeUndone() {
+        val context = RuntimeEnvironment.getApplication()
+        val initial = MediaEqProfile.normalize(MediaEqProfile.flat + MediaEqBand(500, -2))
+        MediaEqState.update(context, initial)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.size(380.dp, 298.dp)) {
+                    MediaEqKeyboard(Color.Blue, Color.Black, Color.White, false, true)
+                }
+            }
+        }
+        val canvas = compose.onNodeWithContentDescription(
+            "Arrastra un punto a los lados para cambiar la frecuencia y arriba o abajo para cambiar la ganancia."
+        ).fetchSemanticsNode().boundsInRoot
+        val m = with(compose.density) { 25.dp.toPx() }
+        val w = with(compose.density) { 380.dp.toPx() } - 2 * m
+        fun x(hz: Int) = m + w * MediaEqProfile.position(hz)
+        val y = canvas.center.y
+        compose.onRoot().performTouchInput { swipe(Offset(x(160), y), Offset(x(900), y - 25f), 320) }
+        val moved = compose.runOnIdle {
+            val current = MediaEqState.bands.value
+            val firstQuick = current.first { it.quick }
+            check(firstQuick.hz in 880..920 && firstQuick.db > 0) { "Expected a diagonal move, got $current" }
+            assertEquals(4, current.size)
+            assertEquals(MediaEqBand(500, -2), current.first())
+            val raw = context.getSharedPreferences("wm_media_eq", android.content.Context.MODE_PRIVATE)
+                .getString("bands", null)
+            assertEquals(current, MediaEqProfile.decode(raw))
+            firstQuick
+        }
+        compose.onNodeWithText("${moved.hz} Hz   ${moved.db} dB").assertExists()
+        compose.onNodeWithContentDescription("Deshacer el último cambio").performClick()
+        compose.runOnIdle { assertEquals(initial, MediaEqState.bands.value) }
+    }
+
     @Test fun graphRecomputesHitTargetsWhenKeyboardNarrows() {
         val width = mutableStateOf(380.dp)
         compose.setContent {

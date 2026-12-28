@@ -1,6 +1,9 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -15,62 +18,137 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.wasimaster.wmkeyboard.content.R
+import kotlin.math.abs
+
+private data class GraphMove(
+    val before: List<MediaEqBand>,
+    val after: List<MediaEqBand>,
+    val originalHz: Int,
+)
 
 /** Display the requested control points, not a measurement of speaker response. */
 @Composable
 internal fun ColumnScope.BandGraph(
     bands: List<MediaEqBand>, accent: Color, ink: Color, surface: Color,
+    selected: Int, select: (Int) -> Unit,
     update: (List<MediaEqBand>) -> Unit, edit: (MediaEqBand) -> Unit,
 ) {
-    var selected by remember { mutableStateOf(160) }
-    val active = bands.firstOrNull { it.hz == selected } ?: bands.first()
-    val latest by rememberUpdatedState(bands)
-    val change by rememberUpdatedState(update)
+    val context = LocalContext.current
+    val active = bands.firstOrNull { it.hz == selected } ?: bands.first { it.quick }
+    val labels = rememberTextMeasurer()
+    var undo by remember { mutableStateOf<GraphMove?>(null) }
+    var dragging by remember { mutableStateOf(false) }
     fun gain(db: Int) {
-        change(latest.map { if (it.hz == selected) it.copy(db = db.coerceIn(-6, 6)) else it })
+        if (MediaEqState.bands.value != bands) return
+        val next = bands.map { if (it == active) it.copy(db = db.coerceIn(-6, 6)) else it }
+        select(active.hz)
+        undo = GraphMove(bands, next, active.hz)
+        update(next)
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PadKey("−", accent, surface, enabled = active.db > -6) { selected = active.hz; gain(active.db - 1) }
-        Text("${active.hz} Hz   ${active.db} dB", color = ink, fontSize = 14.sp)
-        PadKey("+", accent, surface, enabled = active.db < 6) { selected = active.hz; gain(active.db + 1) }
+    val editLabel = stringResource(R.string.wm_eq_edit, active.hz)
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        PadKey("−", accent, surface, enabled = active.db > -6) { gain(active.db - 1) }
+        Row(
+            Modifier.clip(RoundedCornerShape(16.dp)).background(accent.copy(alpha = .13f))
+                .clickable(role = Role.Button, onClickLabel = editLabel) { edit(active) }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("${active.hz} Hz   ${active.db} dB", color = ink, fontSize = 14.sp, lineHeight = 18.sp)
+            Text("  ✎", color = accent, fontSize = 13.sp)
+        }
+        PadKey("+", accent, surface, enabled = active.db < 6) { gain(active.db + 1) }
+        undo?.takeIf { it.after == bands && !dragging }?.let { previous ->
+            val undoLabel = stringResource(R.string.wm_eq_undo)
+            PadKey("↶", accent, surface, Modifier.semantics { contentDescription = undoLabel }) {
+                if (MediaEqState.bands.value == previous.after) {
+                    select(previous.originalHz)
+                    update(previous.before)
+                }
+                undo = null
+            }
+        }
     }
+    val help = stringResource(R.string.wm_eq_drag_help)
     Canvas(
         Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)
-            .pointerInput(bands.map { it.hz }) {
+            .semantics { contentDescription = help }
+            // Keying this detector by Hz would cancel a drag on its first horizontal move.
+            .pointerInput(context) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    val bounds = size
                     val margin = 13.dp.toPx()
-                    val w = size.width - 2 * margin
-                    val h = size.height - 2 * margin
+                    val w = bounds.width - 2 * margin
+                    val h = bounds.height - 2 * margin
                     if (w <= 0 || h <= 0) return@awaitEachGesture
-                    val nearest = latest.minByOrNull {
-                        val x = margin + w * MediaEqProfile.position(it.hz)
-                        val y = margin + h * (6 - it.db) / 12f
-                        (Offset(x, y) - down.position).getDistanceSquared()
-                    } ?: return@awaitEachGesture
-                    val point = Offset(margin + w * MediaEqProfile.position(nearest.hz), margin + h * (6 - nearest.db) / 12f)
-                    if ((point - down.position).getDistance() > 28.dp.toPx()) return@awaitEachGesture
-                    selected = nearest.hz
+                    val initial = MediaEqState.bands.value
+                    fun point(band: MediaEqBand) = Offset(
+                        margin + w * MediaEqProfile.position(band.hz),
+                        margin + h * (6 - band.db) / 12f,
+                    )
+                    val original = initial.minByOrNull { (point(it) - down.position).getDistanceSquared() }
+                        ?: return@awaitEachGesture
+                    if ((point(original) - down.position).getDistance() > 28.dp.toPx()) return@awaitEachGesture
                     down.consume()
-                    var last = nearest.db
-                    while (true) {
-                        val event = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        if (!event.pressed || event.isConsumed) break
-                        val next = MediaEqProfile.dragGain(nearest.db, (event.position.y - down.position.y) / h)
-                        if (next != last) { gain(next); last = next }
-                        event.consume()
+                    select(original.hz)
+                    val others = initial.filterNot { it == original }
+                    var previous = original
+                    var expected = initial
+                    var edited = false
+                    // Ignore a little lateral finger wobble during vertical-only adjustments.
+                    val threshold = 3.dp.toPx()
+                    var horizontal = false
+                    dragging = true
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (event.isConsumed || bounds != size) break
+                            val delta = event.position - down.position
+                            if (abs(delta.x) >= threshold) horizontal = true
+                            val moved = MediaEqProfile.dragged(original, others,
+                                if (horizontal) delta.x / w else 0f, delta.y / h)
+                            if (moved != previous) {
+                                val next = (others + moved).sortedBy { it.hz }
+                                if (!MediaEqState.previewMove(expected, next)) break
+                                previous = moved
+                                expected = next
+                                edited = true
+                                select(moved.hz)
+                            }
+                            event.consume()
+                            if (!event.pressed) break
+                        }
+                    } finally {
+                        dragging = false
+                        if (edited && MediaEqState.bands.value == expected) {
+                            MediaEqState.persist(context)
+                            undo = if (initial != expected) GraphMove(initial, expected, original.hz) else null
+                        }
                     }
                 }
             },
@@ -86,29 +164,57 @@ internal fun ColumnScope.BandGraph(
         for (hz in listOf(40, 100, 500, 1000, 5000, 16000)) {
             drawLine(ink.copy(alpha = .12f), Offset(x(hz), m), Offset(x(hz), m + h))
         }
+        val guide = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()))
+        val center = Offset(x(active.hz), y(active.db))
+        drawLine(accent.copy(alpha = .6f), Offset(center.x, m), Offset(center.x, m + h),
+            strokeWidth = 1.dp.toPx(), pathEffect = guide)
+        if (dragging) drawLine(accent.copy(alpha = .6f), Offset(m, center.y), Offset(m + w, center.y),
+            strokeWidth = 1.dp.toPx(), pathEffect = guide)
+        if (h > 55.dp.toPx()) {
+            val style = TextStyle(color = ink.copy(alpha = .68f), fontSize = 10.sp)
+            for ((title, db) in listOf("+6" to 6, "0" to 0, "−6" to -6)) {
+                if (bands.any { x(it.hz) < m + 12.dp.toPx() && abs(y(it.db) - y(db)) < 12.dp.toPx() }) continue
+                val label = labels.measure(title, style)
+                drawText(label, topLeft = Offset(0f, y(db) - label.size.height / 2f))
+            }
+        }
         val curve = Path().apply {
             moveTo(m, y(bands.first().db))
-            for (band in bands) lineTo(x(band.hz), y(band.db))
+            // Rounded links stay between their endpoints. This is the editable
+            // profile, not a measured response or a calculated Q curve.
+            lineTo(x(bands.first().hz), y(bands.first().db))
+            for (index in 1 until bands.size) {
+                val left = bands[index - 1]
+                val right = bands[index]
+                val dx = (x(right.hz) - x(left.hz)) * .38f
+                cubicTo(x(left.hz) + dx, y(left.db), x(right.hz) - dx, y(right.db),
+                    x(right.hz), y(right.db))
+            }
             lineTo(m + w, y(bands.last().db))
         }
-        drawPath(curve, accent, style = Stroke(width = 2.5.dp.toPx()))
+        drawPath(curve, accent, style = Stroke(width = 2.5.dp.toPx(), join = StrokeJoin.Round))
         curve.lineTo(m + w, m + h)
         curve.lineTo(m, m + h)
         curve.close()
         drawPath(curve, Brush.verticalGradient(listOf(accent.copy(alpha = .32f), Color.Transparent)))
         for (band in bands.sortedBy { it.hz == active.hz }) {
             val at = Offset(x(band.hz), y(band.db))
-            if (band.hz == active.hz) drawCircle(accent.copy(alpha = .25f), 13.dp.toPx(), at)
+            if (band.hz == active.hz) drawCircle(accent.copy(alpha = .25f), (if (dragging) 18.dp else 13.dp).toPx(), at)
             drawCircle(accent, if (band.hz == active.hz) 8.dp.toPx() else 6.dp.toPx(), at)
             drawCircle(surface, 3.dp.toPx(), at)
         }
     }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (band in bands) {
-            val custom = band.hz !in MediaEqProfile.quickFrequencies
+            val custom = !band.quick
             val chosen = band.hz == active.hz
-            PadKey("${band.hz} Hz" + if (chosen && custom) " ✎" else "", if (chosen) accent else ink, surface) {
-                if (chosen && custom) edit(band) else selected = band.hz
+            PadKey(
+                "${band.hz} Hz" + if (chosen && custom) " ✎" else "",
+                if (chosen) accent else ink,
+                if (chosen) accent.copy(alpha = .2f) else surface,
+                compact = bands.size > 5,
+            ) {
+                if (chosen) edit(band) else select(band.hz)
             }
         }
     }
