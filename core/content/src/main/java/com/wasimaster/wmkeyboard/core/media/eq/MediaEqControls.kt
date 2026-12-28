@@ -187,7 +187,7 @@ private fun EqBandEditor(
 ) {
     var hz by rememberSaveable(band?.hz) { mutableStateOf(band?.hz?.toString().orEmpty()) }
     var db by rememberSaveable(band?.hz) { mutableStateOf(band?.db?.toString() ?: "0") }
-    val initialDb = rememberSaveable(band?.hz) { band?.db }
+    val initialDb = rememberSaveable(band?.hz) { band?.db ?: 0 }
     val changedElsewhere = band != null && band.db != initialDb
     var frequencyTouched by rememberSaveable(band?.hz) { mutableStateOf(false) }
     val fixed = band != null && band.hz in MediaEqProfile.quickFrequencies
