@@ -108,3 +108,44 @@ Comprobar paquete, ABI, versión, firma y hash. Guardar en privado el binario y 
 - GitHub `52219914393` y `52233678159`: 23/24; se destrabó el diálogo, pero quedaron fallas de verificación de la sugerencia y de inyección táctil. Las correcciones y regresiones deben pasar juntas antes de empaquetar. Sin prueba de audio real ni nueva APK de esta revisión.
 
 - **Verificación 04:21 (Chile):** `52244685306` sobre `ccb7faf` compiló el código de prueba. El resultado registró 21 entradas: 19 aprobadas y dos errores a nivel de clase. `MediaEqPanelTest` y `NamedEqPresetsTest` no llegaron a ejecutar sus casos: Maven Central respondió HTTP 429 al descargar el Android simulado de Robolectric. No es un diagnóstico de error del EQ. No se generó APK; próximo paso: completar ambas suites con la dependencia oficial disponible.
+
+## Pulso ARM64 · 28 de diciembre de 2026
+
+Rama `qa/pulso-arm64` desde `a5a666b`. El [código de la compilación](https://github.com/Aless-sz/WM/commit/632b6caf06337edee1d0a22808b09b67955565b4) incluye ajustes de tres áreas.
+
+- El EQ examina los reproductores locales en reproducción en orden de prioridad. Omite controladores incompatibles y acepta el primero que publique un ID positivo para música. No filtra por nombre de aplicación. Una sesión de control, título o carátula por sí solos no permiten adjuntar un efecto.
+- El editor del teclado bloquea guardar y borrar si la banda ha cambiado en Ajustes. Las pruebas cubren la segunda apertura de «Agregar banda», la edición a 260 dp y el gráfico tras reducir el ancho de 380 a 260 dp.
+- La tarea de Actions descarga y valida por SHA-256 los dos archivos de Android para Robolectric antes de ejecutar pruebas. Al actualizar Robolectric conviene revisar las versiones y las sumas de `.github/scripts/pulso-robolectric.sh`.
+
+### Compilación y pruebas
+
+**Pruebas locales.** Las 33 pruebas del código de compilación pasaron con Gradle 9.8.2, JDK 21 y Robolectric 4.17. La segunda pasada local incluyó una prueba adicional, `MediaEqCrossPanelTest`. Pasaron 34 de 34 sin omisiones. El caso adicional crea «Viaje», rechaza « viaje », aplica Graves desde el teclado, observa los dB en Multimedia, cancela y confirma la actualización del preset y lo restaura conservando la banda de 500 Hz.
+
+```sh
+runtime_dir="$(mktemp -d)"
+bash .github/scripts/pulso-robolectric.sh "$runtime_dir"
+JAVA_TOOL_OPTIONS="-Drobolectric.dependency.dir=$runtime_dir" \
+  ./gradlew --no-configuration-cache --max-workers=2 \
+  :core:content:testDebugUnitTest -Pwmkb.eqUiTest=true -Pwmkb.skipBenchmarks=true \
+  --tests 'com.wasimaster.wmkeyboard.core.media.eq.*'
+```
+
+**GitHub Actions.** [Ejecución 52273903621](https://github.com/Aless-sz/WM/actions/runs/52273903621) aprobada. Pasaron las 33 pruebas y se generaron los dos APK. Al descargarlos se verificaron los hashes de los ZIP y de los APK, el paquete de cada variante, código 530, solo ARM64, alineación de 16 KB, integridad y presencia de los componentes de IME y EQ. Lab tiene firma v2 de prueba. El otro APK se verificó sin firma. El commit posterior de continuidad incorpora únicamente documentación, la prueba entre paneles y su comprobación en la lista de suites para futuras ejecuciones.
+
+| Archivo | Paquete | Uso |
+| --- | --- | --- |
+| `WM-EQ-Pulso-Lab-530-arm64.apk` | `com.wasimaster.wmkeyboard.eqpulso.lab` | Prueba instalable aparte. La clave de depuración del ejecutor es temporal. No confiar en ella para futuras actualizaciones de Lab. |
+| `WM-EQ-Pulso-530-arm64-unsigned.apk` | `com.wasimaster.wmkeyboard.eqpulso` | Entrada sin firmar para la firma privada de Pulso. No instalar directamente. |
+
+SHA-256 de los APK extraídos
+
+- [Pulso Lab](https://github.com/Aless-sz/WM/actions/runs/52273903621/artifacts/18040759350) — `c07739b33be86280476c46d2c6983ae7fa6c232f0bca5cccd9522595dd034312`
+- [Pulso sin firma](https://github.com/Aless-sz/WM/actions/runs/52273903621/artifacts/18040484375) — `364ed0e52dc51b7aca2ade5ed1d047f066bc6d38bd714836bc1b2ea8d33ef6c0`
+
+El flujo usa `assembleIntlDebug`, base 53 y los dos modos explícitos `-Pwmkb.pulsoLab=true` o `-Pwmkb.pulso=true -Pwmkb.pulsoUnsigned=true`. Los archivos de Actions se conservan 14 días. Mantener el firmante oficial fuera del repositorio y verificar identidad, versión y certificado antes de actualizar Pulso.
+
+### Pendiente en hardware
+
+1. En el RedMagic, abrir Herramientas → EQ con el reproductor ya sonando. Registrar por separado reproducción detectada, sesión de efecto y cambio audible. Repetir con otro reproductor local y dos controladores presentes.
+2. Con una sesión conectada, apagar y encender sin pausar. Probar pausa y Play, ocultar el teclado y retirar la tarea de recientes. Distinguir la retirada de la tarea de la muerte del proceso.
+3. Comparar con el efecto apagado a volumen bajo y constante por Bluetooth, cable y parlante. Revisar batería y la interfaz del IME estrecho. La prueba de actualización con datos anteriores requiere el paquete Pulso y su certificado permanente.

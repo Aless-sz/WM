@@ -55,7 +55,7 @@ jobs:
           p = pathlib.Path('core/content/build/test-results/testDebugUnitTest')
           suites = [E.parse(x).getroot() for x in p.glob('TEST-*.xml')]
           names = {s.get('name', '').split('.')[-1] for s in suites}
-          expected = {'NamedEqPresetsTest', 'MediaEqPanelTest', 'MediaEqPlaybackTest', 'MediaEqSessionsTest', 'MediaEqProfileTest'}
+          expected = {'NamedEqPresetsTest', 'MediaEqPanelTest', 'MediaEqCrossPanelTest', 'MediaEqPlaybackTest', 'MediaEqSessionsTest', 'MediaEqProfileTest'}
           for suite in suites:
               for case in suite.findall('testcase'):
                   failure = case.find('failure')
