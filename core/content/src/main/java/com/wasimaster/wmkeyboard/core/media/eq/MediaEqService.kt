@@ -47,8 +47,8 @@ object MediaEqState {
 
     fun savePreset(context: Context) {
         val current = bands.value
+        NamedEqPresets.open(context).saveQuick(context.getString(R.string.wm_eq_mine), current)
         favorite.value = current
-        prefs(context).edit().putString("favorite", MediaEqProfile.encode(current)).apply()
     }
 
     fun update(context: Context, bands: List<MediaEqBand>) {
