@@ -79,6 +79,7 @@ open class WMApplication : Application() {
             com.wasimaster.wmkeyboard.core.modules.GoogleLibraries.applyToGates()
             return
         }
+        com.wasimaster.wmkeyboard.core.media.eq.MediaEqReceiver.listen(this)
         // Which of the two flavours this is, said here because here is the
         // only place that knows. The log lives in :core:common and compiles
         // against :core:config, which has no flavours, so left to itself a

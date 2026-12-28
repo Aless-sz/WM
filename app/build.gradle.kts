@@ -3,6 +3,7 @@ import io.gitlab.arturbosch.detekt.DetektCreateBaselineTask
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
+import java.security.KeyStore
 import java.time.Duration
 import java.util.Properties
 import java.util.zip.Deflater
@@ -247,6 +248,7 @@ val splitApks = flag("wmkb.splitApks", "WMKB_SPLIT_APKS")
 // release asset names and the changelog files keep the plain number, which
 // is what the update checks compare.
 val abiDigits = linkedMapOf("armeabi-v7a" to 1, "arm64-v8a" to 2)
+val pulsoBuild = providers.gradleProperty("wmkb.pulso").orNull == "true"
 val baseVersionCode = providers.gradleProperty("wmkb.versionCode").get().toInt()
 
 // `-Pwmkb.abi=arm64-v8a`: a release with that ABI's native code alone and that
@@ -405,6 +407,28 @@ android {
     }
 
     signingConfigs {
+        if (pulsoBuild) {
+            require(providers.gradleProperty("wmkb.mediaEqSideBySide").orNull != "true")
+            require(baseVersionCode >= 52) { "Pulso requires -Pwmkb.versionCode=52 or higher" }
+            val keyFile = file(providers.environmentVariable("WM_PULSO_STORE").get())
+            val passwordFile = file(providers.environmentVariable("WM_PULSO_PASSWORD_FILE").get())
+            val secret = passwordFile.readText().trim()
+            val keys = KeyStore.getInstance("PKCS12")
+            keyFile.inputStream().use { keys.load(it, secret.toCharArray()) }
+            require(keys.isKeyEntry("pulso"))
+            val digest = MessageDigest.getInstance("SHA-256").digest(keys.getCertificate("pulso").encoded)
+            require(digest.joinToString("") { "%02x".format(it) } ==
+                "14a4b92aebf7725b6a928367f446ab495b6fc99eafdaafd79080a8981508329a") {
+                "Incorrect Pulso certificate. Refusing to sign."
+            }
+            create("pulso") {
+                storeFile = keyFile
+                storeType = "PKCS12"
+                storePassword = secret
+                keyAlias = "pulso"
+                keyPassword = secret
+            }
+        }
         create("release") {
             val storeFilePath = apiKey("RELEASE_STORE_FILE", "RELEASE_STORE_FILE")
             if (storeFilePath.isNotEmpty()) {
@@ -421,7 +445,12 @@ android {
 
     buildTypes {
         debug {
-            if (providers.gradleProperty("wmkb.mediaEqSideBySide").orNull == "true") {
+            if (pulsoBuild) {
+                applicationIdSuffix = ".eqpulso"
+                signingConfig = signingConfigs.getByName("pulso")
+                manifestPlaceholders["wmEqAppLabel"] = "@string/wm_eq_pulso_name"
+                manifestPlaceholders["wmEqImeLabel"] = "@string/wm_eq_pulso_name"
+            } else if (providers.gradleProperty("wmkb.mediaEqSideBySide").orNull == "true") {
                 applicationIdSuffix = ".eqtest"
                 manifestPlaceholders["wmEqAppLabel"] = "@string/wm_eq_test_app_name"
                 manifestPlaceholders["wmEqImeLabel"] = "@string/wm_eq_test_app_name"

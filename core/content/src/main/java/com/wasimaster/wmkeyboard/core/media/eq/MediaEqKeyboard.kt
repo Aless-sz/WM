@@ -1,0 +1,213 @@
+package com.wasimaster.wmkeyboard.core.media.eq
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.wasimaster.wmkeyboard.content.R
+import kotlin.math.roundToInt
+
+private data class Editor(val original: MediaEqBand?)
+
+@Composable
+fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean) {
+    val context = LocalContext.current
+    LaunchedEffect(context) { MediaEqState.load(context) }
+    val bands by MediaEqState.bands.collectAsState()
+    val status by MediaEqState.status.collectAsState()
+    var editor by remember { mutableStateOf<Editor?>(null) }
+    fun update(next: List<MediaEqBand>) = MediaEqState.update(context, next)
+    AnimatedContent(
+        targetState = editor,
+        transitionSpec = {
+            if (motion) fadeIn(tween(160)) togetherWith fadeOut(tween(100))
+            else EnterTransition.None togetherWith ExitTransition.None
+        },
+        modifier = Modifier.fillMaxSize(),
+        label = "eqBandEditor",
+    ) { edit ->
+        if (edit != null) {
+            BandPad(edit.original, bands, accent, ink, surface, onCancel = { editor = null }) { band ->
+                val current = MediaEqState.bands.value
+                update(current.filterNot { it.hz == edit.original?.hz } + listOfNotNull(band))
+                editor = null
+            }
+        } else {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val length = (maxHeight - 124.dp).coerceIn(96.dp, 220.dp)
+                val width = (maxWidth / bands.size).coerceIn(68.dp, 112.dp)
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val label = when (status) {
+                        MediaEqStatus.WAITING -> R.string.wm_eq_standby
+                        MediaEqStatus.ATTACHED -> R.string.wm_eq_connected
+                        else -> status.label()
+                    }
+                    Text(stringResource(label), color = ink, fontSize = 12.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        for (preset in MediaEqPreset.entries) {
+                            val name = when (preset) {
+                                MediaEqPreset.FLAT -> R.string.wm_eq_flat
+                                MediaEqPreset.BASS -> R.string.wm_eq_bass
+                                MediaEqPreset.SOFT -> R.string.wm_eq_soft
+                            }
+                            val next = MediaEqProfile.withPreset(bands, preset)
+                            PadKey(stringResource(name), if (bands == next) accent else ink,
+                                if (bands == next) accent.copy(alpha = .16f) else surface) { update(next) }
+                        }
+                        if (bands.count { it.hz !in MediaEqProfile.quickFrequencies } < MediaEqProfile.MAX_CUSTOM) {
+                            PadKey("+ " + stringResource(R.string.wm_eq_insert), accent, surface) { editor = Editor(null) }
+                        }
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        for (band in bands) {
+                            val hz = "${band.hz} Hz"
+                            Column(Modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(stringResource(R.string.wm_eq_db, band.db),
+                                    color = if (band.db == 0) ink else accent, fontSize = 13.sp)
+                                // Give the slider real vertical bounds, including touch and accessibility.
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Slider(
+                                        value = band.db.toFloat(),
+                                        onValueChange = { gain ->
+                                            val db = gain.roundToInt()
+                                            if (db != band.db) update(MediaEqState.bands.value.map {
+                                                if (it.hz == band.hz) it.copy(db = db) else it
+                                            })
+                                        },
+                                        steps = 11,
+                                        valueRange = -6f..6f,
+                                        colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent,
+                                            inactiveTrackColor = ink.copy(alpha = .20f)),
+                                        modifier = Modifier.width(48.dp).height(length).semantics { contentDescription = hz }
+                                            .layout { measurable, bounds ->
+                                                val track = measurable.measure(Constraints.fixed(bounds.maxHeight, bounds.maxWidth))
+                                                layout(track.height, track.width) {
+                                                    track.placeWithLayer(0, track.width) {
+                                                        transformOrigin = TransformOrigin(0f, 0f)
+                                                        rotationZ = -90f
+                                                    }
+                                                }
+                                            },
+                                    )
+                                }
+                                if (band.hz in MediaEqProfile.quickFrequencies) {
+                                    Text(hz, color = ink, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp))
+                                } else {
+                                    val editLabel = stringResource(R.string.wm_eq_edit, band.hz)
+                                    PadKey(hz, accent, surface, Modifier.semantics { contentDescription = editLabel }) {
+                                        editor = Editor(band)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A keyboard cannot depend on another IME to enter a frequency.
+@Composable
+private fun BandPad(
+    original: MediaEqBand?, bands: List<MediaEqBand>, accent: Color, ink: Color,
+    surface: Color, onCancel: () -> Unit, commit: (MediaEqBand?) -> Unit,
+) {
+    var hz by remember(original) { mutableStateOf(original?.hz?.toString().orEmpty()) }
+    var db by remember(original) { mutableStateOf(original?.db ?: 0) }
+    val error = MediaEqProfile.validate(hz, db.toString(), bands, original?.hz)
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(hz.ifEmpty { "—" } + " Hz", color = ink, fontSize = 18.sp)
+            PadKey("−", accent, surface, enabled = db > -6) { db-- }
+            Text(stringResource(R.string.wm_eq_db, db), color = ink)
+            PadKey("+", accent, surface, enabled = db < 6) { db++ }
+        }
+        if (error != null) Text(stringResource(error.label()), color = ink, fontSize = 13.sp)
+        for (digits in listOf("12345", "67890")) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                for (digit in digits) {
+                    PadKey(digit.toString(), ink, surface, Modifier.weight(1f)) {
+                        if (hz.length < 5) hz += digit
+                    }
+                }
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            PadKey(stringResource(R.string.wm_eq_back), ink, surface, onClick = onCancel)
+            val erase = stringResource(R.string.wm_eq_erase)
+            PadKey("⌫", ink, surface, Modifier.semantics { contentDescription = erase }) { hz = hz.dropLast(1) }
+            if (original != null) PadKey(stringResource(R.string.wm_eq_delete), ink, surface) { commit(null) }
+            PadKey(stringResource(if (original == null) R.string.wm_eq_insert else R.string.wm_eq_apply),
+                accent, surface, enabled = error == null) {
+                if (error == null) commit(MediaEqBand(hz.toInt(), db))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PadKey(
+    title: String, ink: Color, surface: Color, modifier: Modifier = Modifier,
+    enabled: Boolean = true, onClick: () -> Unit,
+) {
+    Box(
+        modifier.clip(RoundedCornerShape(16.dp)).background(surface)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(title, color = if (enabled) ink else ink.copy(alpha = .45f), fontSize = 13.sp)
+    }
+}

@@ -14,6 +14,20 @@ object MediaEqProfile {
     val quickFrequencies = listOf(160, 1800, 8000)
     val flat = quickFrequencies.map { MediaEqBand(it, 0) }
 
+    enum class InvalidBand { EMPTY, FREQUENCY, GAIN, DUPLICATE, FULL }
+
+    fun validate(hz: String, db: String, bands: List<MediaEqBand>, previous: Int? = null): InvalidBand? = when {
+        hz.isBlank() -> InvalidBand.EMPTY
+        (hz.toIntOrNull() ?: 0) !in MIN_HZ..MAX_HZ -> InvalidBand.FREQUENCY
+        (db.toIntOrNull() ?: Int.MAX_VALUE) !in -MAX_DB..MAX_DB -> InvalidBand.GAIN
+        bands.any { it.hz == hz.toInt() && it.hz != previous } -> InvalidBand.DUPLICATE
+        previous == null && bands.count { it.hz !in quickFrequencies } >= MAX_CUSTOM -> InvalidBand.FULL
+        else -> null
+    }
+
+    fun withPreset(bands: List<MediaEqBand>, preset: MediaEqPreset): List<MediaEqBand> =
+        normalize(bands.filterNot { it.hz in quickFrequencies } + preset(preset))
+
     fun normalize(bands: List<MediaEqBand>): List<MediaEqBand> {
         val quick = quickFrequencies.map { hz ->
             MediaEqBand(hz, (bands.lastOrNull { it.hz == hz }?.db ?: 0).coerceIn(-MAX_DB, MAX_DB))

@@ -10736,6 +10736,7 @@ internal fun toolLabelRes(tool: ToolbarTool): Int = when (tool) {
     ToolbarTool.TEXT_REPEAT -> R.string.ime_tool_text_repeat
     ToolbarTool.TYPING_TEST -> R.string.ime_tool_typing_test
     ToolbarTool.SPEED_TEST -> R.string.ime_tool_speed_test
+    ToolbarTool.MEDIA_EQ -> com.wasimaster.wmkeyboard.content.R.string.wm_eq_short
     ToolbarTool.MEDIA_CONTROL -> R.string.ime_tool_media_control
     ToolbarTool.KDE_CONNECT -> R.string.ime_tool_kde_connect
     ToolbarTool.STATISTICS -> R.string.ime_tool_statistics
@@ -10889,6 +10890,7 @@ private fun toolActive(tool: ToolbarTool, state: KeyboardUiState): Boolean = whe
     ToolbarTool.TEXT_REPEAT -> state.panel == PanelMode.TEXT_REPEAT
     ToolbarTool.TYPING_TEST -> state.panel == PanelMode.TYPING_TEST
     ToolbarTool.SPEED_TEST -> state.panel == PanelMode.SPEED_TEST
+    ToolbarTool.MEDIA_EQ -> state.panel == PanelMode.MEDIA_EQ
     ToolbarTool.MEDIA_CONTROL -> state.panel == PanelMode.MEDIA_CONTROL
     ToolbarTool.KDE_CONNECT -> state.panel == PanelMode.KDE_CONNECT
     ToolbarTool.PLUGINS -> state.panel == PanelMode.PLUGINS
@@ -16804,7 +16806,7 @@ private val FullBleedPanels = setOf(
     PanelMode.OCR, PanelMode.QR_SCAN, PanelMode.DOC_SCAN, PanelMode.CALCULATOR, PanelMode.CURRENCY,
     PanelMode.UNIT_CONVERT, PanelMode.CALENDAR, PanelMode.AI,
     PanelMode.TRANSLATE, PanelMode.WEB_SEARCH, PanelMode.IMAGE_SEARCH,
-    PanelMode.DICTIONARY, PanelMode.SYMBOLS, PanelMode.MEDIA_CONTROL, PanelMode.KDE_CONNECT,
+    PanelMode.DICTIONARY, PanelMode.SYMBOLS, PanelMode.MEDIA_EQ, PanelMode.MEDIA_CONTROL, PanelMode.KDE_CONNECT,
     PanelMode.VOCABULARY, PanelMode.LEARN_FROM_TEXT, PanelMode.NOTES,
     PanelMode.APP_LAUNCHER, PanelMode.THEMES, PanelMode.SNIPPETS, PanelMode.WIKIPEDIA,
     PanelMode.AI_REPLY, PanelMode.LOCATION, PanelMode.CLOCK, PanelMode.TODO, PanelMode.WM_PASS,
@@ -18505,6 +18507,7 @@ private fun KeyboardBody(
                         onQueryTap = onMediaQueryTap,
                     )
                 }
+                PanelMode.MEDIA_EQ -> KeyboardEqPanel(state) { onPanelChange(PanelMode.MEDIA_EQ) }
                 PanelMode.MEDIA_CONTROL -> MediaControlWithEq(
                     state = state,
                     onClose = { onPanelChange(PanelMode.MEDIA_CONTROL) },

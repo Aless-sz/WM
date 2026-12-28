@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="wm_eq_pulso_name" translatable="false">WM EQ Pulso</string>
+    <string name="wm_eq_short" translatable="false">EQ</string>
     <string name="wm_eq_title">Media equalizer</string>
     <string name="wm_eq_notification">Listening for compatible music sessions</string>
     <string name="wm_eq_android">Requires Android 9 or later.</string>
@@ -26,4 +28,17 @@
     <string name="wm_eq_save">Save band</string>
     <string name="wm_eq_remove">Remove band</string>
     <string name="wm_eq_test_app_name">WM Keyboard EQ Test</string>
+    <string name="wm_eq_empty">Enter a frequency in Hz.</string>
+    <string name="wm_eq_invalid_hz">Use 40 to 16,000 Hz.</string>
+    <string name="wm_eq_invalid_db">Use −6 to +6 dB.</string>
+    <string name="wm_eq_duplicate">This frequency is already in use.</string>
+    <string name="wm_eq_full">Five extra bands in use.</string>
+    <string name="wm_eq_edit">Edit %1$d Hz</string>
+    <string name="wm_eq_back">Back</string>
+    <string name="wm_eq_insert">Add</string>
+    <string name="wm_eq_delete">Remove</string>
+    <string name="wm_eq_apply">Save</string>
+    <string name="wm_eq_standby">Waiting for a music session</string>
+    <string name="wm_eq_connected">Music session connected</string>
+    <string name="wm_eq_erase">Delete digit</string>
 </resources>

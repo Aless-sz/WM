@@ -45,30 +45,12 @@ fun MediaEqControls(
             Text(stringResource(R.string.wm_eq_android), color = textColor)
             return@Column
         }
-        val statusText = when (status) {
-            MediaEqStatus.OFF -> R.string.wm_eq_off
-            MediaEqStatus.STARTING -> R.string.wm_eq_starting
-            MediaEqStatus.WAITING -> R.string.wm_eq_waiting
-            MediaEqStatus.ATTACHED -> R.string.wm_eq_attached
-            MediaEqStatus.EFFECT_UNAVAILABLE -> R.string.wm_eq_unavailable
-            MediaEqStatus.START_FAILED -> R.string.wm_eq_start_failed
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(status.label()), color = textColor, modifier = Modifier.weight(1f))
+            EqPower(accent)
         }
-        Text(stringResource(statusText), color = textColor)
-        Row {
-            if (!advanced) {
-                TextButton(onClick = openSettings) { Text(stringResource(R.string.wm_eq_settings), color = accent) }
-                if (status in listOf(MediaEqStatus.WAITING, MediaEqStatus.ATTACHED, MediaEqStatus.EFFECT_UNAVAILABLE)) {
-                    TextButton(onClick = { MediaEqState.stop(context) }) {
-                        Text(stringResource(R.string.wm_eq_stop), color = accent)
-                    }
-                }
-            } else {
-                val off = status == MediaEqStatus.OFF || status == MediaEqStatus.START_FAILED
-                TextButton(
-                    enabled = status != MediaEqStatus.STARTING,
-                    onClick = { if (off) MediaEqState.start(context) else MediaEqState.stop(context) },
-                ) { Text(stringResource(if (off) R.string.wm_eq_start else R.string.wm_eq_stop), color = accent) }
-            }
+        if (!advanced) {
+            TextButton(onClick = openSettings) { Text(stringResource(R.string.wm_eq_settings), color = accent) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (preset in MediaEqPreset.entries) {
@@ -76,7 +58,7 @@ fun MediaEqControls(
                 val quick = bands.filter { it.hz in MediaEqProfile.quickFrequencies }
                 FilterChip(
                     selected = presetBands == quick,
-                    onClick = { MediaEqState.update(context, bands.filterNot { it.hz in MediaEqProfile.quickFrequencies } + presetBands) },
+                    onClick = { MediaEqState.update(context, MediaEqProfile.withPreset(bands, preset)) },
                     label = { Text(stringResource(when (preset) {
                         MediaEqPreset.FLAT -> R.string.wm_eq_flat
                         MediaEqPreset.BASS -> R.string.wm_eq_bass
@@ -132,13 +114,8 @@ private fun EqBandEditor(
 ) {
     var hz by remember(band) { mutableStateOf(band?.hz?.toString().orEmpty()) }
     var db by remember(band) { mutableStateOf(band?.db?.toString() ?: "0") }
-    val frequency = hz.toIntOrNull()
-    val gain = db.toIntOrNull()
-    val next = if (frequency != null && gain != null &&
-        frequency in MediaEqProfile.MIN_HZ..MediaEqProfile.MAX_HZ &&
-        gain in -MediaEqProfile.MAX_DB..MediaEqProfile.MAX_DB &&
-        bands.none { it.hz == frequency && it.hz != band?.hz }
-    ) MediaEqBand(frequency, gain) else null
+    val error = MediaEqProfile.validate(hz, db, bands, band?.hz)
+    val next = if (error == null) MediaEqBand(hz.toInt(), db.toInt()) else null
     Column {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(hz, { hz = it.take(5) }, modifier = Modifier.weight(1f), singleLine = true,
@@ -147,6 +124,7 @@ private fun EqBandEditor(
             OutlinedTextField(db, { db = it.take(3) }, modifier = Modifier.weight(1f), singleLine = true,
                 label = { Text(stringResource(R.string.wm_eq_gain), color = textColor) })
         }
+        if (error != null) Text(stringResource(error.label()), color = textColor)
         Row {
             TextButton(enabled = next != null && next != band, onClick = {
                 next?.let { commit(it); if (band == null) { hz = ""; db = "0" } }
@@ -155,5 +133,35 @@ private fun EqBandEditor(
                 Text(stringResource(R.string.wm_eq_remove), color = accent)
             }
         }
+    }
+}
+
+internal fun MediaEqStatus.label(): Int = when (this) {
+    MediaEqStatus.OFF -> R.string.wm_eq_off
+    MediaEqStatus.STARTING -> R.string.wm_eq_starting
+    MediaEqStatus.WAITING -> R.string.wm_eq_waiting
+    MediaEqStatus.ATTACHED -> R.string.wm_eq_attached
+    MediaEqStatus.EFFECT_UNAVAILABLE -> R.string.wm_eq_unavailable
+    MediaEqStatus.START_FAILED -> R.string.wm_eq_start_failed
+}
+
+internal fun MediaEqProfile.InvalidBand.label(): Int = when (this) {
+    MediaEqProfile.InvalidBand.EMPTY -> R.string.wm_eq_empty
+    MediaEqProfile.InvalidBand.FREQUENCY -> R.string.wm_eq_invalid_hz
+    MediaEqProfile.InvalidBand.GAIN -> R.string.wm_eq_invalid_db
+    MediaEqProfile.InvalidBand.DUPLICATE -> R.string.wm_eq_duplicate
+    MediaEqProfile.InvalidBand.FULL -> R.string.wm_eq_full
+}
+
+@Composable
+fun EqPower(accent: Color) {
+    val context = LocalContext.current
+    val status by MediaEqState.status.collectAsState()
+    val off = status == MediaEqStatus.OFF || status == MediaEqStatus.START_FAILED
+    TextButton(
+        enabled = status != MediaEqStatus.STARTING && Build.VERSION.SDK_INT >= 28,
+        onClick = { if (off) MediaEqState.start(context) else MediaEqState.stop(context) },
+    ) {
+        Text(stringResource(if (off) R.string.wm_eq_start else R.string.wm_eq_stop), color = accent)
     }
 }

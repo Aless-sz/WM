@@ -48,7 +48,7 @@ enum class ToolbarTool {
     TRANSLATE, GIF, STICKER, WEB_SEARCH, IMAGE_SEARCH,
     OCR, QR_SCAN, DOC_SCAN, VOICE, GRAMMAR,
     WIKIPEDIA, SYMBOLS, CALCULATOR, UNIT_CONVERT, CURRENCY, QR_GEN, PASSWORD_GEN, AI,
-    MODES, TYPING_TEST, MEDIA_CONTROL, PLUGINS, POWER_SAVING, APP_LAUNCHER, FANCY,
+    MODES, TYPING_TEST, MEDIA_CONTROL, MEDIA_EQ, PLUGINS, POWER_SAVING, APP_LAUNCHER, FANCY,
     // One of the user's secondary layouts — a grid reached by a key or this
     // tool rather than by picking a language — shown over the letters and
     // taken off again (issue #62). Which one is a setting on the tool's page.
@@ -413,6 +413,7 @@ val NetworkOnlyTools: Set<ToolbarTool> = setOf(
 // zxing-cpp where ML Kit's barcode reader is not, and text scan, which reads
 // with PaddleOCR on MNN where neither ML Kit nor LiteRT is.
 fun isSupportedTool(tool: ToolbarTool): Boolean = when {
+    tool == ToolbarTool.MEDIA_EQ -> Build.VERSION.SDK_INT >= 28
     // Nothing but a connection to offer, so not in the offline build (#292).
     OfflineBuild.isThisBuild && tool in NetworkOnlyTools -> false
     !BuildConfig.ENABLE_GRAMMAR && tool == ToolbarTool.GRAMMAR -> false
@@ -485,7 +486,7 @@ val MinimalTools: Set<ToolbarTool> = setOf(
  * (sensors, scanners, generators) off until asked for.
  */
 val RecommendedTools: Set<ToolbarTool> = MinimalTools + setOf(
-    ToolbarTool.THEMES, ToolbarTool.DICTIONARY, ToolbarTool.FANCY, ToolbarTool.TRANSLATE,
+    ToolbarTool.MEDIA_EQ, ToolbarTool.THEMES, ToolbarTool.DICTIONARY, ToolbarTool.FANCY, ToolbarTool.TRANSLATE,
     ToolbarTool.AUTOCORRECT, ToolbarTool.SNIPPETS, ToolbarTool.ONE_HANDED, ToolbarTool.SPLIT,
     ToolbarTool.TEXT_EDIT, ToolbarTool.TRACKPAD, ToolbarTool.HANDWRITING, ToolbarTool.OCR,
     ToolbarTool.UNDO, ToolbarTool.REDO,

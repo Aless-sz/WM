@@ -194,6 +194,7 @@ internal fun toolTitle(tool: ToolbarTool): Int = when (tool) {
     ToolbarTool.TEXT_REPEAT -> R.string.fonts_tool_text_repeat_title
     ToolbarTool.TYPING_TEST -> R.string.fonts_tool_typing_test_title
     ToolbarTool.SPEED_TEST -> R.string.fonts_tool_speed_test_title
+    ToolbarTool.MEDIA_EQ -> com.wasimaster.wmkeyboard.content.R.string.wm_eq_short
     ToolbarTool.MEDIA_CONTROL -> R.string.fonts_tool_media_control_title
     ToolbarTool.KDE_CONNECT -> ImeR.string.ime_tool_kde_connect
     ToolbarTool.STATISTICS -> ImeR.string.ime_tool_statistics
@@ -311,6 +312,7 @@ internal fun toolDescription(tool: ToolbarTool): Int = when (tool) {
     ToolbarTool.TEXT_REPEAT -> R.string.fonts_tool_text_repeat_desc
     ToolbarTool.TYPING_TEST -> R.string.fonts_tool_typing_test_desc
     ToolbarTool.SPEED_TEST -> R.string.fonts_tool_speed_test_desc
+    ToolbarTool.MEDIA_EQ -> com.wasimaster.wmkeyboard.content.R.string.wm_eq_title
     ToolbarTool.MEDIA_CONTROL -> R.string.fonts_tool_media_control_desc
     ToolbarTool.KDE_CONNECT -> R.string.fonts_tool_kde_connect_desc
     ToolbarTool.STATISTICS -> R.string.fonts_tool_statistics_desc
@@ -880,7 +882,7 @@ private val PanelTools = listOf(
     ToolbarTool.EMOJI, ToolbarTool.CLIPBOARD, ToolbarTool.SNIPPETS, ToolbarTool.NOTES, ToolbarTool.TODO, ToolbarTool.WM_PASS,
     ToolbarTool.TEXT_EDIT, ToolbarTool.TRACKPAD, ToolbarTool.NUMPAD, ToolbarTool.HANDWRITING,
     ToolbarTool.VOICE, ToolbarTool.CAMERA, ToolbarTool.GALLERY, ToolbarTool.DICTIONARY, ToolbarTool.VOCABULARY,
-    ToolbarTool.LEARN_FROM_TEXT, ToolbarTool.FIND_REPLACE, ToolbarTool.GRAMMAR, ToolbarTool.APP_LAUNCHER, ToolbarTool.MEDIA_CONTROL,
+    ToolbarTool.LEARN_FROM_TEXT, ToolbarTool.FIND_REPLACE, ToolbarTool.GRAMMAR, ToolbarTool.APP_LAUNCHER, ToolbarTool.MEDIA_CONTROL, ToolbarTool.MEDIA_EQ,
     ToolbarTool.MUSIC_ID, ToolbarTool.KDE_CONNECT, ToolbarTool.SEND_FILES, ToolbarTool.FILES, ToolbarTool.WM_CHROMA, ToolbarTool.REMOTE,
 )
 
@@ -889,7 +891,7 @@ private val PanelTools = listOf(
  * apps and other devices. The rest of [PanelTools] is Writing.
  */
 private val ConnectPanels = setOf(
-    ToolbarTool.CAMERA, ToolbarTool.GALLERY, ToolbarTool.APP_LAUNCHER, ToolbarTool.MEDIA_CONTROL, ToolbarTool.MUSIC_ID,
+    ToolbarTool.CAMERA, ToolbarTool.GALLERY, ToolbarTool.APP_LAUNCHER, ToolbarTool.MEDIA_CONTROL, ToolbarTool.MEDIA_EQ, ToolbarTool.MUSIC_ID,
     ToolbarTool.KDE_CONNECT, ToolbarTool.SEND_FILES, ToolbarTool.FILES, ToolbarTool.WM_CHROMA, ToolbarTool.REMOTE,
 )
 

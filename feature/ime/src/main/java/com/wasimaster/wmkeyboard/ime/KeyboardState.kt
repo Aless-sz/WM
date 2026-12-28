@@ -816,7 +816,7 @@ enum class PanelMode {
     TRANSLATE, GIF, STICKER, WEB_SEARCH, IMAGE_SEARCH,
     OCR, QR_SCAN, VOICE, GRAMMAR,
     WIKIPEDIA, SYMBOLS, CALCULATOR, UNIT_CONVERT, CURRENCY, QR_GEN, PASSWORD_GEN, AI,
-    MODES, TYPING_TEST, MEDIA_CONTROL, PLUGINS, APP_LAUNCHER,
+    MODES, TYPING_TEST, MEDIA_CONTROL, MEDIA_EQ, PLUGINS, APP_LAUNCHER,
 
     /** A paired computer over KDE Connect (issue #285). See [KdeUi]. */
     KDE_CONNECT,
@@ -1124,7 +1124,7 @@ fun panelFocusRegions(panel: PanelMode): List<FocusRegion> = when (panel) {
     // The transport (or the grant button); typing already reaches QR's buffer,
     // so its ring only needs Send. The typing test's ACTIONS is the results
     // screen's Restart — during a run the keys are the test.
-    PanelMode.MEDIA_CONTROL, PanelMode.PLUGINS -> listOf(FocusRegion.RESULTS)
+    PanelMode.MEDIA_CONTROL, PanelMode.MEDIA_EQ, PanelMode.PLUGINS -> listOf(FocusRegion.RESULTS)
     // The tab rail, then whatever the open tab offers to press. The touchpad
     // itself publishes nothing: it is a pointing surface.
     PanelMode.KDE_CONNECT -> listOf(FocusRegion.CHIPS, FocusRegion.RESULTS)

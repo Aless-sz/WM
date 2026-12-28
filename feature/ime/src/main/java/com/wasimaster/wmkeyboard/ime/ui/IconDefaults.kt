@@ -244,6 +244,7 @@ object IconDefaults {
         ToolbarTool.FILES -> Icons.Outlined.FolderOpen
         ToolbarTool.TIMESTAMP -> Icons.Outlined.EditCalendar
         ToolbarTool.GALLERY -> Icons.Outlined.PhotoLibrary
+        ToolbarTool.MEDIA_EQ -> Icons.Outlined.Tune
         ToolbarTool.MEDIA_CONTROL -> Icons.Outlined.MusicNote
         // A waveform, not a note: the note is Media controls, and this one listens.
         ToolbarTool.MUSIC_ID -> Icons.Outlined.GraphicEq

@@ -94,7 +94,7 @@ fun toolAccentColor(tool: ToolbarTool): Color = when (tool) {
     ToolbarTool.PASSWORD_MANAGER -> Color(0xFFB28900)
     // A quiet blue for a bar of words, apart from the system buttons.
     ToolbarTool.SUGGESTION_BAR -> Color(0xFF5C7CBA)
-    ToolbarTool.MEDIA_CONTROL -> Color(0xFFAB47BC)
+    ToolbarTool.MEDIA_EQ, ToolbarTool.MEDIA_CONTROL -> Color(0xFFAB47BC)
     // KDE's own blue.
     ToolbarTool.KDE_CONNECT -> Color(0xFF1D99F3)
     ToolbarTool.PLUGINS -> Color(0xFF06B6D4)

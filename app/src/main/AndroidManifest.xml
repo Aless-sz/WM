@@ -543,8 +543,18 @@
              No MAIN/LAUNCHER filter here: the launcher entry is one of the two
              activity-aliases below, so the name under the icon can change.
         -->
+        <receiver
+            android:name="com.wasimaster.wmkeyboard.core.media.eq.MediaEqReceiver"
+            android:exported="true"
+            android:permission="android.permission.MODIFY_AUDIO_SETTINGS">
+            <intent-filter>
+                <action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" />
+                <action android:name="android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION" />
+            </intent-filter>
+        </receiver>
         <service
             android:name="com.wasimaster.wmkeyboard.core.media.eq.MediaEqService"
+            android:stopWithTask="false"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property

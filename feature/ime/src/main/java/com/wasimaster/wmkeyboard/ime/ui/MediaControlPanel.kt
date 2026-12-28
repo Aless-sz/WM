@@ -597,3 +597,18 @@ private fun formatTime(ms: Long): String {
     val s = totalSeconds % 60
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
+
+@Composable
+internal fun KeyboardEqPanel(state: KeyboardUiState, onClose: () -> Unit) {
+    val kb = LocalKbTheme.current
+    FullBleedTool(
+        state,
+        title = stringResource(ContentR.string.wm_eq_short),
+        onClose = onClose,
+        headerActions = { com.wasimaster.wmkeyboard.core.media.eq.EqPower(kb.accent) },
+    ) {
+        com.wasimaster.wmkeyboard.core.media.eq.MediaEqKeyboard(
+            accent = kb.accent, ink = kb.suggestionText, surface = kb.toolCircle, motion = kb.motion.any,
+        )
+    }
+}

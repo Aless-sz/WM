@@ -10122,6 +10122,7 @@ open class WMKeyboardService : InputMethodService() {
         ToolbarTool.TRANSLATE -> PanelMode.TRANSLATE
         ToolbarTool.CLIPBOARD -> PanelMode.CLIPBOARD
         ToolbarTool.CALENDAR -> PanelMode.CALENDAR
+        ToolbarTool.MEDIA_EQ -> PanelMode.MEDIA_EQ
         ToolbarTool.MEDIA_CONTROL -> PanelMode.MEDIA_CONTROL
         ToolbarTool.DICTIONARY -> PanelMode.DICTIONARY
         ToolbarTool.WIKIPEDIA -> PanelMode.WIKIPEDIA
@@ -14440,6 +14441,7 @@ open class WMKeyboardService : InputMethodService() {
             clipboardStore.save()
         }
         if (keyboardVisible || StartedActivities.count > 0) return
+        if (com.wasimaster.wmkeyboard.core.media.eq.MediaEqState.running) return
         android.os.Process.killProcess(android.os.Process.myPid())
     }
 
@@ -43652,6 +43654,7 @@ open class WMKeyboardService : InputMethodService() {
             ToolbarTool.SEND_FILES -> openSendTool()
             ToolbarTool.FILES -> openFilesTool()
             ToolbarTool.TIMESTAMP -> insertTimestamp()
+            ToolbarTool.MEDIA_EQ -> onPanelChange(PanelMode.MEDIA_EQ)
             ToolbarTool.MEDIA_CONTROL -> onPanelChange(PanelMode.MEDIA_CONTROL)
             ToolbarTool.KDE_CONNECT -> onPanelChange(PanelMode.KDE_CONNECT)
             ToolbarTool.PLUGINS -> onPanelChange(PanelMode.PLUGINS)

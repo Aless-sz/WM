@@ -26,4 +26,17 @@
     <string name="wm_eq_save">Guardar banda</string>
     <string name="wm_eq_remove">Quitar banda</string>
     <string name="wm_eq_test_app_name">WM Keyboard · Prueba EQ</string>
+    <string name="wm_eq_empty">Escribe una frecuencia en Hz.</string>
+    <string name="wm_eq_invalid_hz">Usa de 40 a 16.000 Hz.</string>
+    <string name="wm_eq_invalid_db">Usa de −6 a +6 dB.</string>
+    <string name="wm_eq_duplicate">Esta frecuencia ya existe.</string>
+    <string name="wm_eq_full">Ya hay cinco bandas adicionales.</string>
+    <string name="wm_eq_edit">Editar %1$d Hz</string>
+    <string name="wm_eq_back">Volver</string>
+    <string name="wm_eq_insert">Agregar</string>
+    <string name="wm_eq_delete">Quitar</string>
+    <string name="wm_eq_apply">Guardar</string>
+    <string name="wm_eq_standby">Esperando una sesión de música</string>
+    <string name="wm_eq_connected">Sesión de música conectada</string>
+    <string name="wm_eq_erase">Borrar dígito</string>
 </resources>
