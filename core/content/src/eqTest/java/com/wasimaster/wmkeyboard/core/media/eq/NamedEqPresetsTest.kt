@@ -1,0 +1,66 @@
+package com.wasimaster.wmkeyboard.core.media.eq
+
+import android.content.Context
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class NamedEqPresetsTest {
+    private val preferences get() = RuntimeEnvironment.getApplication()
+        .getSharedPreferences("named_eq_test", Context.MODE_PRIVATE)
+    private val original = MediaEqProfile.flat + MediaEqBand(60, 2)
+    private val revised = MediaEqProfile.flat + MediaEqBand(60, -3)
+
+    @Test fun legacyQuickSlotMigratesOnlyOnceAndRemainsIndependent() {
+        val prefs = preferences
+        prefs.edit().clear().putString("favorite", MediaEqProfile.encode(original)).commit()
+        val first = NamedEqPresets(prefs)
+        first.load("Mi sonido")
+        assertEquals(MediaEqProfile.normalize(original), first.snapshot.value.presets.single().bands)
+
+        prefs.edit().putString("favorite", MediaEqProfile.encode(revised)).commit()
+        val reopened = NamedEqPresets(prefs)
+        reopened.load("My sound")
+        val preset = reopened.snapshot.value.presets.single()
+        assertEquals("Mi sonido", preset.name)
+        assertEquals(MediaEqProfile.normalize(original), preset.bands)
+        assertEquals(MediaEqProfile.encode(revised), prefs.getString("favorite", null))
+    }
+
+    @Test fun newAndExplicitUpdateDoNotOverwriteOtherPresets() {
+        val prefs = preferences
+        prefs.edit().clear().commit()
+        val store = NamedEqPresets(prefs).also { it.load("My sound") }
+        assertTrue(store.saveNew(" Viaje ", original))
+        assertFalse(store.saveNew("vIAJE", revised))
+        val initial = store.snapshot.value.presets.single()
+        assertTrue(store.saveNew("Casa", revised))
+        assertFalse(store.updateSelected(initial, revised))
+        assertEquals(initial, store.select("Viaje"))
+        assertTrue(store.updateSelected(initial, MediaEqProfile.flat))
+        assertFalse(store.updateSelected(initial, original))
+
+        val newStore = NamedEqPresets(prefs).also { it.load("My sound") }
+        assertEquals("Viaje", newStore.snapshot.value.selectedName)
+        assertEquals(MediaEqProfile.flat, newStore.snapshot.value.selected?.bands)
+        assertEquals(MediaEqProfile.normalize(revised), newStore.select("Casa")?.bands)
+        assertNull(prefs.getString("favorite", null))
+    }
+
+    @Test fun emptyMigrationDoesNotImportAFutureKeyboardQuickSave() {
+        val prefs = preferences
+        prefs.edit().clear().commit()
+        NamedEqPresets(prefs).load("Mi sonido")
+        prefs.edit().putString("favorite", MediaEqProfile.encode(original)).commit()
+        val reopened = NamedEqPresets(prefs).also { it.load("Mi sonido") }
+        assertTrue(reopened.snapshot.value.presets.isEmpty())
+    }
+}
