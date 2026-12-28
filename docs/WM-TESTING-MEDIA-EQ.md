@@ -1,5 +1,7 @@
 # Media EQ — WM-Testing only
 
+> [Continuidad de WM EQ Pulso](WM-EQ-PULSO.md) · versión de referencia, fallos de Spotify y pruebas pendientes. La descripción siguiente corresponde a la base.
+
 The native keyboard's media header opens the quick panel. Start explicitly in
 **Settings → Music apps → Media equalizer**; stop from either screen or its
 ongoing notification. The EQ is off by default and does not start on boot.
