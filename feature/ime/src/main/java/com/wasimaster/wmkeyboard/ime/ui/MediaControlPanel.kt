@@ -37,6 +37,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Pause
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PlayArrow
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SkipNext
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SkipPrevious
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -608,11 +609,19 @@ internal fun KeyboardEqPanel(state: KeyboardUiState, onClose: () -> Unit) {
         title = stringResource(ContentR.string.wm_eq_short),
         onClose = onClose,
         headerActions = {
-            TextButton(onClick = { graph = !graph }) {
-                Text(stringResource(if (graph) ContentR.string.wm_eq_bands else ContentR.string.wm_eq_graph),
-                    color = kb.accent)
+            OutlinedButton(onClick = { graph = !graph }) {
+                Text(
+                    stringResource(if (graph) ContentR.string.wm_eq_bands else ContentR.string.wm_eq_graph),
+                    color = kb.accent,
+                )
             }
-            com.wasimaster.wmkeyboard.core.media.eq.EqPower(kb.accent)
+            Row(
+                modifier = Modifier.padding(start = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(ContentR.string.wm_eq_short), color = kb.secondaryText, fontSize = 12.sp)
+                com.wasimaster.wmkeyboard.core.media.eq.EqPower(kb.accent)
+            }
         },
     ) {
         com.wasimaster.wmkeyboard.core.media.eq.MediaEqKeyboard(
