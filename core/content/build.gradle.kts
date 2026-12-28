@@ -134,3 +134,24 @@ dependencies {
     }
     testImplementation(libs.junit)
 }
+
+// Optional host-side EQ UI checks. No test runtime in the installed keyboard.
+if (providers.gradleProperty("wmkb.eqUiTest").orNull == "true") {
+    android {
+        testOptions.unitTests.isIncludeAndroidResources = true
+        testOptions.unitTests.all { it.maxHeapSize = "1100m" }
+    }
+    androidComponents {
+        onVariants { variant ->
+            variant.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]
+                ?.sources?.kotlin?.addStaticSourceDirectory("src/eqTest/java")
+        }
+    }
+    dependencies {
+        testImplementation(libs.robolectric)
+        testImplementation(libs.androidx.junit)
+        testImplementation(platform(libs.androidx.compose.bom))
+        testImplementation(libs.androidx.compose.ui.test.junit4)
+        debugImplementation(libs.androidx.compose.ui.test.manifest)
+    }
+}

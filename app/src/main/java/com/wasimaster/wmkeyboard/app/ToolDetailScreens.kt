@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import com.wasimaster.wmkeyboard.core.barcode.BarcodeEngine
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Check
 import com.wasimaster.wmkeyboard.app.media.MusicApps
+import com.wasimaster.wmkeyboard.app.media.MediaEqSettingsGroup
 import com.wasimaster.wmkeyboard.app.launcher.LauncherAppIcons
 import com.wasimaster.wmkeyboard.app.launcher.LauncherCombos
 import com.wasimaster.wmkeyboard.core.settings.SearchResultTap
@@ -768,6 +769,7 @@ internal fun ToolDetailSettings(
                 }
             }
         }
+        ToolbarTool.MEDIA_EQ -> MediaEqSettingsGroup()
         ToolbarTool.MEDIA_CONTROL -> {
             // Re-read whenever this screen comes back to the foreground: the
             // grant is made on a system screen, so the user leaves, ticks the

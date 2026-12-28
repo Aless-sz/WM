@@ -174,15 +174,7 @@ internal fun MusicAppsScreen(repository: SettingsRepository, settings: LiveSetti
         }
     }
 
-    SettingsGroup(stringResource(ContentR.string.wm_eq_title)) {
-        item {
-            MediaEqControls(
-                accent = MaterialTheme.colorScheme.primary,
-                textColor = MaterialTheme.colorScheme.onSurface,
-                advanced = true,
-            )
-        }
-    }
+    MediaEqSettingsGroup()
 
     val all = entries
     if (all == null) {
@@ -328,4 +320,19 @@ private fun MusicAppSearch(query: String, onQuery: (String) -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     )
+}
+
+@Composable
+internal fun MediaEqSettingsGroup() {
+    SettingsGroup(stringResource(ContentR.string.wm_eq_title)) {
+        item {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                MediaEqControls(
+                    accent = MaterialTheme.colorScheme.primary,
+                    textColor = MaterialTheme.colorScheme.onSurface,
+                    advanced = true,
+                )
+            }
+        }
+    }
 }

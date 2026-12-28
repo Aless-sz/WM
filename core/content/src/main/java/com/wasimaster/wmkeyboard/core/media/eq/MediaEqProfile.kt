@@ -1,5 +1,8 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
+import kotlin.math.ln
+import kotlin.math.roundToInt
+
 data class MediaEqBand(val hz: Int, val db: Int)
 
 enum class MediaEqPreset(val gains: List<Int>) {
@@ -27,6 +30,12 @@ object MediaEqProfile {
 
     fun withPreset(bands: List<MediaEqBand>, preset: MediaEqPreset): List<MediaEqBand> =
         normalize(bands.filterNot { it.hz in quickFrequencies } + preset(preset))
+
+    fun position(hz: Int): Float =
+        ln(hz.coerceIn(MIN_HZ, MAX_HZ).toFloat() / MIN_HZ) / ln(MAX_HZ.toFloat() / MIN_HZ)
+
+    fun dragGain(initial: Int, fractionDown: Float): Int =
+        (initial - 2 * MAX_DB * fractionDown).roundToInt().coerceIn(-MAX_DB, MAX_DB)
 
     fun normalize(bands: List<MediaEqBand>): List<MediaEqBand> {
         val quick = quickFrequencies.map { hz ->

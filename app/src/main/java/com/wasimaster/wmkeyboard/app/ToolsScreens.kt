@@ -194,7 +194,7 @@ internal fun toolTitle(tool: ToolbarTool): Int = when (tool) {
     ToolbarTool.TEXT_REPEAT -> R.string.fonts_tool_text_repeat_title
     ToolbarTool.TYPING_TEST -> R.string.fonts_tool_typing_test_title
     ToolbarTool.SPEED_TEST -> R.string.fonts_tool_speed_test_title
-    ToolbarTool.MEDIA_EQ -> com.wasimaster.wmkeyboard.content.R.string.wm_eq_short
+    ToolbarTool.MEDIA_EQ -> com.wasimaster.wmkeyboard.content.R.string.wm_eq_title
     ToolbarTool.MEDIA_CONTROL -> R.string.fonts_tool_media_control_title
     ToolbarTool.KDE_CONNECT -> ImeR.string.ime_tool_kde_connect
     ToolbarTool.STATISTICS -> ImeR.string.ime_tool_statistics
@@ -312,7 +312,7 @@ internal fun toolDescription(tool: ToolbarTool): Int = when (tool) {
     ToolbarTool.TEXT_REPEAT -> R.string.fonts_tool_text_repeat_desc
     ToolbarTool.TYPING_TEST -> R.string.fonts_tool_typing_test_desc
     ToolbarTool.SPEED_TEST -> R.string.fonts_tool_speed_test_desc
-    ToolbarTool.MEDIA_EQ -> com.wasimaster.wmkeyboard.content.R.string.wm_eq_title
+    ToolbarTool.MEDIA_EQ -> com.wasimaster.wmkeyboard.content.R.string.wm_eq_desc
     ToolbarTool.MEDIA_CONTROL -> R.string.fonts_tool_media_control_desc
     ToolbarTool.KDE_CONNECT -> R.string.fonts_tool_kde_connect_desc
     ToolbarTool.STATISTICS -> R.string.fonts_tool_statistics_desc

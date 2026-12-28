@@ -12,6 +12,7 @@ internal class MediaEqSessions {
     }
 
     private val music = mutableMapOf<Int, String>()
+    private val hints = mutableSetOf<Int>()
     private var output: Output? = null
 
     fun open(id: Int, player: String, isMusic: Boolean) {
@@ -20,13 +21,26 @@ internal class MediaEqSessions {
             close(id, player)
             return
         }
+        // A real OPEN supersedes a controller hint for the same player.
+        if (music[id] == player) hints.remove(id)
         if (id in music || music.size >= 4) return
         music[id] = player
         output?.open(id)
     }
 
+    fun hint(id: Int, player: String) {
+        if (id in music) return
+        open(id, player, true)
+        if (music[id] == player) hints.add(id)
+    }
+
+    fun removeHint(id: Int, player: String) {
+        if (id in hints) close(id, player)
+    }
+
     fun close(id: Int, player: String) {
         if (music[id] != player) return
+        hints.remove(id)
         music.remove(id)
         output?.close(id)
     }

@@ -535,14 +535,6 @@
             android:name="asset_statements"
             android:resource="@string/asset_statements" />
 
-        <!--
-             singleTop so a second deep link reaches the running instance
-             through onNewIntent instead of stacking another copy of the
-             settings app on top of the first.
-
-             No MAIN/LAUNCHER filter here: the launcher entry is one of the two
-             activity-aliases below, so the name under the icon can change.
-        -->
         <receiver
             android:name="com.wasimaster.wmkeyboard.core.media.eq.MediaEqReceiver"
             android:exported="true"
@@ -561,6 +553,28 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-enabled audio effects for compatible music sessions; no playback capture or recording" />
         </service>
+
+        <activity
+            android:name="com.wasimaster.wmkeyboard.core.media.eq.MediaEqPanelActivity"
+            android:enabled="${wmPulsoPanel}"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:permission="android.permission.MODIFY_AUDIO_SETTINGS"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!--
+             singleTop so a second deep link reaches the running instance
+             through onNewIntent instead of stacking another copy of the
+             settings app on top of the first.
+
+             No MAIN/LAUNCHER filter here: the launcher entry is one of the two
+             activity-aliases below, so the name under the icon can change.
+        -->
 
         <activity
             android:name="com.wasimaster.wmkeyboard.app.MainActivity"

@@ -11,7 +11,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,8 +44,10 @@ fun MediaEqControls(
     openSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    LaunchedEffect(context) { MediaEqState.load(context) }
+    LaunchedEffect(context) { MediaEqState.load(context); MediaEqState.refresh?.invoke() }
     val bands by MediaEqState.bands.collectAsState()
+    val playing by MediaEqState.playing.collectAsState()
+    val favorite by MediaEqState.favorite.collectAsState()
     val status by MediaEqState.status.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (Build.VERSION.SDK_INT < 28) {
@@ -46,13 +55,13 @@ fun MediaEqControls(
             return@Column
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(status.label()), color = textColor, modifier = Modifier.weight(1f))
+            Text(stringResource(if (playing && status == MediaEqStatus.WAITING) R.string.wm_eq_playback else status.label()), color = textColor, modifier = Modifier.weight(1f))
             EqPower(accent)
         }
         if (!advanced) {
             TextButton(onClick = openSettings) { Text(stringResource(R.string.wm_eq_settings), color = accent) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (preset in MediaEqPreset.entries) {
                 val presetBands = MediaEqProfile.preset(preset)
                 val quick = bands.filter { it.hz in MediaEqProfile.quickFrequencies }
@@ -64,6 +73,13 @@ fun MediaEqControls(
                         MediaEqPreset.BASS -> R.string.wm_eq_bass
                         MediaEqPreset.SOFT -> R.string.wm_eq_soft
                     })) },
+                )
+            }
+            if (favorite != null) {
+                FilterChip(
+                    selected = favorite == bands,
+                    onClick = { favorite?.let { MediaEqState.update(context, it) } },
+                    label = { Text(stringResource(R.string.wm_eq_mine)) },
                 )
             }
         }
@@ -90,6 +106,9 @@ fun MediaEqControls(
             }
         }
         if (advanced) {
+            TextButton(onClick = { MediaEqState.savePreset(context) }, enabled = favorite != bands) {
+                Text(stringResource(if (favorite == bands) R.string.wm_eq_saved else R.string.wm_eq_save_preset))
+            }
             Text(stringResource(R.string.wm_eq_custom), color = textColor)
             val custom = bands.filterNot { it.hz in MediaEqProfile.quickFrequencies }
             for (band in custom) {
@@ -97,6 +116,7 @@ fun MediaEqControls(
                     MediaEqState.update(context, bands.filter { it.hz != band.hz } + listOfNotNull(replacement))
                 }
             }
+            if (custom.size == MediaEqProfile.MAX_CUSTOM) Text(stringResource(R.string.wm_eq_full), color = textColor)
             if (custom.size < MediaEqProfile.MAX_CUSTOM) EqBandEditor(null, bands, textColor, accent) { added ->
                 if (added != null) MediaEqState.update(context, bands + added)
             }
@@ -128,7 +148,7 @@ private fun EqBandEditor(
         Row {
             TextButton(enabled = next != null && next != band, onClick = {
                 next?.let { commit(it); if (band == null) { hz = ""; db = "0" } }
-            }) { Text(stringResource(if (band == null) R.string.wm_eq_add else R.string.wm_eq_save), color = accent) }
+            }) { Text(stringResource(if (band == null) R.string.wm_eq_add else R.string.wm_eq_save), color = if (next != null && next != band) accent else textColor.copy(alpha = .42f)) }
             if (band != null) TextButton(onClick = { commit(null) }) {
                 Text(stringResource(R.string.wm_eq_remove), color = accent)
             }
@@ -158,10 +178,12 @@ fun EqPower(accent: Color) {
     val context = LocalContext.current
     val status by MediaEqState.status.collectAsState()
     val off = status == MediaEqStatus.OFF || status == MediaEqStatus.START_FAILED
-    TextButton(
+    val description = stringResource(if (off) R.string.wm_eq_start else R.string.wm_eq_stop)
+    Switch(
+        checked = !off,
+        onCheckedChange = { if (it) MediaEqState.start(context) else MediaEqState.stop(context) },
         enabled = status != MediaEqStatus.STARTING && Build.VERSION.SDK_INT >= 28,
-        onClick = { if (off) MediaEqState.start(context) else MediaEqState.stop(context) },
-    ) {
-        Text(stringResource(if (off) R.string.wm_eq_start else R.string.wm_eq_stop), color = accent)
-    }
+        colors = SwitchDefaults.colors(checkedTrackColor = accent),
+        modifier = Modifier.padding(horizontal = 4.dp).semantics { contentDescription = description },
+    )
 }

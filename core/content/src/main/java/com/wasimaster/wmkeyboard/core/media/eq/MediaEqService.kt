@@ -30,6 +30,9 @@ object MediaEqState {
     val status = _status.asStateFlow()
     private val _bands = MutableStateFlow(MediaEqProfile.flat)
     val bands = _bands.asStateFlow()
+    internal val playing = MutableStateFlow(false)
+    internal val favorite = MutableStateFlow<List<MediaEqBand>?>(null)
+    internal var refresh: (() -> Unit)? = null
     private var loaded = false
 
     val running: Boolean
@@ -38,7 +41,14 @@ object MediaEqState {
     fun load(context: Context) {
         if (loaded) return
         loaded = true
+        favorite.value = prefs(context).getString("favorite", null)?.let(MediaEqProfile::decode)
         _bands.value = MediaEqProfile.decode(prefs(context).getString("bands", null))
+    }
+
+    fun savePreset(context: Context) {
+        val current = bands.value
+        favorite.value = current
+        prefs(context).edit().putString("favorite", MediaEqProfile.encode(current)).apply()
     }
 
     fun update(context: Context, bands: List<MediaEqBand>) {
@@ -73,6 +83,7 @@ object MediaEqState {
 class MediaEqService : Service() {
     private val effects = linkedMapOf<Int, DynamicsProcessing>()
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+    private val playback by lazy { MediaEqPlayback(this, MediaEqReceiver.sessions) }
     private var registered = false
     private var bandCount = 0
     private val output = object : MediaEqSessions.Output {
@@ -113,6 +124,8 @@ class MediaEqService : Service() {
             bandCount = MediaEqState.bands.value.size
             MediaEqState.report(MediaEqStatus.WAITING)
             MediaEqReceiver.sessions.start(output)
+            MediaEqState.refresh = playback::refresh
+            playback.start()
             scope.launch {
                 MediaEqState.bands.collect { bands ->
                     val sessions = effects.keys.toList()
@@ -167,6 +180,8 @@ class MediaEqService : Service() {
         registered = false
         scope.cancel()
         MediaEqReceiver.sessions.stop(output)
+        MediaEqState.refresh = null
+        playback.stop()
         effects.keys.toList().forEach(::detach)
         if (MediaEqState.status.value != MediaEqStatus.START_FAILED) MediaEqState.report(MediaEqStatus.OFF)
         super.onDestroy()

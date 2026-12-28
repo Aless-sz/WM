@@ -293,6 +293,7 @@ android {
     }
 
     defaultConfig {
+        manifestPlaceholders["wmPulsoPanel"] = "false"
         manifestPlaceholders["wmEqAppLabel"] = "@string/app_name"
         manifestPlaceholders["wmEqImeLabel"] = "@string/ime_name"
         applicationId = "com.wasimaster.wmkeyboard"
@@ -446,6 +447,7 @@ android {
     buildTypes {
         debug {
             if (pulsoBuild) {
+                manifestPlaceholders["wmPulsoPanel"] = "true"
                 applicationIdSuffix = ".eqpulso"
                 signingConfig = signingConfigs.getByName("pulso")
                 manifestPlaceholders["wmEqAppLabel"] = "@string/wm_eq_pulso_name"

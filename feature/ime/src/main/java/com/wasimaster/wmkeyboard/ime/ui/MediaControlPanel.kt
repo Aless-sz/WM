@@ -37,6 +37,7 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Pause
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.PlayArrow
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SkipNext
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.SkipPrevious
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Tune
@@ -601,14 +602,21 @@ private fun formatTime(ms: Long): String {
 @Composable
 internal fun KeyboardEqPanel(state: KeyboardUiState, onClose: () -> Unit) {
     val kb = LocalKbTheme.current
+    var graph by rememberSaveable { mutableStateOf(false) }
     FullBleedTool(
         state,
         title = stringResource(ContentR.string.wm_eq_short),
         onClose = onClose,
-        headerActions = { com.wasimaster.wmkeyboard.core.media.eq.EqPower(kb.accent) },
+        headerActions = {
+            TextButton(onClick = { graph = !graph }) {
+                Text(stringResource(if (graph) ContentR.string.wm_eq_bands else ContentR.string.wm_eq_graph),
+                    color = kb.accent)
+            }
+            com.wasimaster.wmkeyboard.core.media.eq.EqPower(kb.accent)
+        },
     ) {
         com.wasimaster.wmkeyboard.core.media.eq.MediaEqKeyboard(
-            accent = kb.accent, ink = kb.suggestionText, surface = kb.toolCircle, motion = kb.motion.any,
+            accent = kb.accent, ink = kb.suggestionText, surface = kb.toolCircle, motion = kb.motion.any, graph = graph,
         )
     }
 }

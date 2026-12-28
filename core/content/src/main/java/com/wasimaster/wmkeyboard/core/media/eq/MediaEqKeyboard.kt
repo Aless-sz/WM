@@ -56,11 +56,13 @@ import kotlin.math.roundToInt
 private data class Editor(val original: MediaEqBand?)
 
 @Composable
-fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean) {
+fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, graph: Boolean) {
     val context = LocalContext.current
-    LaunchedEffect(context) { MediaEqState.load(context) }
+    LaunchedEffect(context) { MediaEqState.load(context); MediaEqState.refresh?.invoke() }
     val bands by MediaEqState.bands.collectAsState()
     val status by MediaEqState.status.collectAsState()
+    val playing by MediaEqState.playing.collectAsState()
+    val favorite by MediaEqState.favorite.collectAsState()
     var editor by remember { mutableStateOf<Editor?>(null) }
     fun update(next: List<MediaEqBand>) = MediaEqState.update(context, next)
     AnimatedContent(
@@ -87,7 +89,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean) 
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val label = when (status) {
-                        MediaEqStatus.WAITING -> R.string.wm_eq_standby
+                        MediaEqStatus.WAITING -> if (playing) R.string.wm_eq_playback else R.string.wm_eq_standby
                         MediaEqStatus.ATTACHED -> R.string.wm_eq_connected
                         else -> status.label()
                     }
@@ -107,8 +109,17 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean) 
                         if (bands.count { it.hz !in MediaEqProfile.quickFrequencies } < MediaEqProfile.MAX_CUSTOM) {
                             PadKey("+ " + stringResource(R.string.wm_eq_insert), accent, surface) { editor = Editor(null) }
                         }
+                        favorite?.let { saved ->
+                            PadKey(stringResource(R.string.wm_eq_mine), accent, surface) { update(saved) }
+                        }
+                        PadKey(stringResource(if (favorite == bands) R.string.wm_eq_saved else R.string.wm_eq_save_preset),
+                            ink, surface, enabled = favorite != bands) { MediaEqState.savePreset(context) }
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    if (graph) {
+                        BandGraph(bands, accent, ink, surface, (length - 22.dp).coerceAtLeast(88.dp), ::update) {
+                            editor = Editor(it)
+                        }
+                    } else Row(Modifier.horizontalScroll(rememberScrollState())) {
                         for (band in bands) {
                             val hz = "${band.hz} Hz"
                             Column(Modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -198,7 +209,7 @@ private fun BandPad(
 }
 
 @Composable
-private fun PadKey(
+internal fun PadKey(
     title: String, ink: Color, surface: Color, modifier: Modifier = Modifier,
     enabled: Boolean = true, onClick: () -> Unit,
 ) {

@@ -1,6 +1,31 @@
 # WM EQ Pulso · continuidad de pruebas Android
 
-## Punto de partida
+## Implementación actual en WM-Testing-EQ-Pulso
+
+Esta rama reconstruye el panel a partir de la base de Testing y conserva su fuente. La antigua APK 510 sirve de referencia y el Candidato queda fuera. El siguiente hito usa **WM EQ Pulso** y un ID nuevo, `com.wasimaster.wmkeyboard.eqpulso`. No reemplaza `eqtest`, WM normal ni WM ES.
+
+### Continuar aquí
+
+- Desde Herramientas → EQ se abre el panel con el tema de WM. El encabezado alterna entre Bandas y Gráfico. Mover un punto edita su ganancia. Tocar la frecuencia de una banda adicional en Bandas abre el teclado numérico para editarla o borrarla. En Gráfico, tocar la etiqueta para seleccionarla y volver a tocar para editar. Los puntos se sitúan en una escala logarítmica, la línea representa los ajustes y no una medición acústica.
+- Probar + Agregar → 500 → Agregar. A 0 dB debe aparecer la banda, aunque no se oiga un cambio. Se validan límites, cupo, duplicados y campos vacíos. Comprobar también en la página de la herramienta y en Apps de música. Usar Guardar preset para conservar un perfil personal completo en Mi sonido. Una nueva pulsación de Guardar preset lo sustituye. Los presets rápidos mantienen las bandas adicionales.
+- El registro de sesiones está en memoria, separado de los efectos del servicio. Al apagar se deshabilitan y liberan los efectos. Al encender, se vuelven a adjuntar las sesiones conocidas sin un cierre posterior. El receptor de WM puede recibir aperturas antes de abrir el EQ. Los eventos duplicados no crean efectos duplicados. El servicio no se detiene por retirar la tarea ni por ocultar el teclado. Una terminación de proceso sí destruye este estado.
+- Para A, comprobar por separado el caso de un anuncio recibido antes de encender y el de **ningún anuncio recibido**. Con el acceso de Multimedia ya concedido se revisa el controlador local al iniciar y en cambios de reproducción. Solo se usa un ID positivo publicado explícitamente por la app para música. También se admite que un reproductor abra Pulso como panel de efectos de Android si entrega una sesión musical válida y se puede identificar al llamante. No hay garantía de que Spotify incluya esos datos o muestre el selector. El nombre y la carátula no constituyen un ID de efecto. Si falta el ID se distingue música en reproducción de efecto conectado.
+- No hay rastreo especial mediante Shizuku, root, permiso DUMP ni sesión global. No se guarda el historial de reproductores, no se capturan muestras ni se usa sondeo periódico. El selector de Android no habilita el efecto por sí solo. Al evaluar batería comparar con una sesión de control en la misma salida y volumen.
+
+### Compilar y actualizar en privado
+
+La firma permanente es exclusiva de Pulso. El respaldo cifrado y el acceso están en carpetas privadas separadas del propietario en Drive. Buscar «WM EQ Pulso · Firma Android» y «WM Pulso · Acceso privado» solo con autorización. Extraer el PKCS12 y usar el archivo de contraseña **fuera de Git**. No registrar su contenido. Alias `pulso`. Certificado SHA-256 `14a4b92aebf7725b6a928367f446ab495b6fc99eafdaafd79080a8981508329a`. La variante exige ese certificado y rechaza usar a la vez el indicador de la antigua prueba.
+
+```sh
+export WM_PULSO_STORE=/ruta/privada/WM-EQ-Pulso.p12
+export WM_PULSO_PASSWORD_FILE=/ruta/privada/WM-Pulso-acceso-privado.txt
+./gradlew --no-configuration-cache --max-workers=1 :app:assembleIntlDebug -Pwmkb.pulso=true -Pwmkb.skipBenchmarks=true -Pwmkb.versionCode=52
+./gradlew --no-configuration-cache :core:content:testDebugUnitTest -Pwmkb.eqUiTest=true -Pwmkb.skipBenchmarks=true --tests 'com.wasimaster.wmkeyboard.core.media.eq.*'
+```
+
+Usar un número mayor en futuras actualizaciones. Verificar con `aapt dump badging` y `apksigner verify --print-certs`. Las órdenes históricas de la sección final solo sirven para el prototipo. No subir binarios ni material de firma al repositorio.
+
+## Referencia histórica de la APK 510
 
 - Usar `Aless-sz/WM`, rama `WM-Testing`, base `fc4962f0e6fcd1fb1e26709cf8393b62de37569c`. Leer también [la ficha de la base](WM-TESTING-MEDIA-EQ.md). Continuar el panel en `WM-Testing-EQ-Pulso`. No modificar Main-WM, lanzar CI ni subir APK, certificados, claves, capturas o datos del teléfono.
 - La primera prueba corresponde a la base. **Pulso** es el nombre de la segunda prueba ARM64, anterior al Candidato. El cambio de nombre del archivo no altera el paquete ni el nombre del lanzador.

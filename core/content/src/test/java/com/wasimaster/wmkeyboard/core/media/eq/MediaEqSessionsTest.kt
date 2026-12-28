@@ -101,4 +101,25 @@ class MediaEqSessionsTest {
         assertEquals(MediaEqProfile.InvalidBand.FULL, MediaEqProfile.validate("700", "0", full))
         assertNull(MediaEqProfile.validate("700", "0", full, 500))
     }
+
+    @Test fun graphScaleAndGainFollowTheSliders() {
+        assertEquals(0f, MediaEqProfile.position(40), 0.0001f)
+        assertEquals(1f, MediaEqProfile.position(16000), 0.0001f)
+        assertEquals(0.5f, MediaEqProfile.position(800), 0.0001f)
+        assertEquals(3, MediaEqProfile.dragGain(0, -0.25f))
+        assertEquals(6, MediaEqProfile.dragGain(2, -0.8f))
+        assertEquals(-6, MediaEqProfile.dragGain(-3, 0.8f))
+    }
+
+    @Test fun playerSuppliedIdIsRemovedOnPauseButBroadcastKeepsOwnership() {
+        ledger.start(output())
+        ledger.hint(12, "music")
+        ledger.removeHint(12, "music")
+        ledger.hint(14, "music")
+        ledger.open(14, "music", true)
+        ledger.removeHint(14, "music")
+        assertEquals(listOf(12, -12, 14), events)
+        ledger.close(14, "music")
+        assertEquals(listOf(12, -12, 14, -14), events)
+    }
 }
