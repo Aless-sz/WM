@@ -5,26 +5,41 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "es-rCL-w411dp-h850dp")
 class MediaEqPanelTest {
     @get:Rule val compose = createComposeRule()
+
+    @Before fun startWithFreshProfile() {
+        // Robolectric can reuse the Kotlin singleton across different application instances.
+        MediaEqState.update(RuntimeEnvironment.getApplication(), MediaEqProfile.flat)
+        MediaEqState.favorite.value = null
+    }
 
     @Test fun keyboardAddGraphEditDeleteAndPreset() {
         val graph = mutableStateOf(false)
@@ -35,18 +50,23 @@ class MediaEqPanelTest {
                 }
             }
         }
-        fun tap(label: String) = compose.onNodeWithText(label).performClick()
+        fun tap(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
         tap("+ Agregar")
         compose.onNodeWithText("Agregar").assertIsNotEnabled()
         tap("5")
         tap("0")
         tap("0")
+        compose.onNodeWithText("Agregar").assertIsEnabled()
         tap("Agregar")
         compose.runOnIdle {
             assertEquals(0, MediaEqState.bands.value.single { it.hz == 500 }.db)
             graph.value = true
         }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("160 Hz   0 dB").assertExists()
         tap("500 Hz")
+        compose.onNodeWithText("500 Hz   0 dB").assertExists()
         tap("+")
         compose.runOnIdle {
             assertEquals(1, MediaEqState.bands.value.single { it.hz == 500 }.db)
@@ -61,6 +81,36 @@ class MediaEqPanelTest {
         compose.runOnIdle { assertEquals(3, MediaEqState.bands.value.size) }
     }
 
+    @Test fun dragGraphPointAndVerticalSlider() {
+        val graph = mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.size(380.dp, 298.dp)) {
+                    MediaEqKeyboard(Color.Cyan, Color.White, Color.DarkGray, true, graph.value)
+                }
+            }
+        }
+        val startY = compose.onNodeWithText("+").fetchSemanticsNode().boundsInRoot.bottom
+        val endY = compose.onNodeWithText("160 Hz").fetchSemanticsNode().boundsInRoot.top
+        val panel = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val margin = with(compose.density) { 25.dp.toPx() }
+        val x = margin + (panel.width - 2 * margin) * MediaEqProfile.position(160)
+        val y = (startY + endY) / 2
+        compose.onRoot().performTouchInput { swipe(Offset(x, y), Offset(x, y - 25f), 240) }
+        compose.runOnIdle {
+            check(MediaEqState.bands.value.first().db > 0) { "Dragging up should raise the 160 Hz point" }
+            assertEquals(0, MediaEqState.bands.value[1].db)
+            graph.value = false
+        }
+        val bounds = compose.onNodeWithContentDescription("160 Hz").fetchSemanticsNode().boundsInRoot
+        compose.onRoot().performTouchInput {
+            swipe(bounds.center, Offset(bounds.center.x, bounds.bottom - 3f), 240)
+        }
+        compose.runOnIdle {
+            check(MediaEqState.bands.value.first().db < 0) { "Dragging down should lower the 160 Hz slider" }
+        }
+    }
+
     @Test fun settingsExplainEmptyAndAcceptNeutralFrequency() {
         compose.setContent {
             MaterialTheme { MediaEqControls(Color.Blue, Color.Black, advanced = true) }
@@ -70,5 +120,29 @@ class MediaEqPanelTest {
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("500")
         compose.onNodeWithText("Agregar banda").assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(0, MediaEqState.bands.value.single { it.hz == 500 }.db) }
+    }
+
+    @Test fun leavingThePanelAndRemovingTheTaskKeepTheServiceUntilExplicitStop() {
+        val controller = Robolectric.buildService(MediaEqService::class.java).create()
+        val service = controller.get()
+        val intent = android.content.Intent(service, MediaEqService::class.java)
+        service.onStartCommand(intent, 0, 1)
+        val visible = mutableStateOf(true)
+        compose.setContent {
+            if (visible.value) {
+                MaterialTheme { MediaEqKeyboard(Color.Cyan, Color.White, Color.DarkGray, false, false) }
+            }
+        }
+        compose.runOnIdle {
+            assertEquals(MediaEqStatus.WAITING, MediaEqState.status.value)
+            visible.value = false
+        }
+        compose.runOnIdle {
+            service.onTaskRemoved(intent)
+            assertEquals(MediaEqStatus.WAITING, MediaEqState.status.value)
+            MediaEqState.stop(service)
+            controller.destroy()
+            assertEquals(MediaEqStatus.OFF, MediaEqState.status.value)
+        }
     }
 }

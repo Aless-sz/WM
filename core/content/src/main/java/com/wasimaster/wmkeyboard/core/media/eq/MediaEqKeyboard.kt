@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -82,10 +83,12 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
             }
         } else {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val length = (maxHeight - 124.dp).coerceIn(96.dp, 220.dp)
+                // Reserve the measured text and action rows before sizing the
+                // tracks. For a very short keyboard the whole panel scrolls.
+                val panelHeight = maxHeight.coerceIn(244.dp, 420.dp)
                 val width = (maxWidth / bands.size).coerceIn(68.dp, 112.dp)
                 Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).height(panelHeight),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val label = when (status) {
@@ -93,7 +96,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                         MediaEqStatus.ATTACHED -> R.string.wm_eq_connected
                         else -> status.label()
                     }
-                    Text(stringResource(label), color = ink, fontSize = 12.sp)
+                    Text(stringResource(label), color = ink, fontSize = 12.sp, lineHeight = 16.sp)
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         for (preset in MediaEqPreset.entries) {
@@ -116,15 +119,15 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                             ink, surface, enabled = favorite != bands) { MediaEqState.savePreset(context) }
                     }
                     if (graph) {
-                        BandGraph(bands, accent, ink, surface, (length - 22.dp).coerceAtLeast(88.dp), ::update) {
+                        BandGraph(bands, accent, ink, surface, ::update) {
                             editor = Editor(it)
                         }
-                    } else Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    } else Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                         for (band in bands) {
                             val hz = "${band.hz} Hz"
-                            Column(Modifier.width(width), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(Modifier.width(width).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(stringResource(R.string.wm_eq_db, band.db),
-                                    color = if (band.db == 0) ink else accent, fontSize = 13.sp)
+                                    color = if (band.db == 0) ink else accent, fontSize = 13.sp, lineHeight = 17.sp)
                                 // Give the slider real vertical bounds, including touch and accessibility.
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                     Slider(
@@ -139,7 +142,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                                         valueRange = -6f..6f,
                                         colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent,
                                             inactiveTrackColor = ink.copy(alpha = .20f)),
-                                        modifier = Modifier.width(48.dp).height(length).semantics { contentDescription = hz }
+                                        modifier = Modifier.width(48.dp).weight(1f).semantics { contentDescription = hz }
                                             .layout { measurable, bounds ->
                                                 val track = measurable.measure(Constraints.fixed(bounds.maxHeight, bounds.maxWidth))
                                                 layout(track.height, track.width) {
@@ -185,7 +188,7 @@ private fun BandPad(
             Text(stringResource(R.string.wm_eq_db, db), color = ink)
             PadKey("+", accent, surface, enabled = db < 6) { db++ }
         }
-        if (error != null) Text(stringResource(error.label()), color = ink, fontSize = 13.sp)
+        if (error != null) Text(stringResource(error.label()), color = ink, fontSize = 13.sp, lineHeight = 17.sp)
         for (digits in listOf("12345", "67890")) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 for (digit in digits) {
@@ -219,6 +222,6 @@ internal fun PadKey(
             .padding(horizontal = 9.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(title, color = if (enabled) ink else ink.copy(alpha = .45f), fontSize = 13.sp)
+        Text(title, color = if (enabled) ink else ink.copy(alpha = .45f), fontSize = 13.sp, lineHeight = 17.sp)
     }
 }

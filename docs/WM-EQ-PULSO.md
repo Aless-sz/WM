@@ -4,6 +4,17 @@
 
 Esta rama reconstruye el panel a partir de la base de Testing y conserva su fuente. La antigua APK 510 sirve de referencia y el Candidato queda fuera. El siguiente hito usa **WM EQ Pulso** y un ID nuevo, `com.wasimaster.wmkeyboard.eqpulso`. No reemplaza `eqtest`, WM normal ni WM ES.
 
+### Pruebas locales de esta rama
+
+Pasaron las 18 pruebas del paquete EQ en Gradle, con cero fallos, errores u omisiones. De ellas, 14 comprueban el modelo de bandas, la escala del gráfico y el ciclo de las sesiones con salidas simuladas. Las otras cuatro usan Robolectric API 34 en español.
+
+1. Ajustes muestra el motivo con los Hz vacíos y acepta 500 Hz a 0 dB.
+2. El editor del teclado agrega 500 Hz, cambia al gráfico, selecciona esa banda, la sube a +1 dB, guarda y recupera Mi sonido y la elimina. Se corrigió la fila de frecuencias que quedaba fuera del alto del panel.
+3. Un gesto sobre el punto de 160 Hz eleva la ganancia sin mover la banda vecina. Un segundo gesto sobre el deslizador vertical la baja.
+4. El servicio en espera se mantiene al retirar el panel de la composición y simular la retirada de la tarea. El apagado y la destrucción dejan el estado OFF.
+
+Estas pruebas no incluyen un IME instalado en un teléfono, ni una sesión real de Spotify. En A se simularon el anuncio previo, la ausencia total de anuncio y un ID suministrado por el reproductor. En B se probó la reconexión de un ID conocido y se descartó uno cerrado. En C se probó el servicio en espera y se comprobó que otro proceso no hereda IDs. Queda pendiente verificar los tres casos en hardware, sonido activo al ocultar el IME, apagado audible, consumo, cable, Bluetooth y parlante.
+
 ### Continuar aquí
 
 - Desde Herramientas → EQ se abre el panel con el tema de WM. El encabezado alterna entre Bandas y Gráfico. Mover un punto edita su ganancia. Tocar la frecuencia de una banda adicional en Bandas abre el teclado numérico para editarla o borrarla. En Gráfico, tocar la etiqueta para seleccionarla y volver a tocar para editar. Los puntos se sitúan en una escala logarítmica, la línea representa los ajustes y no una medición acústica.

@@ -7,7 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
@@ -25,14 +25,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Display the requested control points, not a measurement of speaker response. */
 @Composable
-internal fun BandGraph(
-    bands: List<MediaEqBand>, accent: Color, ink: Color, surface: Color, height: Dp,
+internal fun ColumnScope.BandGraph(
+    bands: List<MediaEqBand>, accent: Color, ink: Color, surface: Color,
     update: (List<MediaEqBand>) -> Unit, edit: (MediaEqBand) -> Unit,
 ) {
     var selected by remember { mutableStateOf(160) }
@@ -48,7 +47,7 @@ internal fun BandGraph(
         PadKey("+", accent, surface, enabled = active.db < 6) { selected = active.hz; gain(active.db + 1) }
     }
     Canvas(
-        Modifier.fillMaxWidth().height(height).padding(horizontal = 12.dp)
+        Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)
             .pointerInput(bands.map { it.hz }) {
                 val margin = 13.dp.toPx()
                 val w = size.width - 2 * margin
