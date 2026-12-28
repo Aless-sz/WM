@@ -149,3 +149,43 @@ El flujo usa `assembleIntlDebug`, base 53 y los dos modos explícitos `-Pwmkb.pu
 1. En el RedMagic, abrir Herramientas → EQ con el reproductor ya sonando. Registrar por separado reproducción detectada, sesión de efecto y cambio audible. Repetir con otro reproductor local y dos controladores presentes.
 2. Con una sesión conectada, apagar y encender sin pausar. Probar pausa y Play, ocultar el teclado y retirar la tarea de recientes. Distinguir la retirada de la tarea de la muerte del proceso.
 3. Comparar con el efecto apagado a volumen bajo y constante por Bluetooth, cable y parlante. Revisar batería y la interfaz del IME estrecho. La prueba de actualización con datos anteriores requiere el paquete Pulso y su certificado permanente.
+
+## Pulso Curva 540 · 28 de diciembre de 2026
+
+Rama `qa/pulso-arm64`. El [editor y el regreso al reproductor](https://github.com/Aless-sz/WM/commit/f4d6d6f4ea9b2f97a8f3511a07cf1a0f79d31dbc) están en `f4d6d6f4`. Las [optimizaciones y sus pruebas](https://github.com/Aless-sz/WM/commit/34cb666af1d9446660a9299c78f8028d6faad8c0) están en `34cb666a`. La compilación de este último commit reemplaza la de `f4d6d6f4`, cancelada por la regla de concurrencia de la rama.
+
+### Comportamiento y límites
+
+- Herramientas → EQ y Multimedia → icono de deslizadores abren `KeyboardEqPanel`. Desde Multimedia se mantiene el seguimiento del reproductor. La flecha de la cabecera vuelve al reproductor. El servicio consulta `MediaEqBack` antes de cerrar Multimedia al recibir Atrás o Escape. La ventana flotante tiene su propia flecha y no captura Atrás del teclado. La entrada directa desde Herramientas conserva la navegación de WM.
+- Gráfico permite mover una banda en ambos ejes. X recorre 40 a 16 000 Hz en escala logarítmica. Y recorre de −6 a +6 dB en pasos de 1 dB. El umbral horizontal de 3 dp evita cambiar Hz por un pequeño temblor. Se pueden cruzar frecuencias y editar el valor exacto. Si dos bandas coinciden se desplaza solo la que se arrastra hasta un Hz libre. La flecha curva deshace el último movimiento mientras el perfil siga igual y la vista permanezca abierta.
+- La curva representa los valores solicitados. El backend sigue usando bandas de `DynamicsProcessing`, sin ajuste independiente de Q ni medición de respuesta acústica. No se añadió Paraband ni Shizuku.
+- Se conservan tres bandas principales y hasta cinco adicionales. Los presets de fábrica aplican los dB a las tres principales ordenadas por frecuencia. El formato histórico `Hz:dB` sigue siendo válido. `:q` identifica una banda principal movida y `:x` una adicional que ocupa una frecuencia de fábrica. Estos sufijos indican el rol de la banda, no el factor Q. «Mi sonido» y los presets con nombre conservan los roles. Los nombres se gestionan desde Ajustes.
+
+### Rendimiento y pruebas
+
+- Cada sesión nueva recibe el perfil completo. Después se reenvían solo los índices modificados y la atenuación si cambia el pico. Al cambiar el número de bandas se reconstruye el efecto. Los puntos que bajan en Hz se escriben de izquierda a derecha y los que suben en orden inverso para mantener los cortes ordenados. El deslizador y el gráfico actualizan el perfil en vivo y guardan al finalizar el gesto o al salir. El gráfico reutiliza el trazado y la cuadrícula.
+- En `MediaEqProfileTest`, 100 cambios de una sola frecuencia con ocho bandas y ganancia estable generan 100 llamadas a los setters simulados, frente a 900 con la escritura completa anterior. Se excluye la inicialización. Esto mide llamadas, no CPU, latencia, consumo de batería ni calidad acústica. También se comprueban cambios de perfil con una semilla fija y los límites intermedios de frecuencia y ganancia.
+- Pasaron las **42 pruebas locales** del árbol publicado, sin omisiones. Se reproduce con el comando de la sección Pulso ARM64 anterior. Incluyen migración de «Mi sonido», nombres duplicados, confirmación de sobrescritura, 500 Hz a 0 dB, vista de 260 dp, cruce diagonal y deshacer, reactivación de sesiones conocidas, pausa y falta de ID. `MediaEqCrossPanelTest` ejercita el estado del editor y los antiguos controles rápidos, sin montar el servicio IME completo.
+- Como comprobación local adicional se usó un arnés temporal de Compose y Robolectric API 34. Cuatro casos con el reproductor y el contenedor simulados cubrieron la flecha, la función que atiende Atrás y su reapertura, la ventana flotante y la entrada directa. Una quinta comprobación renderizó seis bandas a 380 × 288 dp. La imagen del cuerpo del gráfico coincidió byte a byte antes y después de optimizarlo. Estas cinco comprobaciones no están en la suite de CI. Queda por validar el gesto real del sistema.
+
+### Entrega y continuación
+
+[GitHub Actions 52279733450](https://github.com/Aless-sz/WM/actions/runs/52279733450) terminó correctamente en `34cb666a`. El registro de la tarea confirma 42 pruebas aprobadas y las dos compilaciones `assembleIntlDebug` con `-Pwmkb.versionCode=54`. Tras descargar ambos archivos se comprobaron los SHA-256 de ZIP y APK, código 540, ABI única `arm64-v8a`, alineación de 16 KB, integridad, manifiesto, clases del EQ y estado de firma.
+
+| Artefacto de Actions | Paquete | Uso |
+| --- | --- | --- |
+| [WM-EQ-Pulso-Curva-540-arm64.apk](https://github.com/Aless-sz/WM/actions/runs/52279733450/artifacts/18044612227) | `com.wasimaster.wmkeyboard.eqpulso.curva` | Prueba instalable aparte. Firma v2 temporal del ejecutor. Se selecciona como «WM EQ Pulso Curva». |
+| [WM-EQ-Pulso-540-arm64-unsigned.apk](https://github.com/Aless-sz/WM/actions/runs/52279733450/artifacts/18045675503) | `com.wasimaster.wmkeyboard.eqpulso` | Sin firma. Requiere la clave habitual de Pulso fuera del repositorio para actualizar. |
+
+SHA-256 de los APK extraídos
+
+- Curva — `0f6e7a606f8d0df42acf9470909e4c856b1d2d038963a97ba15ed0efed2e22ea`
+- Pulso sin firma — `758f375277f2ab04c825453de197440f17bebc781639c6988e319028d2b6e3f8`
+
+Los artefactos de Actions tienen una retención de 14 días. Para reproducir Curva se añaden `-Pwmkb.pulsoLab=true -Pwmkb.pulsoCurve=true`. Para el paquete original se usan `-Pwmkb.pulso=true -Pwmkb.pulsoUnsigned=true`. La firma temporal de Curva no permite actualizar Lab ni Pulso. Una segunda compilación de Curva en otro ejecutor puede tener otro certificado.
+
+### Prueba pendiente en el RedMagic
+
+1. Probar la flecha y el gesto del sistema en Multimedia → EQ → reproductor → atajos. Verificar por separado Herramientas → EQ, teclado estrecho, ventana flotante y regreso de Ajustes. Revisar que Play, pausa y cambio de pista sigan operativos al volver.
+2. Probar una canción que ya sonaba antes de abrir WM, apagar y reactivar el EQ sin pausar una sesión conocida y quitar y reabrir la tarea con la música en curso. Repetir con Spotify y otro reproductor local. Registrar por separado título detectado, ID de sesión compatible y efecto audible. Sin un ID de música válido WM no debe indicar que el efecto está conectado.
+3. Arrastrar de 160 Hz hacia arriba y a la derecha cruzando otra banda, deshacer y reabrir. Comprobar que cerrar el teclado mantenga el efecto y que apagarlo lo retire. Comparar a volumen moderado y constante por Bluetooth, cable y parlante. Medir fluidez y batería en reposo y durante la edición. No se probaron el teléfono, las salidas físicas ni la actualización con la firma privada.
