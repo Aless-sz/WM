@@ -49,4 +49,16 @@
     <string name="wm_eq_save_preset">Save a preset</string>
     <string name="wm_eq_mine">My sound</string>
     <string name="wm_eq_saved">Saved</string>
+    <string name="wm_eq_named_presets">Saved presets</string>
+    <string name="wm_eq_named_selected">Selected: %1$s</string>
+    <string name="wm_eq_named_choose">Choose a preset</string>
+    <string name="wm_eq_named_save_new">Save as new</string>
+    <string name="wm_eq_named_restore">Restore saved settings</string>
+    <string name="wm_eq_named_update">Update selected preset</string>
+    <string name="wm_eq_named_confirm">Replace the settings saved in “%1$s” with the current bands?</string>
+    <string name="wm_eq_named_name">Preset name</string>
+    <string name="wm_eq_named_empty">Enter a preset name.</string>
+    <string name="wm_eq_named_long">Use up to %1$d characters.</string>
+    <string name="wm_eq_named_duplicate">That name is already in use. Choose a different one.</string>
+    <string name="wm_eq_named_full">You can save up to %1$d presets.</string>
 </resources>
