@@ -92,3 +92,10 @@ Antes de compilar comprobar JDK 21, SDK Android 37.0, Build Tools 36.0.0, herram
 ```
 
 Comprobar paquete, ABI, versión, firma y hash. Guardar en privado el binario y conservar en Git la fuente, las pruebas y el identificador del commit de cada entrega. Registrar por ensayo aprobado, fallido o pendiente con evidencia.
+
+## Bitácora · Pulido del panel de pruebas
+
+- **Código:** Ajustes reúne todas las bandas en una lista ascendente. Las bandas fijas solo editan ganancia; las personalizadas también se pueden mover de frecuencia o quitar. «Agregar banda» propone una frecuencia libre. Multimedia conserva tres ajustes rápidos con Hz visibles; no cambia el formato de presets ni el límite de ±6 dB.
+- **Estado:** el reajuste de vista no controla el encendido. El panel diferencia EQ apagado, sin reproducción detectada, reproducción sin sesión compatible y sesión conectada. Una pausa explícita del único reproductor local de música tiene prioridad sobre el indicador general de audio; la adquisición de IDs no se modifica. Los estados se anuncian de forma no intrusiva para accesibilidad.
+- **Verificación:** se revisó el alcance en GitHub con apoyo de Teamily (análisis estático). Se añadieron casos para alta a 0 dB, frecuencia repetida, edición fija y clasificación de reproducción; no se ejecutaron las pruebas Android de esta revisión ni se generó APK. Falta verificar en el RedMagic guardado sin Spotify, reapertura, pausa/Reproducir, reactivación del EQ, salida Bluetooth/cable, tamaño reducido y TalkBack. «Conectada» no sustituye una comparación audible con el EQ apagado.
+- **Entrega futura:** no cambiar el paquete ni el firmante permanente de Pulso. Verificar ambos contra la APK instalada y usar un número de versión superior. No tocar WM ES. El rango avanzado se evalúa aparte.
