@@ -26,7 +26,7 @@
     <string name="wm_eq_save">Guardar banda</string>
     <string name="wm_eq_remove">Quitar banda</string>
     <string name="wm_eq_test_app_name">WM Keyboard · Prueba EQ</string>
-    <string name="wm_eq_empty">Falta la frecuencia. Prueba con 500 Hz.</string>
+    <string name="wm_eq_empty">Falta la frecuencia.</string>
     <string name="wm_eq_invalid_hz">Usa de 40 a 16.000 Hz.</string>
     <string name="wm_eq_invalid_db">Usa de −6 a +6 dB.</string>
     <string name="wm_eq_duplicate">Esta frecuencia ya existe.</string>
