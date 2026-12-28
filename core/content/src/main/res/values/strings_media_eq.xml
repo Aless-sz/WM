@@ -38,13 +38,14 @@
     <string name="wm_eq_insert">Add</string>
     <string name="wm_eq_delete">Remove</string>
     <string name="wm_eq_apply">Save</string>
-    <string name="wm_eq_standby">Waiting for a music session</string>
+    <string name="wm_eq_standby">Standby · no playback detected</string>
     <string name="wm_eq_connected">Music session connected</string>
+    <string name="wm_eq_connected_idle">Session connected · no playback detected</string>
     <string name="wm_eq_erase">Delete digit</string>
     <string name="wm_eq_graph">Graph</string>
     <string name="wm_eq_bands">Bands</string>
     <string name="wm_eq_desc">Edit frequencies, gain and presets inside the keyboard.</string>
-    <string name="wm_eq_playback">Music playing · waiting for the audio session</string>
+    <string name="wm_eq_playback">Playing · no compatible audio session</string>
     <string name="wm_eq_save_preset">Save a preset</string>
     <string name="wm_eq_mine">My sound</string>
     <string name="wm_eq_saved">Saved</string>
