@@ -86,7 +86,7 @@ fun MediaEqControls(
                     })) },
                 )
             }
-            if (favorite != null) {
+            if (!advanced && favorite != null) {
                 FilterChip(
                     selected = favorite == bands,
                     onClick = { favorite?.let { MediaEqState.update(context, it) } },
@@ -121,9 +121,7 @@ fun MediaEqControls(
                 }
             }
         } else {
-            TextButton(onClick = { MediaEqState.savePreset(context) }, enabled = favorite != bands) {
-                Text(stringResource(if (favorite == bands) R.string.wm_eq_saved else R.string.wm_eq_save_preset))
-            }
+            NamedEqPresetSettings(bands, textColor)
             SettingsBandList(bands, textColor, accent) { MediaEqState.update(context, it) }
         }
     }
