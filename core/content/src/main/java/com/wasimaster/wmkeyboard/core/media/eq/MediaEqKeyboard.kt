@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -154,13 +155,23 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                                             },
                                     )
                                 }
-                                if (band.hz in MediaEqProfile.quickFrequencies) {
-                                    Text(hz, color = ink, fontSize = 12.sp, modifier = Modifier.padding(top = 9.dp))
-                                } else {
+                                val custom = band.hz !in MediaEqProfile.quickFrequencies
+                                val editModifier = if (custom) {
                                     val editLabel = stringResource(R.string.wm_eq_edit, band.hz)
-                                    PadKey(hz, accent, surface, Modifier.semantics { contentDescription = editLabel }) {
-                                        editor = Editor(band)
-                                    }
+                                    Modifier.clip(RoundedCornerShape(16.dp))
+                                        .clickable(role = Role.Button) { editor = Editor(band) }
+                                        .semantics { contentDescription = editLabel }
+                                } else Modifier
+                                Box(
+                                    modifier = Modifier.width(64.dp).height(40.dp).then(editModifier),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        hz,
+                                        color = ink,
+                                        fontSize = 12.sp,
+                                        textDecoration = if (custom) TextDecoration.Underline else TextDecoration.None,
+                                    )
                                 }
                             }
                         }
