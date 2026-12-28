@@ -4,6 +4,13 @@
 
 Esta rama reconstruye el panel a partir de la base de Testing y conserva su fuente. La antigua APK 510 sirve de referencia y el Candidato queda fuera. El siguiente hito usa **WM EQ Pulso** y un ID nuevo, `com.wasimaster.wmkeyboard.eqpulso`. No reemplaza `eqtest`, WM normal ni WM ES.
 
+### Entrega ARM64 verificada
+
+- Fuente del binario en [4f06c943](https://github.com/Aless-sz/WM/commit/4f06c943775ea33a0e56356c8d159b062cce6e7d). El registro posterior solo añade esta nota.
+- Archivo privado `WM-EQ-Pulso-Grafico-arm64.apk`. Versión 520, paquete `com.wasimaster.wmkeyboard.eqpulso`. Siguiente versión base a partir de 53.
+- SHA-256 del archivo `02d515ebd4e3857c1de6c1a771b97f8c82ee95a4edaea34156527f45dddc41cd`.
+- Verificados localmente el certificado de Pulso y la firma APK v2, ABI única arm64-v8a, etiqueta en español, versión, paquete, alineación, integridad ZIP y presencia del servicio, receptor y clases del panel. No se ejecutó CI para esta entrega.
+
 ### Pruebas locales de esta rama
 
 Pasaron las 18 pruebas del paquete EQ en Gradle, con cero fallos, errores u omisiones. De ellas, 14 comprueban el modelo de bandas, la escala del gráfico y el ciclo de las sesiones con salidas simuladas. Las otras cuatro usan Robolectric API 34 en español.
