@@ -117,6 +117,8 @@ class MediaEqPanelTest {
         }
     }
 
+    // Robolectric #8460: explicit width/height qualifiers make text-field dialogs fail to idle.
+    @Config(sdk = [34], qualifiers = "es-rCL")
     @Test fun settingsExplainEmptyAndAcceptNeutralFrequency() {
         compose.setContent {
             MaterialTheme { MediaEqControls(Color.Blue, Color.Black, advanced = true) }
