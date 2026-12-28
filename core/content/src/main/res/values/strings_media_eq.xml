@@ -28,6 +28,8 @@
     <string name="wm_eq_save">Save band</string>
     <string name="wm_eq_remove">Remove band</string>
     <string name="wm_eq_test_app_name">WM Keyboard EQ Test</string>
+    <string name="wm_eq_band_changed">This band changed. Close and reopen the editor.</string>
+    <string name="wm_eq_frequency_example">Example: %1$d Hz</string>
     <string name="wm_eq_empty">Frequency is required.</string>
     <string name="wm_eq_invalid_hz">Use 40 to 16,000 Hz.</string>
     <string name="wm_eq_invalid_db">Use −6 to +6 dB.</string>

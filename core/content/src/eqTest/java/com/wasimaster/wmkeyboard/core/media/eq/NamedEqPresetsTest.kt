@@ -55,6 +55,48 @@ class NamedEqPresetsTest {
         assertNull(prefs.getString("favorite", null))
     }
 
+    @Test fun firstKeyboardQuickSavePreservesPreUpgradeFavorite() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = context.getSharedPreferences("wm_media_eq", Context.MODE_PRIVATE)
+        prefs.edit().clear().putString("favorite", MediaEqProfile.encode(original)).commit()
+
+        MediaEqState.update(context, revised)
+        // Settings has not been opened when the quick slot is first replaced.
+        MediaEqState.savePreset(context)
+
+        val opened = NamedEqPresets.open(context)
+        opened.load("Later locale")
+        assertEquals(MediaEqProfile.normalize(original), opened.snapshot.value.presets.single().bands)
+        assertEquals(MediaEqProfile.encode(revised), prefs.getString("favorite", null))
+    }
+
+    @Test fun staleStoresReadLatestStateBeforeSaveAndConfirmation() {
+        val prefs = preferences
+        prefs.edit().clear().commit()
+        val first = NamedEqPresets(prefs).also { it.load("My sound") }
+        val second = NamedEqPresets(prefs).also { it.load("My sound") }
+        assertTrue(first.saveNew("Viaje", original))
+        val staleSelection = first.snapshot.value.selected!!
+        assertTrue(second.saveNew("Casa", revised))
+        assertFalse(first.updateSelected(staleSelection, revised))
+        assertFalse(first.saveNew("CASA", original))
+
+        val fresh = NamedEqPresets(prefs).also { it.load("My sound") }
+        assertEquals(listOf("Viaje", "Casa"), fresh.snapshot.value.presets.map { it.name })
+        assertEquals(MediaEqProfile.normalize(original), fresh.select("Viaje")?.bands)
+        assertEquals(MediaEqProfile.normalize(revised), fresh.select("Casa")?.bands)
+    }
+
+    @Test fun decomposedAndPrecomposedUnicodeNamesAreDuplicates() {
+        val prefs = preferences
+        prefs.edit().clear().commit()
+        val store = NamedEqPresets(prefs).also { it.load("My sound") }
+        assertTrue(store.saveNew(" Cafe\u0301 ", original))
+        assertFalse(store.saveNew("CAFÉ", revised))
+        assertEquals("Café", store.snapshot.value.presets.single().name)
+        assertEquals(MediaEqProfile.normalize(original), store.snapshot.value.presets.single().bands)
+    }
+
     @Test fun emptyMigrationDoesNotImportAFutureKeyboardQuickSave() {
         val prefs = preferences
         prefs.edit().clear().commit()

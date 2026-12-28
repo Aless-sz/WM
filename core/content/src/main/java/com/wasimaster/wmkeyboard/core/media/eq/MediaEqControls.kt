@@ -165,7 +165,7 @@ private fun SettingsBandList(
     if (adding || editing != null) {
         EqBandEditor(editing, bands, textColor, dismiss) commit@{ replacement ->
             val current = MediaEqState.bands.value
-            if (editing != null && current.none { it.hz == editing.hz }) return@commit
+            if (editing != null && current.firstOrNull { it.hz == editing.hz } != editing) return@commit
             if (replacement != null && MediaEqProfile.validate(
                     replacement.hz.toString(), replacement.db.toString(), current, editing?.hz,
                 ) != null
@@ -187,6 +187,8 @@ private fun EqBandEditor(
 ) {
     var hz by rememberSaveable(band?.hz) { mutableStateOf(band?.hz?.toString().orEmpty()) }
     var db by rememberSaveable(band?.hz) { mutableStateOf(band?.db?.toString() ?: "0") }
+    val initialDb = rememberSaveable(band?.hz) { band?.db }
+    val changedElsewhere = band != null && band.db != initialDb
     var frequencyTouched by rememberSaveable(band?.hz) { mutableStateOf(false) }
     val fixed = band != null && band.hz in MediaEqProfile.quickFrequencies
     val candidate = if (band == null) {
@@ -213,7 +215,9 @@ private fun EqBandEditor(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         label = { Text(stringResource(R.string.wm_eq_hz)) },
-                        placeholder = if (candidate != null) ({ Text(candidate.toString()) }) else null,
+                        supportingText = if (candidate != null && hz.isEmpty()) ({
+                            Text(stringResource(R.string.wm_eq_frequency_example, candidate))
+                        }) else null,
                         isError = showError && error != MediaEqProfile.InvalidBand.GAIN,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
@@ -233,15 +237,22 @@ private fun EqBandEditor(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
+                if (changedElsewhere) {
+                    Text(
+                        stringResource(R.string.wm_eq_band_changed),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
                 if (band != null && !fixed) {
-                    TextButton(onClick = { commit(null) }) {
+                    TextButton(enabled = !changedElsewhere, onClick = { commit(null) }) {
                         Text(stringResource(R.string.wm_eq_remove))
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(enabled = next != null && next != band, onClick = { next?.let(commit) }) {
+            TextButton(enabled = !changedElsewhere && next != null && next != band, onClick = { next?.let(commit) }) {
                 Text(stringResource(if (band == null) R.string.wm_eq_add else R.string.wm_eq_save))
             }
         },

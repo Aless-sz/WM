@@ -49,12 +49,12 @@ internal fun ColumnScope.BandGraph(
     Canvas(
         Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)
             .pointerInput(bands.map { it.hz }) {
-                val margin = 13.dp.toPx()
-                val w = size.width - 2 * margin
-                val h = size.height - 2 * margin
-                if (w <= 0 || h <= 0) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    val margin = 13.dp.toPx()
+                    val w = size.width - 2 * margin
+                    val h = size.height - 2 * margin
+                    if (w <= 0 || h <= 0) return@awaitEachGesture
                     val nearest = latest.minByOrNull {
                         val x = margin + w * MediaEqProfile.position(it.hz)
                         val y = margin + h * (6 - it.db) / 12f

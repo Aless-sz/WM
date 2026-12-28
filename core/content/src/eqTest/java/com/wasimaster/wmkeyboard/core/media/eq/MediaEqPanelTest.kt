@@ -128,16 +128,13 @@ class MediaEqPanelTest {
         compose.onNode(addButton).assertIsEnabled().performClick()
         compose.onNode(dialogAdd).assertIsNotEnabled()
         compose.onNodeWithText("Falta la frecuencia.").assertExists()
-        compose.onAllNodes(hasSetTextAction())[0].performClick()
-        compose.onNodeWithText("500").assertExists()
+        compose.onNodeWithText("Ejemplo: 500 Hz").assertExists()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("500")
         compose.onNode(dialogAdd).assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(0, MediaEqState.bands.value.single { it.hz == 500 }.db) }
 
         compose.onNode(addButton).performClick()
-        // Material only exposes the placeholder once the empty field has focus.
-        compose.onAllNodes(hasSetTextAction())[0].performClick()
-        compose.onNodeWithText("60").assertExists()
+        compose.onNodeWithText("Ejemplo: 60 Hz").assertExists()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("500")
         compose.onNodeWithText("Esta frecuencia ya existe.").assertExists()
         compose.onNode(dialogAdd).assertIsNotEnabled()
@@ -149,6 +146,17 @@ class MediaEqPanelTest {
         compose.onNodeWithText("Quitar banda").assertDoesNotExist()
         compose.onNodeWithText("Guardar banda").assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(-2, MediaEqState.bands.value.single { it.hz == 160 }.db) }
+
+        compose.onNodeWithText("160 Hz").performClick()
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("-3")
+        compose.runOnIdle {
+            val context = RuntimeEnvironment.getApplication()
+            MediaEqState.update(context, MediaEqState.bands.value.map { if (it.hz == 160) it.copy(db = 3) else it })
+        }
+        compose.onNodeWithText("Esta banda cambió. Cierra y vuelve a abrir el editor.").assertExists()
+        compose.onNodeWithText("Guardar banda").assertIsNotEnabled()
+        compose.onNodeWithText("Volver").performClick()
+        compose.runOnIdle { assertEquals(3, MediaEqState.bands.value.single { it.hz == 160 }.db) }
 
         compose.runOnIdle {
             val context = RuntimeEnvironment.getApplication()
