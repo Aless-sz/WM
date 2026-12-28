@@ -128,12 +128,15 @@ class MediaEqPanelTest {
         compose.onNode(addButton).assertIsEnabled().performClick()
         compose.onNode(dialogAdd).assertIsNotEnabled()
         compose.onNodeWithText("Falta la frecuencia.").assertExists()
+        compose.onAllNodes(hasSetTextAction())[0].performClick()
         compose.onNodeWithText("500").assertExists()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("500")
         compose.onNode(dialogAdd).assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(0, MediaEqState.bands.value.single { it.hz == 500 }.db) }
 
         compose.onNode(addButton).performClick()
+        // Material only exposes the placeholder once the empty field has focus.
+        compose.onAllNodes(hasSetTextAction())[0].performClick()
         compose.onNodeWithText("60").assertExists()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("500")
         compose.onNodeWithText("Esta frecuencia ya existe.").assertExists()
