@@ -9,6 +9,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -115,11 +121,36 @@ class MediaEqPanelTest {
         compose.setContent {
             MaterialTheme { MediaEqControls(Color.Blue, Color.Black, advanced = true) }
         }
-        compose.onNodeWithText("Agregar banda").assertIsNotEnabled()
-        compose.onNodeWithText("Falta la frecuencia. Prueba con 500 Hz.").assertExists()
+        val addButton = hasText("Agregar banda") and hasClickAction()
+        val dialogAdd = addButton and hasAnyAncestor(isDialog())
+        compose.onNode(addButton).assertIsEnabled().performClick()
+        compose.onNode(dialogAdd).assertIsNotEnabled()
+        compose.onNodeWithText("Falta la frecuencia.").assertExists()
+        compose.onNodeWithText("500").assertExists()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("500")
-        compose.onNodeWithText("Agregar banda").assertIsEnabled().performClick()
+        compose.onNode(dialogAdd).assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(0, MediaEqState.bands.value.single { it.hz == 500 }.db) }
+
+        compose.onNode(addButton).performClick()
+        compose.onNodeWithText("60").assertExists()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("500")
+        compose.onNodeWithText("Esta frecuencia ya existe.").assertExists()
+        compose.onNode(dialogAdd).assertIsNotEnabled()
+        compose.onNodeWithText("Volver").performClick()
+
+        compose.onNodeWithText("160 Hz").performClick()
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(1)
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("-2")
+        compose.onNodeWithText("Quitar banda").assertDoesNotExist()
+        compose.onNodeWithText("Guardar banda").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(-2, MediaEqState.bands.value.single { it.hz == 160 }.db) }
+
+        compose.runOnIdle {
+            val context = RuntimeEnvironment.getApplication()
+            MediaEqState.update(context, MediaEqState.bands.value + listOf(60, 90, 250, 3500).map { MediaEqBand(it, 0) })
+        }
+        compose.onNode(addButton).assertIsNotEnabled()
+        compose.onNodeWithText("Ya hay cinco bandas adicionales.").assertExists()
     }
 
     @Test fun leavingThePanelAndRemovingTheTaskKeepTheServiceUntilExplicitStop() {
