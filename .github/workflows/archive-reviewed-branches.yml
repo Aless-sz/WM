@@ -1,0 +1,55 @@
+name: Archive reviewed WM branches once
+on:
+  push:
+    branches: [qa/pulso-arm64]
+    paths: [.github/workflows/archive-reviewed-branches.yml]
+permissions:
+  contents: write
+  pull-requests: read
+jobs:
+  archive:
+    if: github.repository == 'Aless-sz/WM' && github.event.before == '457a49343b3c0f96f8ff211e2d7b8a296dd7ef0e' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Preserve exact tips and retire only unchanged branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=Aless-sz/WM
+          gh auth setup-git --hostname github.com
+          git init -q
+          git remote add origin "https://github.com/$repo.git"
+          cat > "$RUNNER_TEMP/tips" <<'TIPS'
+          WM-Aless 8fec63065cfb119b59cfb3848b82443821103695
+          qa/pulso-multiple-controller-recovery d3af2b77f457c368a560de26d802e095ebd42a00
+          qa/pulso-preset-safety 2332997754a2a761aa8b26686699bfd781b568b0
+          qa/pulso-settings-list 4c81feae8086ae0a8979f7fb4c333c3a0b6e7ab3
+          qa/wm-es-520-release-lux 865575f065bb0282ca31c29b1bea09dfd8570e5d
+          qa/wm-es-signature-520 46e733b67a6626c220942fc3de695bd21819f295
+          TIPS
+          gh api --paginate "repos/$repo/pulls?state=open&per_page=100" --jq '.[] | .head.ref, .base.ref' > "$RUNNER_TEMP/prs"
+          git ls-remote --heads origin > "$RUNNER_TEMP/heads"
+          for keep in Main-WM WM-ES WM-Testing WM-iOS qa/pulso-arm64; do
+            grep -Fqx "refs/heads/$keep" <(cut -f2 "$RUNNER_TEMP/heads")
+          done
+          fetch=() archive=() leases=() remove=()
+          while read -r name tip; do
+            ref="refs/heads/$name"
+            if grep -Fxq "$name" "$RUNNER_TEMP/prs"; then echo "Open PR: $name"; exit 1; fi
+            grep -Fxq "$tip"$'\t'"$ref" "$RUNNER_TEMP/heads"
+            fetch+=("$ref:refs/remotes/origin/$name")
+            archive+=("$tip:refs/tags/archive/2026-12-28/$name")
+            leases+=("--force-with-lease=$ref:$tip")
+            remove+=(":$ref")
+          done < "$RUNNER_TEMP/tips"
+          git fetch --no-tags --filter=tree:0 --depth=1 origin "${fetch[@]}"
+          git push --atomic origin "${archive[@]}"
+          git ls-remote --tags origin 'refs/tags/archive/2026-12-28/*' > "$RUNNER_TEMP/tags"
+          while read -r name tip; do
+            grep -Fxq "$tip"$'\t'"refs/tags/archive/2026-12-28/$name" "$RUNNER_TEMP/tags"
+          done < "$RUNNER_TEMP/tips"
+          git push --atomic "${leases[@]}" origin "${remove[@]}"
+          git ls-remote --heads origin
