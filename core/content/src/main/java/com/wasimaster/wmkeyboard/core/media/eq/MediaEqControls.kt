@@ -1,12 +1,16 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
 import android.os.Build
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -17,6 +21,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
@@ -24,7 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +62,11 @@ fun MediaEqControls(
             return@Column
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(if (playing && status == MediaEqStatus.WAITING) R.string.wm_eq_playback else status.label()), color = textColor, modifier = Modifier.weight(1f))
+            Text(
+                stringResource(status.panelLabel(playing)),
+                color = textColor,
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            )
             EqPower(accent)
         }
         if (!advanced) {
@@ -83,43 +94,87 @@ fun MediaEqControls(
                 )
             }
         }
-        for ((index, hz) in MediaEqProfile.quickFrequencies.withIndex()) {
-            val band = bands.first { it.hz == hz }
-            val label = when (index) {
-                0 -> R.string.wm_eq_lows
-                1 -> R.string.wm_eq_mids
-                else -> R.string.wm_eq_highs
+        if (!advanced) {
+            for ((index, hz) in MediaEqProfile.quickFrequencies.withIndex()) {
+                val band = bands.first { it.hz == hz }
+                val label = when (index) {
+                    0 -> R.string.wm_eq_lows
+                    1 -> R.string.wm_eq_mids
+                    else -> R.string.wm_eq_highs
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column {
+                        Text(stringResource(label), color = textColor)
+                        Text("$hz Hz", color = textColor, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Slider(
+                        band.db.toFloat(),
+                        onValueChange = { gain -> MediaEqState.update(context, bands.map {
+                            if (it.hz == hz) it.copy(db = gain.roundToInt()) else it
+                        }) },
+                        valueRange = -6f..6f,
+                        steps = 11,
+                        colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(stringResource(R.string.wm_eq_db, band.db), color = textColor)
+                }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(label), color = textColor)
-                Slider(
-                    band.db.toFloat(),
-                    onValueChange = { gain -> MediaEqState.update(context, bands.map {
-                        if (it.hz == hz) it.copy(db = gain.roundToInt()) else it
-                    }) },
-                    valueRange = -6f..6f,
-                    steps = 11,
-                    colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
-                    modifier = Modifier.weight(1f),
-                )
-                Text(stringResource(R.string.wm_eq_db, band.db), color = textColor)
-            }
-        }
-        if (advanced) {
+        } else {
             TextButton(onClick = { MediaEqState.savePreset(context) }, enabled = favorite != bands) {
                 Text(stringResource(if (favorite == bands) R.string.wm_eq_saved else R.string.wm_eq_save_preset))
             }
-            Text(stringResource(R.string.wm_eq_custom), color = textColor)
-            val custom = bands.filterNot { it.hz in MediaEqProfile.quickFrequencies }
-            for (band in custom) {
-                EqBandEditor(band, bands, textColor, accent) { replacement ->
-                    MediaEqState.update(context, bands.filter { it.hz != band.hz } + listOfNotNull(replacement))
-                }
-            }
-            if (custom.size == MediaEqProfile.MAX_CUSTOM) Text(stringResource(R.string.wm_eq_full), color = textColor)
-            if (custom.size < MediaEqProfile.MAX_CUSTOM) EqBandEditor(null, bands, textColor, accent) { added ->
-                if (added != null) MediaEqState.update(context, bands + added)
-            }
+            SettingsBandList(bands, textColor, accent) { MediaEqState.update(context, it) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsBandList(
+    bands: List<MediaEqBand>,
+    textColor: Color,
+    accent: Color,
+    update: (List<MediaEqBand>) -> Unit,
+) {
+    var editHz by rememberSaveable { mutableStateOf<Int?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    val editing = bands.firstOrNull { it.hz == editHz }
+    val hasRoom = bands.count { it.hz !in MediaEqProfile.quickFrequencies } < MediaEqProfile.MAX_CUSTOM
+    val dismiss: () -> Unit = { editHz = null; adding = false }
+
+    Text(stringResource(R.string.wm_eq_bands), color = textColor, style = MaterialTheme.typography.titleSmall)
+    for (band in bands.sortedBy { it.hz }) {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.wm_eq_edit, band.hz),
+                    onClick = { editHz = band.hz; adding = false },
+                )
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("${band.hz} Hz", color = textColor)
+            Text(stringResource(R.string.wm_eq_db, band.db), color = textColor)
+        }
+    }
+    if (!hasRoom) Text(stringResource(R.string.wm_eq_full), color = textColor)
+    TextButton(enabled = hasRoom, onClick = { editHz = null; adding = true }) {
+        Text(stringResource(R.string.wm_eq_add), color = if (hasRoom) accent else textColor.copy(alpha = .42f))
+    }
+    if (adding || editing != null) {
+        EqBandEditor(editing, bands, textColor, dismiss) commit@{ replacement ->
+            val current = MediaEqState.bands.value
+            if (editing != null && current.none { it.hz == editing.hz }) return@commit
+            if (replacement != null && MediaEqProfile.validate(
+                    replacement.hz.toString(), replacement.db.toString(), current, editing?.hz,
+                ) != null
+            ) return@commit
+            val withoutPrevious = current.filterNot { it.hz == editing?.hz }
+            update(withoutPrevious + listOfNotNull(replacement))
+            dismiss()
         }
     }
 }
@@ -129,31 +184,73 @@ private fun EqBandEditor(
     band: MediaEqBand?,
     bands: List<MediaEqBand>,
     textColor: Color,
-    accent: Color,
+    dismiss: () -> Unit,
     commit: (MediaEqBand?) -> Unit,
 ) {
-    var hz by remember(band) { mutableStateOf(band?.hz?.toString().orEmpty()) }
-    var db by remember(band) { mutableStateOf(band?.db?.toString() ?: "0") }
+    var hz by rememberSaveable(band?.hz) { mutableStateOf(band?.hz?.toString().orEmpty()) }
+    var db by rememberSaveable(band?.hz) { mutableStateOf(band?.db?.toString() ?: "0") }
+    var frequencyTouched by rememberSaveable(band?.hz) { mutableStateOf(false) }
+    val fixed = band != null && band.hz in MediaEqProfile.quickFrequencies
+    val candidate = if (band == null) {
+        sequenceOf(500, 60, 3500, 250, 1000, 12000).firstOrNull { candidateHz -> bands.none { it.hz == candidateHz } }
+    } else null
     val error = MediaEqProfile.validate(hz, db, bands, band?.hz)
     val next = if (error == null) MediaEqBand(hz.toInt(), db.toInt()) else null
-    Column {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(hz, { hz = it.take(5) }, modifier = Modifier.weight(1f), singleLine = true,
-                label = { Text(stringResource(R.string.wm_eq_hz), color = textColor) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            OutlinedTextField(db, { db = it.take(3) }, modifier = Modifier.weight(1f), singleLine = true,
-                label = { Text(stringResource(R.string.wm_eq_gain), color = textColor) })
-        }
-        if (error != null) Text(stringResource(error.label()), color = textColor)
-        Row {
-            TextButton(enabled = next != null && next != band, onClick = {
-                next?.let { commit(it); if (band == null) { hz = ""; db = "0" } }
-            }) { Text(stringResource(if (band == null) R.string.wm_eq_add else R.string.wm_eq_save), color = if (next != null && next != band) accent else textColor.copy(alpha = .42f)) }
-            if (band != null) TextButton(onClick = { commit(null) }) {
-                Text(stringResource(R.string.wm_eq_remove), color = accent)
+    val showError = error != null && (error != MediaEqProfile.InvalidBand.EMPTY || frequencyTouched)
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = {
+            Text(
+                if (band == null) stringResource(R.string.wm_eq_add)
+                else stringResource(R.string.wm_eq_edit, band.hz),
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (band == null) Text(stringResource(R.string.wm_eq_custom), color = textColor)
+                if (!fixed) {
+                    OutlinedTextField(
+                        value = hz,
+                        onValueChange = { hz = it.take(5); frequencyTouched = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.wm_eq_hz)) },
+                        placeholder = if (candidate != null) ({ Text(candidate.toString()) }) else null,
+                        isError = showError && error != MediaEqProfile.InvalidBand.GAIN,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                }
+                OutlinedTextField(
+                    value = db,
+                    onValueChange = { db = it.take(3) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.wm_eq_gain)) },
+                    isError = error == MediaEqProfile.InvalidBand.GAIN,
+                )
+                if (error != null) {
+                    Text(
+                        stringResource(error.label()),
+                        color = if (showError) MaterialTheme.colorScheme.error else textColor,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                if (band != null && !fixed) {
+                    TextButton(onClick = { commit(null) }) {
+                        Text(stringResource(R.string.wm_eq_remove))
+                    }
+                }
             }
-        }
-    }
+        },
+        confirmButton = {
+            TextButton(enabled = next != null && next != band, onClick = { next?.let(commit) }) {
+                Text(stringResource(if (band == null) R.string.wm_eq_add else R.string.wm_eq_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = dismiss) { Text(stringResource(R.string.wm_eq_back)) }
+        },
+    )
 }
 
 internal fun MediaEqStatus.label(): Int = when (this) {
