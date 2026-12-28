@@ -92,12 +92,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).height(panelHeight),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val label = when (status) {
-                        MediaEqStatus.WAITING -> if (playing) R.string.wm_eq_playback else R.string.wm_eq_standby
-                        MediaEqStatus.ATTACHED -> R.string.wm_eq_connected
-                        else -> status.label()
-                    }
-                    Text(stringResource(label), color = ink, fontSize = 12.sp, lineHeight = 16.sp)
+                    Text(stringResource(status.panelLabel(playing)), color = ink, fontSize = 12.sp, lineHeight = 16.sp)
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         for (preset in MediaEqPreset.entries) {
