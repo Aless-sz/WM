@@ -36,13 +36,14 @@
     <string name="wm_eq_insert">Agregar</string>
     <string name="wm_eq_delete">Quitar</string>
     <string name="wm_eq_apply">Guardar</string>
-    <string name="wm_eq_standby">Esperando una sesión de música</string>
+    <string name="wm_eq_standby">En espera · sin reproducción detectada</string>
     <string name="wm_eq_connected">Sesión de música conectada</string>
+    <string name="wm_eq_connected_idle">Sesión conectada · sin reproducción detectada</string>
     <string name="wm_eq_erase">Borrar dígito</string>
     <string name="wm_eq_graph">Gráfico</string>
     <string name="wm_eq_bands">Bandas</string>
     <string name="wm_eq_desc">Edita frecuencias, ganancia y presets dentro del teclado.</string>
-    <string name="wm_eq_playback">Música en reproducción · falta la sesión de audio</string>
+    <string name="wm_eq_playback">Reproduciendo · sin sesión de audio compatible</string>
     <string name="wm_eq_save_preset">Guardar preset</string>
     <string name="wm_eq_mine">Mi sonido</string>
     <string name="wm_eq_saved">Guardado</string>
