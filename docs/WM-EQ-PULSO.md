@@ -189,3 +189,60 @@ Los artefactos de Actions tienen una retención de 14 días. Para reproducir Cur
 1. Probar la flecha y el gesto del sistema en Multimedia → EQ → reproductor → atajos. Verificar por separado Herramientas → EQ, teclado estrecho, ventana flotante y regreso de Ajustes. Revisar que Play, pausa y cambio de pista sigan operativos al volver.
 2. Probar una canción que ya sonaba antes de abrir WM, apagar y reactivar el EQ sin pausar una sesión conocida y quitar y reabrir la tarea con la música en curso. Repetir con Spotify y otro reproductor local. Registrar por separado título detectado, ID de sesión compatible y efecto audible. Sin un ID de música válido WM no debe indicar que el efecto está conectado.
 3. Arrastrar de 160 Hz hacia arriba y a la derecha cruzando otra banda, deshacer y reabrir. Comprobar que cerrar el teclado mantenga el efecto y que apagarlo lo retire. Comparar a volumen moderado y constante por Bluetooth, cable y parlante. Medir fluidez y batería en reposo y durante la edición. No se probaron el teléfono, las salidas físicas ni la actualización con la firma privada.
+
+## WM Keyboard EQ 550 · 28 de diciembre de 2026
+
+Continuar en `qa/pulso-arm64`. [Implementación del panel flotante](https://github.com/Aless-sz/WM/commit/457a49343b3c0f96f8ff211e2d7b8a296dd7ef0e) y [compilación para uso diario](https://github.com/Aless-sz/WM/commit/a2f7323bb3349791aa06a68d9f0c5c73b9074826). El nombre visible en el lanzador y en la lista de teclados es **WM Keyboard EQ**. Se conserva el identificador de Pulso `com.wasimaster.wmkeyboard.eqpulso`.
+
+### Ventana flotante
+
+- Herramientas → EQ → icono flotante abre el editor independiente. Reutiliza la ventana nativa de WM para mover, ajustar tamaño, plegar, enviar al borde, variar transparencia, regresar al teclado y cerrar, según la configuración de gestos y permisos.
+- Multimedia → icono de deslizadores alterna entre reproductor y EQ en la misma vista. En Multimedia flotante el acceso aparece sobre el reproductor, incluso sin barra de título. La flecha del editor regresa a la canción. Al plegar y restaurar el reproductor flotante se conserva su vista.
+- Desde el editor anidado en el teclado, el botón de ventana apunta a EQ. Solo se vuelve al reproductor cuando WM detecta la ventana de EQ. Si falta el permiso para superponerse, el editor sigue disponible. Se respeta la regla de WM para recuperar una ventana independiente ya existente.
+- El modo Bandas/Gráfico se mantiene en memoria durante el proceso. Los tres accesos usan `MediaEqKeyboard` y el mismo estado de audio. Cerrar el panel no ordena parar el servicio. El interruptor de encendido sigue siendo independiente de la visibilidad.
+
+### Verificación
+
+- Localmente pasaron 42 casos de EQ y 24 de `FloatingButtonModelTest`. La prueba de registro comprueba que EQ y Multimedia tengan entradas distintas, que el menú las conserve y que la acción de mantener pulsado pueda abrir EQ. Se excluyó la compilación del motor Rust del host para esta suite de configuración, que no la necesita.
+- Ocho casos adicionales en un arnés temporal de Compose y Robolectric API 34 ejecutaron las funciones del editor con el contenedor y el reproductor simulados. Se cubrieron el regreso al reproductor, cierre directo, reapertura, selección de destino, falta de confirmación del permiso, plegado/restauración y ausencia de un segundo botón de cierre en EQ independiente. El arnés no forma parte de las suites de GitHub.
+- En el RedMagic faltan la instalación sobre Pulso 520, el permiso de superposición, los gestos y redimensionado reales, el toque del gráfico con la ventana móvil y la comparación de batería y audio por Bluetooth, cable y parlante. Repetir con Spotify y otro reproductor las tres rutas descritas en Curva 540. Estas pruebas no se sustituyen con eventos simulados.
+
+### Entrega firmada y próximas compilaciones
+
+[GitHub Actions 52363937857](https://github.com/Aless-sz/WM/actions/runs/52363937857) finalizó con éxito. Se verificaron 42 pruebas del EQ y se ejecutó `FloatingButtonModelTest`. La compilación `assembleIntlFast` usa las bibliotecas de producción y desactiva la depuración sin aplicar R8. El artefacto público de Actions **está sin firmar**. El APK instalable se firmó en privado después de verificar el commit, el hash del ZIP, el archivo extraído y el certificado de referencia de Pulso 520.
+
+| Verificación | Resultado |
+| --- | --- |
+| Archivo entregado | `WM-Keyboard-EQ-550-arm64.apk`, 263 409 176 bytes |
+| Variante y versión | `intlFast` · 0.6.9rc1 · código 550 · solo arm64-v8a |
+| SHA-256 sin firma | `8e06fc28dd89d10d89e86904e045d6130b371a955e8aeb9e274453fd95d6e679` |
+| SHA-256 firmado | `e95e32d3b7eef1348e187d5cd74225dade474eceeee15c99d75299dc3d433940` |
+| Certificado SHA-256 de Pulso 520 y 550 | `14a4b92aebf7725b6a928367f446ab495b6fc99eafdaafd79080a8981508329a` |
+| Comprobaciones del APK | Firma v2 y v3, un firmante, alineación ZIP de 16 KB, integridad, etiqueta de app e IME, servicio de teclado, panel y clases de EQ |
+
+La versión 550 tiene el mismo paquete y certificado que la 520 y un código superior. No se instaló sobre el teléfono. Curva 540 y Lab 530 tienen otros identificadores y certificados y sus preferencias no migran automáticamente. No desinstalar ni borrar datos durante la comprobación. Guardar o anotar las bandas antes de retirar versiones de prueba.
+
+En adelante usar una base mayor que 55 en `-Pwmkb.versionCode` y actualizar las comprobaciones del flujo de Actions. Mantener `-Pwmkb.pulso=true -Pwmkb.pulsoUnsigned=true` en CI y usar `:app:assembleIntlFast`. La firma se realiza fuera de GitHub. Verificar paquete, código, huella y firma de la entrega final. No guardar credenciales, material privado ni binarios en Git.
+
+### Continuidad del repositorio
+
+[Archivado verificado](https://github.com/Aless-sz/WM/actions/runs/52363432445). Las ramas que se conservan son `Main-WM`, `WM-ES`, `WM-Testing`, `WM-iOS` y `qa/pulso-arm64`. Las seis ramas retiradas pueden recuperarse con etiquetas `archive/2026-12-28/<nombre anterior>`. Se comprobaron los IDs de cada commit antes y después de retirarlas. El flujo temporal de archivado ya fue eliminado. Se conservó intacta `WM-Testing`, cuyo historial actual contiene el prototipo de EQ. Las dos ramas retiradas de QA de WM-ES modificaban únicamente flujos de compilación, recuperables desde las etiquetas.
+
+- `WM-Aless` · `8fec63065cfb`
+- `qa/pulso-multiple-controller-recovery` · `d3af2b77f457`
+- `qa/pulso-preset-safety` · `2332997754a2`
+- `qa/pulso-settings-list` · `4c81feae8086`
+- `qa/wm-es-520-release-lux` · `865575f065bb`
+- `qa/wm-es-signature-520` · `46e733b67a66`
+
+### Siguiente actualización solicitada · pendiente
+
+En Configuración → Ecualizador multimedia integrar **Bandas** y **Gráfico** con el editor compartido del teclado. Debe ser un gráfico interactivo completo con arrastre horizontal logarítmico en Hz y vertical en dB, guías, selección, cruce de bandas y deshacer. Mantener la entrada precisa de números, las bandas verticales, el estado de sesión, apertura del teclado, guardado con nombre, validación de duplicados y confirmación de sobrescritura. Conservar los colores y animaciones del tema. No duplicar el perfil ni iniciar otro motor de audio.
+
+Probar que el arrastre vertical de un punto no desplaza la página de Ajustes, que el resto de la pantalla se puede desplazar normalmente, que la vista estrecha no recorta acciones y que un cambio persiste al alternar Ajustes, teclado, Multimedia y ventana flotante. Comprobar el caso de 500 Hz a 0 dB, alternar Bandas/Gráfico y volver a abrir el preset tras reiniciar. Esta mejora queda fuera de la 550.
+
+**Vistas previas de ayuda.** Dentro de `MediaEqSettingsGroup` (`app/.../media/MusicAppsScreen.kt`) seguir los patrones de `FloatingButtonPreview` y `LongWordsPreview` de WM. Mostrar dos ejemplos visuales con el tema activo, la misma banda inicial de 500 Hz a 0 dB y una frase breve sobre el gesto. En Bandas se puede subir el deslizador hasta +2 dB. En Gráfico se puede desplazar el punto hasta 850 Hz y +2 dB. Indicar en texto frecuencia y ganancia, con una alternativa sin movimiento y descripciones accesibles. La demostración debe conservarse separada del estado real. Probar que abrirla, tocar el ejemplo y cerrarla no enciende el EQ ni cambia el perfil, los presets o la sesión. Evitar animaciones en bucle fuera de pantalla.
+
+**Ventana de ayuda animada solicitada.** Usar el botón «?» de WM junto al selector de modo. Abrir el diálogo de ayuda del modo activo con la miniatura animada encima del texto y los controles Repetir y Aceptar. Referencias verificadas en `app/.../MainActivity.kt` (`InfoButton`, `InfoDialog`) y `HelpVisualUi.kt` (`HelpVisualSlot`). La animación debe mostrar el recorrido del dedo, el deslizador o el punto siguiendo el gesto y la lectura de Hz y dB actualizándose. Reproducir solo mientras el diálogo está visible, detener al cerrarlo, volver con Atrás y respetar animaciones desactivadas. En ese caso mostrar antes y después estáticos. Comprobar TalkBack y pantallas pequeñas.
+
+Otras ideas para evaluar con el usuario, todavía sin implementar ni aprobar, son recordar la vista entre reinicios, una comparación momentánea antes/después y perfiles por salida. Antes de asociar perfiles automáticamente comprobar la identificación real de las salidas y cómo se recupera el perfil anterior.
