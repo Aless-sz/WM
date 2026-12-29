@@ -417,6 +417,9 @@ android {
         }
     }
 
+    // Overlay EQ strings without editing the machine-generated Play translations.
+    if (pulsoBuild) sourceSets.getByName("intl").res.srcDir("src/pulso/res")
+
     signingConfigs {
         if (pulsoBuild) {
             require(providers.gradleProperty("wmkb.mediaEqSideBySide").orNull != "true")
@@ -1145,7 +1148,8 @@ val bundleReleaseNotes =
     tasks.register<BundleReleaseNotesTask>("bundleReleaseNotes") {
         notes.from(
             rootProject.layout.projectDirectory.file(
-                "release-notes/${providers.gradleProperty("wmkb.versionName").get()}.md",
+                if (pulsoBuild && baseVersionCode >= 56) "release-notes/wm-eq-${baseVersionCode * 10}.md"
+                else "release-notes/${providers.gradleProperty("wmkb.versionName").get()}.md",
             ),
         )
     }

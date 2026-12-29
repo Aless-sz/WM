@@ -146,7 +146,7 @@ internal fun UpdatedCard(modifier: Modifier = Modifier) {
     val (justUpdated, switchedLanguages) = remember {
         val prefs = UpdatePrefs(context)
         val switched = prefs.justSwitchedLanguages
-        prefs.takeJustUpdated(BuildConfig.VERSION_CODE, System.currentTimeMillis()) to switched
+        prefs.takeJustUpdated(if (isPulsoUpdate) installedUpdateCode else BuildConfig.VERSION_CODE, System.currentTimeMillis()) to switched
     }
     if (!justUpdated) return
     var showing by remember { mutableStateOf(true) }
@@ -178,7 +178,7 @@ private fun UpdatedCardBody(
         title = if (switchedLanguages) {
             stringResource(R.string.update_card_switched_title)
         } else {
-            stringResource(R.string.update_card_updated_title, BuildConfig.VERSION_NAME)
+            stringResource(R.string.update_card_updated_title, installedUpdateName)
         },
         body = stringResource(
             if (switchedLanguages) R.string.update_card_switched_body else R.string.update_card_updated_body,
@@ -902,7 +902,7 @@ internal fun AllLanguagesRow(settings: LiveSettings, extraLanguages: Int, englis
                 R.plurals.about_app_language_english_only_link, extraLanguages, extraLanguages,
             ),
             value = englishName,
-            onClick = { uriHandler.openUri(GithubReleases.LIST_PAGE) },
+            onClick = { uriHandler.openUri(updateReleasePage) },
         )
         return
     }

@@ -25,6 +25,13 @@ import kotlinx.coroutines.withContext
  */
 internal object InstalledReleaseNotes {
 
+    fun pending(context: Context): Boolean =
+        isPulsoUpdate && UpdatePrefs(context).pendingNotesCode == installedUpdateCode
+
+    fun acknowledge(context: Context) {
+        if (isPulsoUpdate) UpdatePrefs(context).pendingNotesCode = 0
+    }
+
     /** Where `bundleReleaseNotes` puts this version's notes in the assets. */
     const val ASSET = "release-notes.md"
 
@@ -38,7 +45,8 @@ internal object InstalledReleaseNotes {
     }.getOrNull()?.trim()?.take(GithubReleases.MAX_NOTES_CHARS)?.takeIf { it.isNotBlank() }
 
     private fun fetched(): String? = runCatching {
-        val url = GithubReleases.releaseNotesUrl("v" + BuildConfig.VERSION_NAME, BuildConfig.VERSION_NAME)
+        val url = if (isPulsoUpdate) PulsoReleases.notes(installedUpdateCode)
+        else GithubReleases.releaseNotesUrl("v" + BuildConfig.VERSION_NAME, BuildConfig.VERSION_NAME)
         ToolHttp.get(url, source = NetSource.UPDATES, route = NetLog.pathOf(url), background = false)
     }.getOrNull()?.trim()?.take(GithubReleases.MAX_NOTES_CHARS)?.takeIf { it.isNotBlank() }
 }
@@ -48,5 +56,8 @@ internal object InstalledReleaseNotes {
 internal fun InstalledReleaseNotesDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val notes by produceState<String?>(null) { value = InstalledReleaseNotes.load(context.applicationContext) }
-    ReleaseNotesDialog(version = BuildConfig.VERSION_NAME, notes = notes, onDismiss = onDismiss)
+    ReleaseNotesDialog(version = installedUpdateName, notes = notes) {
+        InstalledReleaseNotes.acknowledge(context)
+        onDismiss()
+    }
 }

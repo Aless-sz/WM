@@ -31,9 +31,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmkeyboard.content.R
 
-/** Named presets appear only in Settings; the IME and Multimedia retain their quick controls. */
+/** Creation, overwrite confirmation and file transfer stay in Settings. */
 @Composable
-internal fun NamedEqPresetSettings(bands: List<MediaEqBand>, textColor: Color) {
+internal fun NamedEqPresetSettings(
+    bands: List<MediaEqBand>, textColor: Color, presetFiles: @Composable (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val store = remember(context) { NamedEqPresets.open(context) }
     val legacyName = stringResource(R.string.wm_eq_mine)
@@ -67,6 +69,7 @@ internal fun NamedEqPresetSettings(bands: List<MediaEqBand>, textColor: Color) {
             Text(stringResource(R.string.wm_eq_named_update))
         }
     }
+    presetFiles(library.presets.isNotEmpty())
     if (picking) {
         AlertDialog(
             onDismissRequest = { picking = false },

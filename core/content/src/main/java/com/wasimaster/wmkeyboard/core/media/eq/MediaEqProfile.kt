@@ -1,5 +1,6 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.roundToInt
@@ -16,23 +17,47 @@ enum class MediaEqPreset(val gains: List<Int>) {
     FLAT(listOf(0, 0, 0)), BASS(listOf(3, 0, -1)), SOFT(listOf(1, 0, -3)),
 }
 
+// Editor limits stay independent of the storage format. A narrow editor
+// must never truncate a preset that was saved with a wider range.
+data class MediaEqLimits(val maxBands: Int = 8, val maxDb: Int = 6) {
+    init {
+        require(maxBands in bandChoices && maxDb in gainChoices)
+    }
+
+    fun including(bands: List<MediaEqBand>): MediaEqLimits {
+        val peak = bands.maxOfOrNull { abs(it.db.coerceIn(-20, 20)) } ?: 0
+        return MediaEqLimits(
+            bandChoices.first { it >= maxOf(maxBands, bands.size.coerceAtMost(20)) },
+            gainChoices.first { it >= maxOf(maxDb, peak) },
+        )
+    }
+
+    companion object {
+        val bandChoices = listOf(3, 6, 8, 10, 15, 20)
+        val gainChoices = listOf(6, 10, 12, 15, 20)
+    }
+}
+
 object MediaEqProfile {
-    const val MAX_CUSTOM = 5
+    const val MAX_CUSTOM = 17
     const val MIN_HZ = 40
     const val MAX_HZ = 16000
-    const val MAX_DB = 6
+    const val MAX_DB = 20
     private val logRange = ln(MAX_HZ.toDouble() / MIN_HZ)
     val quickFrequencies = listOf(160, 1800, 8000)
     val flat = quickFrequencies.map { MediaEqBand(it, 0) }
 
     enum class InvalidBand { EMPTY, FREQUENCY, GAIN, DUPLICATE, FULL }
 
-    fun validate(hz: String, db: String, bands: List<MediaEqBand>, previous: Int? = null): InvalidBand? = when {
+    fun validate(
+        hz: String, db: String, bands: List<MediaEqBand>, previous: Int? = null,
+        limits: MediaEqLimits = MediaEqLimits(),
+    ): InvalidBand? = when {
         hz.isBlank() -> InvalidBand.EMPTY
         (hz.toIntOrNull() ?: 0) !in MIN_HZ..MAX_HZ -> InvalidBand.FREQUENCY
-        (db.toIntOrNull() ?: Int.MAX_VALUE) !in -MAX_DB..MAX_DB -> InvalidBand.GAIN
+        (db.toIntOrNull() ?: Int.MAX_VALUE) !in -limits.maxDb..limits.maxDb -> InvalidBand.GAIN
         bands.any { it.hz == hz.toInt() && it.hz != previous } -> InvalidBand.DUPLICATE
-        previous == null && bands.count { !it.quick } >= MAX_CUSTOM -> InvalidBand.FULL
+        previous == null && bands.size >= limits.maxBands -> InvalidBand.FULL
         else -> null
     }
 
@@ -58,6 +83,7 @@ object MediaEqProfile {
     // Hz away rather than merging bands or shifting the stationary point.
     fun dragged(
         original: MediaEqBand, others: List<MediaEqBand>, across: Float, down: Float,
+        maxDb: Int = 6,
     ): MediaEqBand {
         val target = frequency(position(original.hz) + across)
         val hz = if (others.none { it.hz == target }) target else {
@@ -67,11 +93,11 @@ object MediaEqProfile {
                 candidate.takeIf { it in MIN_HZ..MAX_HZ && others.none { other -> other.hz == it } }
             } ?: original.hz
         }
-        return original.copy(hz = hz, db = dragGain(original.db, down))
+        return original.copy(hz = hz, db = dragGain(original.db, down, maxDb))
     }
 
-    fun dragGain(initial: Int, fractionDown: Float): Int =
-        (initial - 2 * MAX_DB * fractionDown).roundToInt().coerceIn(-MAX_DB, MAX_DB)
+    fun dragGain(initial: Int, fractionDown: Float, maxDb: Int = 6): Int =
+        (initial - 2 * maxDb * fractionDown).roundToInt().coerceIn(-maxDb, maxDb)
 
     fun normalize(bands: List<MediaEqBand>): List<MediaEqBand> {
         fun MediaEqBand.safe() = copy(db = db.coerceIn(-MAX_DB, MAX_DB))
@@ -104,7 +130,7 @@ object MediaEqProfile {
         "${it.hz}:${it.db}$role"
     }
 
-    fun decode(raw: String?): List<MediaEqBand> = normalize(raw.orEmpty().take(160).split(';').mapNotNull {
+    fun decode(raw: String?): List<MediaEqBand> = normalize(raw.orEmpty().take(256).split(';').mapNotNull {
         val parts = it.split(':')
         if (parts.size !in 2..3) return@mapNotNull null
         val hz = parts[0].toIntOrNull() ?: return@mapNotNull null
@@ -133,10 +159,10 @@ internal class MediaEqWriter(
     private var last: List<MediaEqBand>? = null
     private var gain = 0f
 
-    fun applyBands(next: List<MediaEqBand>) {
+    fun applyBands(next: List<MediaEqBand>, preamp: Float = 0f) {
         val old = last
-        if (next == old) return
-        val targetGain = MediaEqProfile.normalizedHeadroom(next)
+        val targetGain = MediaEqProfile.normalizedHeadroom(next) + preamp.coerceIn(-20f, 0f)
+        if (next == old && targetGain == gain) return
         // Attenuate before boosting, release headroom only after the old peak is gone.
         if (old == null || targetGain < gain) setGain(targetGain)
         if (old == null) {

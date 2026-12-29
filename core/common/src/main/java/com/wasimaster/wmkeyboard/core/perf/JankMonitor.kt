@@ -33,6 +33,8 @@ class JankMonitor(
 ) {
 
     private var stats: JankStats? = null
+    @Volatile private var logging = false
+    private var refresh: (() -> Unit)? = null
     private var holder: PerformanceMetricsState.Holder? = null
     private var verbose = false
     private var screen: String? = null
@@ -49,8 +51,23 @@ class JankMonitor(
 
     /** Starts counting [window]'s frames if the log property asks for it. Call on every show. */
     fun start(window: Window?) {
-        if (window == null || !Log.isLoggable(TAG, Log.DEBUG)) {
+        if (window == null) {
             stop(report = false)
+            return
+        }
+        if (surface == "keyboard") {
+            val weak = java.lang.ref.WeakReference(window)
+            val owner = java.lang.ref.WeakReference(this)
+            refresh = { weak.get()?.let { owner.get()?.configure(it) }; Unit }
+            KeyboardCounters.refreshFrames = refresh
+        }
+        configure(window)
+    }
+
+    private fun configure(window: Window) {
+        logging = Log.isLoggable(TAG, Log.DEBUG)
+        if (!logging && (surface != "keyboard" || !KeyboardCounters.frameTracking)) {
+            stats?.isTrackingEnabled = false
             return
         }
         verbose = Log.isLoggable(TAG, Log.VERBOSE)
@@ -69,6 +86,8 @@ class JankMonitor(
      * when [report] is set. The window going away is what calls it.
      */
     fun stop(report: Boolean = true) {
+        if (KeyboardCounters.refreshFrames === refresh) KeyboardCounters.refreshFrames = null
+        refresh = null
         val tracking = stats ?: return
         tracking.isTrackingEnabled = false
         if (report) logSummary()
@@ -82,6 +101,8 @@ class JankMonitor(
     }
 
     private fun record(frame: FrameData) {
+        if (surface == "keyboard" && KeyboardCounters.frameTracking) KeyboardCounters.frame(frame.isJank)
+        if (!logging) return
         synchronized(lock) {
             frames++
             if (!frame.isJank) return

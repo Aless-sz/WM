@@ -119,7 +119,7 @@ internal fun NewerLinkDialog(link: MissingLink, settings: LiveSettings, onDismis
         is LinkVerdict.CannotCheck -> if (verdict.failed) {
             stringResource(CommonR.string.common_retry) to { updater.check(userAsked = true) }
         } else {
-            stringResource(R.string.link_update_action_releases) to { uriHandler.openUri(GithubReleases.LIST_PAGE) }
+            stringResource(R.string.link_update_action_releases) to { uriHandler.openUri(updateReleasePage) }
         }
         LinkVerdict.NotInThisVersion,
         LinkVerdict.Checking,

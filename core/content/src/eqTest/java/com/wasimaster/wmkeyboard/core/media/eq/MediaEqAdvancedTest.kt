@@ -1,0 +1,147 @@
+package com.wasimaster.wmkeyboard.core.media.eq
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "es-rCL")
+class MediaEqAdvancedTest {
+    @get:Rule val compose = createComposeRule()
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val prefs get() = context.getSharedPreferences("wm_media_eq", 0)
+
+    @Before fun reset() {
+        prefs.edit().clear().commit()
+        MediaEqState.update(context, MediaEqProfile.flat)
+        MediaEqOptions.showGraph(context, false)
+        MediaEqOptions.setLimits(context, MediaEqLimits())
+    }
+
+    @Test fun settingsHelpNeverMutatesTheRealProfileOrStartsAudio() {
+        val before = MediaEqState.status.value
+        val profile = MediaEqProfile.flat + MediaEqBand(500, -2)
+        MediaEqState.update(context, profile)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.verticalScroll(rememberScrollState())) {
+                    MediaEqControls(Color.Blue, Color.Black, advanced = true, reduceMotion = true)
+                }
+            }
+        }
+        for (mode in listOf("Bandas", "Gráfico")) {
+            compose.onNodeWithText(mode).performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Cómo usar $mode").performScrollTo().performClick()
+            compose.onNodeWithText("Repetir").assertDoesNotExist()
+            compose.onNodeWithText("Ejemplo sin audio", substring = true).assertExists()
+            compose.onNodeWithText("Aceptar").performClick()
+        }
+        compose.runOnIdle {
+            assertEquals(before, MediaEqState.status.value)
+            assertEquals(MediaEqProfile.normalize(profile), MediaEqState.bands.value)
+            assertTrue(prefs.getBoolean("graph", false))
+            assertTrue(NamedEqPresets.open(context).snapshot.value.presets.isEmpty())
+        }
+    }
+
+    @Test fun settingsGraphConsumesVerticalDragInsideScrollablePage() {
+        val page = androidx.compose.foundation.ScrollState(0)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.verticalScroll(page)) {
+                    MediaEqControls(Color.Blue, Color.Black, advanced = true)
+                }
+            }
+        }
+        compose.onNodeWithText("Gráfico").performScrollTo().performClick()
+        val canvas = compose.onNodeWithContentDescription(
+            "Arrastra un punto a los lados para cambiar la frecuencia y arriba o abajo para cambiar la ganancia."
+        ).performScrollTo().fetchSemanticsNode().boundsInRoot
+        val left = with(compose.density) { 13.dp.toPx() }
+        val x = canvas.left + left + (canvas.width - 2 * left) * MediaEqProfile.position(160)
+        val y = canvas.center.y
+        val initialOffset = page.value
+        compose.onRoot().performTouchInput { swipe(Offset(x, y), Offset(x, y - 30f), 320) }
+        compose.runOnIdle {
+            assertTrue(MediaEqState.bands.value.first().db > 0)
+            assertEquals(initialOffset, page.value)
+        }
+        compose.onNodeWithContentDescription("Deshacer el último cambio").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(MediaEqProfile.flat, MediaEqState.bands.value) }
+    }
+
+    @Test fun sliderInProgressCannotOverwriteACurveLoadedFromAnotherPanel() {
+        val gesture = EqGainGesture(160, true) { MediaEqState.persist(context) }
+        gesture.preview(2f)
+        val replacement = MediaEqProfile.preset(MediaEqPreset.BASS)
+        MediaEqState.update(context, replacement)
+        gesture.preview(4f)
+        gesture.finish()
+        assertEquals(replacement, MediaEqState.bands.value)
+        assertEquals(replacement, MediaEqProfile.decode(prefs.getString("bands", null)))
+        gesture.preview(4f)
+        gesture.finish()
+        assertEquals(4, MediaEqState.bands.value.first().db)
+    }
+
+    @Test fun curveComparisonPreservesBothSidesAndRaisesNecessaryLimits() {
+        val original = MediaEqProfile.flat
+        val wide = List(20) { MediaEqBand(10000 + it, -20, quick = it < 3) }
+        MediaEqOptions.compare(context, true)
+        assertEquals(original, MediaEqState.bands.value)
+        MediaEqState.update(context, wide)
+        MediaEqOptions.compare(context, false)
+        assertEquals(original, MediaEqState.bands.value)
+        MediaEqOptions.setLimits(context, MediaEqLimits(3, 6))
+        MediaEqOptions.compare(context, true)
+        assertEquals(wide, MediaEqState.bands.value)
+        assertEquals(MediaEqLimits(20, 20), MediaEqOptions.limits.value)
+        MediaEqOptions.setLimits(context, MediaEqLimits(15, 15))
+        assertEquals(MediaEqLimits(20, 20), MediaEqOptions.limits.value)
+        assertEquals(wide, MediaEqProfile.decode(prefs.getString("bands", null)))
+    }
+
+    @Test fun exportAndImportRejectMalformedAndConflictingFilesAtomically() {
+        val store = NamedEqPresets.open(context).also { it.load("Mi sonido") }
+        val twenty = List(20) { MediaEqBand(10000 + it, -20, quick = it < 3) }
+        assertTrue(store.saveNew("Día", twenty))
+        assertTrue(store.saveNew("Noche", MediaEqProfile.flat))
+        val bytes = MediaEqArchive.export(context)
+        prefs.edit().clear().commit()
+        assertEquals(2, MediaEqArchive.importFile(context, bytes))
+        assertEquals(twenty, store.snapshot.value.presets.first().bands)
+        assertEquals(0, MediaEqArchive.importFile(context, bytes))
+        val invalid = bytes.decodeToString().replace("10000:-20", "10000:-99").encodeToByteArray()
+        assertTrue(runCatching { MediaEqArchive.importFile(context, invalid) }.isFailure)
+        assertTrue(runCatching { MediaEqArchive.importFile(context, ByteArray(MediaEqArchive.MAX_BYTES + 1)) }.isFailure)
+        prefs.edit().clear().commit()
+        store.load("Mi sonido")
+        assertTrue(store.saveNew("NOCHE", twenty))
+        val before = store.snapshot.value
+        assertEquals(-1, MediaEqArchive.importFile(context, bytes))
+        assertEquals(before, store.snapshot.value)
+        assertEquals(MediaEqProfile.flat, MediaEqState.bands.value)
+    }
+}

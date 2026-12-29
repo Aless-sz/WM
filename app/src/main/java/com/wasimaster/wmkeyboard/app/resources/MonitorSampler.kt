@@ -1,0 +1,137 @@
+package com.wasimaster.wmkeyboard.app.resources
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.display.DisplayManager
+import android.os.BatteryManager
+import android.os.SystemClock
+import android.view.Display
+import com.wasimaster.wmkeyboard.core.media.eq.MediaEqState
+import com.wasimaster.wmkeyboard.core.media.eq.MediaEqStatus
+import com.wasimaster.wmkeyboard.core.perf.KeyboardCounters
+import com.wasimaster.wmkeyboard.ime.resources.ResidentModels
+import java.io.File
+
+/** Coalesce expensive calls when Resources is open at the same time as the indicators. */
+internal object SharedResources {
+    private class Recent<T : Any> {
+        private var last: T? = null
+        private var at = 0L
+        @Synchronized fun sample(read: () -> T): T {
+            val now = SystemClock.elapsedRealtime()
+            return last?.takeIf { now - at < 450 } ?: read().also { at = now; last = it }
+        }
+    }
+    private val ram = Recent<ResourceProbe.Memory>()
+    private val services = Recent<List<String>>()
+    fun memory() = ram.sample { ResourceProbe.readMemory() }
+    fun services(context: Context) = services.sample { ResourceProbe.runningServices(context) }
+}
+
+/** One instance per visible monitoring session. All reads take place on a worker. */
+internal class MonitorSampler(private val context: Context) {
+    private val proc = File("/proc/stat").takeIf { it.canRead() }
+    private val ticks = mutableMapOf<Gauge, Pair<String, CpuTicks>>()
+    private var cpu: Pair<Long, Long>? = null
+    private val frames = mutableMapOf<Gauge, Pair<Long, KeyboardCounters.Totals>>()
+
+    // Only explicitly named, readable sensors. Do not infer CPU or GPU from skin/battery.
+    private val zones by lazy {
+        File("/sys/class/thermal").listFiles().orEmpty().asSequence()
+            .filter { it.name.startsWith("thermal_zone") }
+            .mapNotNull { dir ->
+                val file = File(dir, "temp")
+                val type = File(dir, "type")
+                if (!file.canRead() || !type.canRead()) return@mapNotNull null
+                val name = runCatching { type.readText().trim().lowercase() }.getOrNull()
+                    ?: return@mapNotNull null
+                when {
+                    name.startsWith("cpu") -> Gauge.CPU_TEMP to file
+                    name.startsWith("gpu") -> Gauge.GPU_TEMP to file
+                    else -> null
+                }
+            }.groupBy({ it.first }, { it.second })
+    }
+
+    fun sample(due: Map<Gauge, Badge>): Map<Gauge, Double?> {
+        val now = SystemClock.elapsedRealtime()
+        val battery by lazy {
+            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }
+        fun extra(key: String) = battery?.getIntExtra(key, Int.MIN_VALUE)?.takeUnless { it == Int.MIN_VALUE }
+        val amps by lazy { context.getSystemService(BatteryManager::class.java)
+            ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)?.takeUnless { it == Int.MIN_VALUE } }
+        val usage by lazy {
+            proc?.useLines { lines ->
+                lines.takeWhile { it.startsWith("cpu") }.associate { it.substringBefore(' ') to cpuCounters(it) }
+            }
+        }
+        val memory by lazy { SharedResources.memory() }
+        val totals by lazy { KeyboardCounters.read() }
+        return due.mapValues { (metric, config) ->
+            runCatching {
+                when (metric) {
+                    Gauge.BAT -> {
+                        val scale = extra(BatteryManager.EXTRA_SCALE)?.takeIf { it > 0 }
+                        val level = extra(BatteryManager.EXTRA_LEVEL)
+                        if (level != null && scale != null && level in 0..scale) 100.0 * level / scale else null
+                    }
+                    Gauge.BAT_TEMP -> extra(BatteryManager.EXTRA_TEMPERATURE)?.div(10.0)
+                    Gauge.AMP -> amps?.div(1000.0)
+                    Gauge.POWER -> estimatedWatts(amps, extra(BatteryManager.EXTRA_VOLTAGE))
+                    Gauge.HZ -> context.getSystemService(DisplayManager::class.java)
+                        ?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate?.toDouble()
+                    Gauge.RAM -> {
+                        val info = ActivityManager.MemoryInfo()
+                        context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
+                        if (info.totalMem > 0) 100.0 * (info.totalMem - info.availMem) / info.totalMem else null
+                    }
+                    Gauge.CPU_TEMP, Gauge.GPU_TEMP -> zones[metric]?.mapNotNull { file ->
+                        runCatching { file.readText().trim().toLongOrNull()?.div(1000.0) }
+                            .getOrNull()?.takeIf { it in 1.0..150.0 }
+                    }?.maxOrNull()
+                    Gauge.CPU, Gauge.CORE -> {
+                        val name = if (metric == Gauge.CPU) "cpu" else "cpu${config.core}"
+                        val value = usage?.get(name)
+                        val old = ticks.remove(metric)?.takeIf { it.first == name }
+                        if (value != null) ticks[metric] = name to value
+                        value?.percentSince(old?.second)
+                    }
+                    Gauge.GLOBAL_FPS -> null
+                    Gauge.PSS -> memory.totalPssKb / 1024.0
+                    Gauge.NATIVE -> memory.nativeHeapKb / 1024.0
+                    Gauge.GRAPHICS -> memory.graphicsKb.takeIf { it > 0 }?.div(1024.0)
+                    Gauge.PROCESS -> {
+                        val last = cpu
+                        val ms = ResourceProbe.processCpuMs()
+                        cpu = now to ms
+                        if (last != null && now > last.first) 100.0 * (ms - last.second) / (now - last.first) else null
+                    }
+                    Gauge.TIME -> ResourceProbe.processCpuMs() / 1000.0
+                    Gauge.FPS, Gauge.JANK, Gauge.LATENCY -> {
+                        val last = frames.put(metric, now to totals)
+                        val old = last?.second
+                        val drawn = totals.frames - (old?.frames ?: 0)
+                        when {
+                            old == null || last.first >= now -> null
+                            metric == Gauge.FPS -> 1000.0 * drawn / (now - last.first)
+                            metric == Gauge.JANK && drawn > 0 -> 100.0 * (totals.slow - old.slow) / drawn
+                            metric == Gauge.LATENCY && totals.keys > old.keys ->
+                                (totals.nanos - old.nanos).toDouble() / (totals.keys - old.keys) / 1e6
+                            else -> null
+                        }
+                    }
+                    Gauge.MODELS -> ResidentModels.loaded(context).size.toDouble()
+                    Gauge.SERVICES -> SharedResources.services(context).size.toDouble()
+                    Gauge.EQ -> when (MediaEqState.status.value) {
+                        MediaEqStatus.OFF -> -1.0
+                        MediaEqStatus.EFFECT_UNAVAILABLE, MediaEqStatus.START_FAILED -> -2.0
+                        else -> MediaEqState.attachedCount.value.toDouble()
+                    }
+                }
+            }.getOrNull()?.takeIf { it.isFinite() }
+        }
+    }
+}

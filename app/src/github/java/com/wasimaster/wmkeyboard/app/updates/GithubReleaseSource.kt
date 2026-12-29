@@ -21,11 +21,11 @@ internal class GithubReleaseSource(
     private val requestList: (Map<String, String>) -> Pair<String, Map<String, String>> =
         { headers ->
             ToolHttp.getWithHeaders(
-                url = GithubReleases.LIST_URL,
+                url = RELEASE_LIST,
                 headers = headers,
                 wantHeaders = WANTED_HEADERS,
                 source = NetSource.UPDATES,
-                route = NetLog.pathOf(GithubReleases.LIST_URL),
+                route = NetLog.pathOf(RELEASE_LIST),
             ).let { it.body to it.headers }
         },
     private val now: () -> Long = System::currentTimeMillis,
@@ -81,8 +81,9 @@ internal class GithubReleaseSource(
          * of an unauthenticated client so it has someone to contact.
          */
         val USER_AGENT = "WMKeyboard/${BuildConfig.VERSION_NAME} " +
-            "(+https://github.com/${GithubReleases.REPO})"
+            "(+https://github.com/${if (isPulsoUpdate) PulsoReleases.REPO else GithubReleases.REPO})"
 
+        private val RELEASE_LIST = if (isPulsoUpdate) PulsoReleases.LIST_URL else GithubReleases.LIST_URL
         private val WANTED_HEADERS =
             setOf("ETag", "X-RateLimit-Remaining", "X-RateLimit-Reset", "Retry-After")
 
@@ -135,7 +136,8 @@ internal class ReleaseFileCache(private val file: File) : ReleaseCache {
  * release can be cut before one of them lands.
  */
 internal fun fetchReleaseNotes(candidate: UpdateCandidate): String? =
-    fetchNotesFrom(candidate.releaseNotesUrl) ?: fetchNotesFrom(candidate.changelogUrl)
+    if (isPulsoUpdate) fetchNotesFrom(PulsoReleases.notes(candidate.versionCode))
+    else fetchNotesFrom(candidate.releaseNotesUrl) ?: fetchNotesFrom(candidate.changelogUrl)
 
 private fun fetchNotesFrom(url: String): String? = runCatching {
     ToolHttp.get(url, source = NetSource.UPDATES, route = NetLog.pathOf(url), background = false)
@@ -144,7 +146,8 @@ private fun fetchNotesFrom(url: String): String? = runCatching {
 
 /** The checksums file a release attaches, for a release whose asset has no digest. */
 internal fun fetchChecksum(candidate: UpdateCandidate): String? = runCatching {
-    val url = candidate.url.substringBeforeLast('/') + "/" + GithubReleases.CHECKSUMS_ASSET
+    val name = if (isPulsoUpdate) PulsoReleases.SUMS else GithubReleases.CHECKSUMS_ASSET
+    val url = candidate.url.substringBeforeLast('/') + "/" + name
     ReleaseAssets.sha256From(
         ToolHttp.get(url, source = NetSource.UPDATES, route = NetLog.pathOf(url), background = false),
         candidate.assetName,

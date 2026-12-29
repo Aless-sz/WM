@@ -1,5 +1,8 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import android.content.ComponentName
 import android.content.Context
 import android.media.AudioAttributes
@@ -26,6 +29,10 @@ internal class MediaEqPlayback(private val context: Context, private val session
     private val manager = context.getSystemService(MediaSessionManager::class.java)
     private val listener = ComponentName(context, "com.wasimaster.wmkeyboard.core.media.MediaNotificationListener")
     private val main = Handler(Looper.getMainLooper())
+    // Callbacks signal a query, never block the UI on MediaSession Binder calls.
+    // A single lane also orders registration before teardown on a quick toggle.
+    private val queries = CoroutineScope(Dispatchers.IO.limitedParallelism(1))
+    private val gate = EqRefreshGate()
     private var observing = false
     private var lastPlayingToken: MediaSession.Token? = null
     private var extra: Pair<Int, String>? = null
@@ -47,20 +54,38 @@ internal class MediaEqPlayback(private val context: Context, private val session
 
     fun start() {
         running = true
-        runCatching { audio?.registerAudioPlaybackCallback(audioChanges, main) }
+        queries.launch { runCatching { audio?.registerAudioPlaybackCallback(audioChanges, main) } }
         refresh()
     }
 
+    private val query = Runnable { queryPlayers() }
+
+    private fun queryPlayers() {
+        gate.begin()
+        if (running) queries.launch {
+            val reading = runCatching { read() }.getOrNull()
+            main.post {
+                if (running) {
+                    if (reading != null) publish(reading.first, reading.second)
+                    if (gate.finish()) main.postDelayed(query, 60)
+                }
+            }
+        }
+    }
+
     fun refresh() {
-        if (!running) return
+        if (running && gate.signal()) main.postDelayed(query, 60)
+    }
+
+    private fun read(): Pair<Boolean, Pair<Int, String>?> {
         if (!observing) observing = runCatching {
             manager?.addOnActiveSessionsChangedListener(sessionListener, listener, main)
         }.isSuccess
         val localPlayers = runCatching {
             manager?.getActiveSessions(listener).orEmpty().mapNotNull { controller ->
-                val info = controller.playbackInfo ?: return@mapNotNull null
+                val info = runCatching { controller.playbackInfo }.getOrNull() ?: return@mapNotNull null
                 if (info.playbackType != MediaController.PlaybackInfo.PLAYBACK_TYPE_LOCAL) return@mapNotNull null
-                val state = controller.playbackState?.state
+                val state = runCatching { controller.playbackState?.state }.getOrNull()
                 val signal = when {
                     state == PlaybackState.STATE_PLAYING -> MediaEqPlaybackSignal.PLAYING
                     (state == PlaybackState.STATE_PAUSED || state == PlaybackState.STATE_STOPPED) &&
@@ -74,7 +99,7 @@ internal class MediaEqPlayback(private val context: Context, private val session
         }.getOrDefault(emptyList())
         val current = localPlayers.firstOrNull { it.second == MediaEqPlaybackSignal.PLAYING }?.first
         if (current != null) lastPlayingToken = current.sessionToken
-        MediaEqState.playing.value = mediaEqIsPlaying(localPlayers.map { it.second }) {
+        val playing = mediaEqIsPlaying(localPlayers.map { it.second }) {
             runCatching { audio?.isMusicActive == true }.getOrDefault(false)
         }
         // More than one paused controller can stay on the active-session list.
@@ -91,6 +116,14 @@ internal class MediaEqPlayback(private val context: Context, private val session
                 ) id to controller.packageName else null
             }.getOrNull()
         }
+        return playing to next
+    }
+
+    private fun publish(playing: Boolean, next: Pair<Int, String>?) {
+        if (MediaEqState.playing.value != playing) {
+            EqTrace.event(if (playing) EqTrace.Event.PLAY else EqTrace.Event.IDLE)
+            MediaEqState.playing.value = playing
+        }
         if (next != extra) {
             extra?.let { sessions.removeHint(it.first, it.second) }
             extra = next
@@ -100,11 +133,14 @@ internal class MediaEqPlayback(private val context: Context, private val session
 
     fun stop() {
         running = false
-        runCatching { audio?.unregisterAudioPlaybackCallback(audioChanges) }
-        if (observing) runCatching { manager?.removeOnActiveSessionsChangedListener(sessionListener) }
-        observing = false
-        watchedControllers.update(emptyList())
-        lastPlayingToken = null
+        main.removeCallbacks(query)
+        queries.launch {
+            runCatching { audio?.unregisterAudioPlaybackCallback(audioChanges) }
+            if (observing) runCatching { manager?.removeOnActiveSessionsChangedListener(sessionListener) }
+            observing = false
+            watchedControllers.update(emptyList())
+            lastPlayingToken = null
+        }
         extra?.let { sessions.removeHint(it.first, it.second) }
         extra = null
         MediaEqState.playing.value = false
@@ -151,4 +187,22 @@ internal fun MediaEqStatus.panelLabel(playing: Boolean): Int = when (this) {
     MediaEqStatus.WAITING -> if (playing) R.string.wm_eq_playback else R.string.wm_eq_standby
     MediaEqStatus.ATTACHED -> if (playing) R.string.wm_eq_connected else R.string.wm_eq_connected_idle
     else -> label()
+}
+
+// Main-confined. A burst before the read costs one query. Signals during the
+// query guarantee exactly one follow-up, without starving continuous playback.
+internal class EqRefreshGate {
+    private var pending = false
+    private var dirty = false
+    fun signal(): Boolean {
+        dirty = true
+        if (pending) return false
+        pending = true
+        return true
+    }
+    fun begin() { dirty = false }
+    fun finish(): Boolean {
+        pending = dirty
+        return pending
+    }
 }

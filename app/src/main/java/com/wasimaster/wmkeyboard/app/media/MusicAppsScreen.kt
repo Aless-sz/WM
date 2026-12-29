@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.HelpOutline
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Close
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Search
 import androidx.compose.material3.Icon
@@ -40,6 +41,7 @@ import androidx.core.graphics.drawable.toBitmap
 import com.wasimaster.wmkeyboard.R
 import com.wasimaster.wmkeyboard.app.CaptionText
 import com.wasimaster.wmkeyboard.app.LiveSettings
+import com.wasimaster.wmkeyboard.app.LocalReduceMotion
 import com.wasimaster.wmkeyboard.app.SettingsGroup
 import com.wasimaster.wmkeyboard.app.SettingsRowIcons
 import com.wasimaster.wmkeyboard.app.StateBanner
@@ -331,6 +333,9 @@ internal fun MediaEqSettingsGroup() {
                     accent = MaterialTheme.colorScheme.primary,
                     textColor = MaterialTheme.colorScheme.onSurface,
                     advanced = true,
+                    helpIcon = Icons.AutoMirrored.Outlined.HelpOutline,
+                    reduceMotion = LocalReduceMotion.current,
+                    presetFiles = { EqPresetFiles(it) },
                 )
             }
         }

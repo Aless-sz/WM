@@ -545,6 +545,15 @@
             </intent-filter>
         </receiver>
         <service
+            android:name="com.wasimaster.wmkeyboard.app.resources.MonitorService"
+            android:enabled="${wmPulsoPanel}"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Optional on-screen performance indicators, started and stopped by the user, local data only" />
+        </service>
+        <service
             android:name="com.wasimaster.wmkeyboard.core.media.eq.MediaEqService"
             android:stopWithTask="false"
             android:exported="false"

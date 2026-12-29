@@ -556,6 +556,7 @@ import com.wasimaster.wmkeyboard.core.settings.LEARNED_CORRECTIONS_FILE
 import com.wasimaster.wmkeyboard.core.settings.PHONETIC_SCRIPT_CHOICES_FILE
 import com.wasimaster.wmkeyboard.core.settings.TAP_MODEL_FILE
 import com.wasimaster.wmkeyboard.core.perf.JankMonitor
+import com.wasimaster.wmkeyboard.core.perf.KeyboardCounters
 import com.wasimaster.wmkeyboard.core.perf.TypingCadence
 import com.wasimaster.wmkeyboard.core.perf.WorkLane
 import com.wasimaster.wmkeyboard.core.text.AddressToken
@@ -14458,7 +14459,14 @@ open class WMKeyboardService : InputMethodService() {
         // The first key of a burst warns the system that the strip's passes
         // are coming, before the first one has a chance to run late.
         if (typingCadence.noteKey(SystemClock.uptimeMillis())) typingLane.loadUp()
-        if (!deferBehindDuet(key)) handleKey(key)
+        if (!deferBehindDuet(key)) timedKey(key)
+    }
+
+    private fun timedKey(key: Key) {
+        if (!KeyboardCounters.measuringKeys) return handleKey(key)
+        val start = System.nanoTime()
+        handleKey(key)
+        KeyboardCounters.key(System.nanoTime() - start)
     }
 
     /**
@@ -14493,7 +14501,7 @@ open class WMKeyboardService : InputMethodService() {
                 // which the key after it waits for in turn.
                 while (duetDecodePending()) duetJob?.join()
                 val next = keysBehindDuet.removeFirstOrNull() ?: break
-                trace(ImeTrace.KEY) { handleKey(next) }
+                trace(ImeTrace.KEY) { timedKey(next) }
             }
         }
         return true

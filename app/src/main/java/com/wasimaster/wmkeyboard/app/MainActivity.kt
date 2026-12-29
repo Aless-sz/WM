@@ -390,7 +390,9 @@ class MainActivity : FragmentActivity() {
         showReleaseNotes.value = if (savedInstanceState != null) {
             savedInstanceState.getBoolean(STATE_RELEASE_NOTES)
         } else {
-            intent.getBooleanExtra(EXTRA_SHOW_RELEASE_NOTES, false)
+            intent.getBooleanExtra(EXTRA_SHOW_RELEASE_NOTES, false) ||
+                (intent.action == Intent.ACTION_MAIN &&
+                    com.wasimaster.wmkeyboard.app.updates.InstalledReleaseNotes.pending(this))
         }
         if (savedInstanceState == null && intent.getBooleanExtra(MainActivityContract.EXTRA_OPEN_FAVOURITES, false)) {
             showFavourites.value = true

@@ -46,7 +46,7 @@ internal object ApkInstall {
      * going to install. It is also what makes a debug-signed build fail
      * gracefully instead of confusingly.
      */
-    fun precheck(context: Context, apk: File): InstallPrecheck {
+    fun precheck(context: Context, apk: File, target: UpdateCandidate): InstallPrecheck {
         val archive = archiveInfo(context, apk)
             ?: return InstallPrecheck.Rejected(UpdateFailure.CORRUPT)
         if (archive.packageName != context.packageName) {
@@ -60,9 +60,14 @@ internal object ApkInstall {
         ) {
             return InstallPrecheck.Rejected(UpdateFailure.SIGNATURE_MISMATCH)
         }
+        if (isPulsoUpdate && (PackageInfoCompat.getLongVersionCode(archive) != target.versionCode.toLong() ||
+                !PulsoReleases.isArm64(apk))
+        ) return InstallPrecheck.Rejected(UpdateFailure.CORRUPT)
         val ours = signerHashes(installed)
         val theirs = signerHashes(archive)
-        if (ours.isEmpty() || theirs.isEmpty() || ours != theirs) {
+        if (ours.isEmpty() || theirs.isEmpty() || ours != theirs ||
+            (isPulsoUpdate && ours != setOf(PulsoReleases.CERTIFICATE))
+        ) {
             DebugLog.w(TAG, "release is signed with a different key than this install")
             return InstallPrecheck.Rejected(UpdateFailure.SIGNATURE_MISMATCH)
         }
@@ -91,9 +96,12 @@ internal object ApkInstall {
             setAppPackageName(context.packageName)
             runCatching { setSize(apk.length()) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                setRequireUserAction(
+                    if (isPulsoUpdate) PackageInstaller.SessionParams.USER_ACTION_REQUIRED
+                    else PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED,
+                )
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            if (!isPulsoUpdate && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 setRequestUpdateOwnership(true)
             }
         }

@@ -59,6 +59,7 @@ internal object GithubUpdateManager {
     private var running: Job? = null
     private var notesFor: Int = 0
     private var started = false
+    private var restoring: Job? = null
 
     /**
      * Whether the offer has already been put in front of the user as a dialog
@@ -87,10 +88,10 @@ internal object GithubUpdateManager {
         // rather than in the composable driver because a download outlives the
         // screen that started it, which is the whole reason to notify at all.
         scope.launch { _state.collect { UpdateNotifications.render(app, it) } }
-        scope.launch {
-            ApkStaging.sweep(app, BuildConfig.RELEASE_VERSION_CODE, BuildConfig.FLAVOR)
+        restoring = scope.launch {
+            ApkStaging.sweep(app, installedUpdateCode, BuildConfig.FLAVOR)
             ApkInstall.abandonStale(app, keepSessionId = prefs.sessionId)
-            val known = GithubUpdateChecker.decodeCandidate(prefs.knownCandidate)
+            val known = storedOffer(prefs)
             // A move to every language is still on only while this is the
             // English-only build and the offer really is the other one. Once
             // the new build runs, the same record reads as finished.
@@ -98,8 +99,8 @@ internal object GithubUpdateManager {
                 BuildConfig.FLAVOR == ReleaseAssets.LANGUAGES_EN &&
                 known != null && isAllLanguages(known)
             val stale = known == null ||
-                known.versionCode < BuildConfig.RELEASE_VERSION_CODE ||
-                (known.versionCode == BuildConfig.RELEASE_VERSION_CODE && !switchingNow)
+                known.versionCode < installedUpdateCode ||
+                (known.versionCode == installedUpdateCode && !switchingNow)
             if (stale) {
                 prefs.clearCandidate()
                 return@launch
@@ -144,7 +145,13 @@ internal object GithubUpdateManager {
             return
         }
         if (userAsked) _state.value = UpdateState.Checking
-        running = scope.launch { runCheck(app, prefs, userAsked, allowPrompt) }
+        running = scope.launch {
+            if (isPulsoUpdate) {
+                restoring?.join()
+                if (_state.value == UpdateState.Downloaded || _state.value == UpdateState.Installing) return@launch
+            }
+            runCheck(app, prefs, userAsked, allowPrompt)
+        }
     }
 
     private fun runCheck(
@@ -154,7 +161,7 @@ internal object GithubUpdateManager {
         allowPrompt: Boolean,
     ) {
         val outcome = newChecker(context).check(
-            installedVersionCode = BuildConfig.RELEASE_VERSION_CODE,
+            installedVersionCode = installedUpdateCode,
             // The edition token every published name still carries, and the
             // languages flavour on its own (see ReleaseAssets.STANDARD_FLAVOR).
             flavor = ReleaseAssets.STANDARD_FLAVOR,
@@ -188,9 +195,16 @@ internal object GithubUpdateManager {
         }
     }
 
+    private fun validOffer(target: UpdateCandidate): Boolean =
+        !isPulsoUpdate || PulsoReleases.accepts(target, installedUpdateCode, Build.SUPPORTED_ABIS.toList())
+
+    private fun storedOffer(prefs: UpdatePrefs): UpdateCandidate? =
+        GithubUpdateChecker.decodeCandidate(prefs.knownCandidate)?.takeIf(::validOffer)
+
     private fun newChecker(context: Context) = GithubUpdateChecker(
         fetcher = GithubReleaseSource(),
         cache = ReleaseFileCache(ApkStaging.listCache(context)),
+        pulso = isPulsoUpdate,
     )
 
     /** Whether [target] is a build that carries every interface language. */
@@ -223,7 +237,7 @@ internal object GithubUpdateManager {
 
     private fun runSwitchCheck(context: Context, prefs: UpdatePrefs) {
         val outcome = newChecker(context).check(
-            installedVersionCode = BuildConfig.RELEASE_VERSION_CODE,
+            installedVersionCode = installedUpdateCode,
             flavor = ReleaseAssets.STANDARD_FLAVOR,
             supportedAbis = Build.SUPPORTED_ABIS?.toList().orEmpty(),
             includePrereleases = prefs.includePrereleases,
@@ -316,6 +330,12 @@ internal object GithubUpdateManager {
                 _state.value = UpdateState.Failed(false, UpdateFailure.NO_SPACE)
                 return
             }
+            if (isPulsoUpdate && target.sha256 == null) {
+                // Preserve the verified fallback digest across a process restart and an offline install.
+                val verified = target.copy(sha256 = expected)
+                candidate = verified
+                UpdatePrefs(context).knownCandidate = GithubUpdateChecker.encode(verified)
+            }
             stageDexMetadata(context, target)
             _state.value = UpdateState.Downloaded
         } catch (cancelled: CancellationException) {
@@ -383,7 +403,7 @@ internal object GithubUpdateManager {
     fun install(context: Context, grantNeeded: Boolean) {
         val app = context.applicationContext
         val prefs = UpdatePrefs(app)
-        prefs.installPressedAt = SystemClock.elapsedRealtime()
+        prefs.installPressedAt = if (grantNeeded) SystemClock.elapsedRealtime() else 0L
         if (grantNeeded) return
         commit(app, prefs)
     }
@@ -412,10 +432,23 @@ internal object GithubUpdateManager {
             backToAvailable(context, target)
             return
         }
-        scope.launch {
-            when (val verdict = ApkInstall.precheck(context, apk)) {
+        if (isPulsoUpdate) {
+            if (!validOffer(target) || _state.value != UpdateState.Downloaded) return
+            _state.value = UpdateState.Installing
+        }
+        running = scope.launch {
+            // A length match on process startup is never sufficient for installation.
+            if (isPulsoUpdate) {
+                val expected = target.sha256 ?: fetchChecksum(target)
+                if (expected == null || !ApkDownload.verify(apk, target, expected)) {
+                    apk.delete()
+                    _state.value = UpdateState.Failed(false, UpdateFailure.CORRUPT)
+                    return@launch
+                }
+            }
+            when (val verdict = ApkInstall.precheck(context, apk, target)) {
                 is InstallPrecheck.Rejected -> {
-                    if (verdict.reason == UpdateFailure.SIGNATURE_MISMATCH) apk.delete()
+                    if (isPulsoUpdate || verdict.reason == UpdateFailure.SIGNATURE_MISMATCH) apk.delete()
                     _state.value = UpdateState.Failed(false, verdict.reason)
                 }
                 InstallPrecheck.Ok -> {
@@ -476,7 +509,7 @@ internal object GithubUpdateManager {
         if (outcome.state is UpdateState.Failed) {
             DebugLog.w(TAG, "install failed with status $status: ${message.orEmpty()}")
         }
-        val target = candidate ?: GithubUpdateChecker.decodeCandidate(prefs.knownCandidate)
+        val target = candidate ?: storedOffer(prefs)
         if (outcome.disposition == FileDisposition.DELETE) {
             target?.let { ApkStaging.apkFile(app, it).delete() }
         }
@@ -493,7 +526,7 @@ internal object GithubUpdateManager {
             // the offer it came from is finished with.
             candidate = null
             prefs.clearCandidate()
-            ApkStaging.sweep(app, BuildConfig.RELEASE_VERSION_CODE, BuildConfig.FLAVOR)
+            ApkStaging.sweep(app, installedUpdateCode, BuildConfig.FLAVOR)
         }
         _state.value = outcome.state
     }
@@ -503,8 +536,10 @@ internal object GithubUpdateManager {
         val target = candidate ?: return
         if (notesFor == target.versionCode) return
         notesFor = target.versionCode
+        _releaseNotes.value = null
         scope.launch {
-            _releaseNotes.value = fetchReleaseNotes(target).orEmpty()
+            val text = fetchReleaseNotes(target).orEmpty()
+            if (notesFor == target.versionCode) _releaseNotes.value = text
         }
     }
 

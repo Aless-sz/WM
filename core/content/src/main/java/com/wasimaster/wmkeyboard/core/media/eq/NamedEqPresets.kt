@@ -71,6 +71,21 @@ internal class NamedEqPresets(private val prefs: SharedPreferences) {
         next
     }
 
+    /** One transaction. A conflicting name or insufficient room leaves every preset untouched. */
+    internal fun merge(imported: List<NamedEqPreset>): Int = synchronized(WRITE_LOCK) {
+        check(loaded)
+        val current = readCurrent()
+        val combined = current.presets.toMutableList()
+        for (entry in imported) {
+            if (entry in combined) continue
+            if (validateName(entry.name, combined) != null) return@synchronized -1
+            combined.add(entry.copy(name = normalizeName(entry.name)))
+        }
+        val added = combined.size - current.presets.size
+        if (added > 0) write(combined, current.selectedName)
+        added
+    }
+
     private fun migrateIfNeeded(legacyName: String) {
         if (prefs.contains(PRESETS)) return
         val migrated = prefs.getString(FAVORITE, null)?.let {

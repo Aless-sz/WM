@@ -1,12 +1,13 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
 import android.os.Build
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -22,7 +23,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,20 +50,27 @@ import kotlin.math.roundToInt
  * the user leaves the panel before the slider can dispatch its finish event. */
 internal class EqGainGesture(private val hz: Int, private val quick: Boolean, private val save: () -> Unit) {
     private var pending = false
+    private var expected: List<MediaEqBand>? = null
 
     fun preview(gain: Float) {
         val current = MediaEqState.bands.value
+        if (expected != null && current != expected) return
         val i = current.indexOfFirst { it.hz == hz && it.quick == quick }
-        val db = gain.roundToInt().coerceIn(-MediaEqProfile.MAX_DB, MediaEqProfile.MAX_DB)
+        val maxDb = MediaEqOptions.limits.value.maxDb
+        val db = gain.roundToInt().coerceIn(-maxDb, maxDb)
         if (i < 0 || current[i].db == db) return
         val next = current.toMutableList()
         next[i] = current[i].copy(db = db)
-        if (MediaEqState.previewMove(current, next)) pending = true
+        if (MediaEqState.previewMove(current, next)) {
+            pending = true
+            expected = next
+        }
     }
 
     fun finish() {
         if (!pending) return
         pending = false
+        expected = null
         save()
     }
 }
@@ -82,11 +90,15 @@ fun MediaEqControls(
     accent: Color,
     textColor: Color,
     advanced: Boolean,
+    helpIcon: ImageVector? = null,
+    reduceMotion: Boolean = false,
+    presetFiles: @Composable (Boolean) -> Unit = {},
     openSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     LaunchedEffect(context) { MediaEqState.load(context); MediaEqState.refresh?.invoke() }
     val bands by MediaEqState.bands.collectAsState()
+    val limits by MediaEqOptions.limits.collectAsState()
     val playing by MediaEqState.playing.collectAsState()
     val favorite by MediaEqState.favorite.collectAsState()
     val status by MediaEqState.status.collectAsState()
@@ -146,8 +158,8 @@ fun MediaEqControls(
                         band.db.toFloat(),
                         onValueChange = gesture::preview,
                         onValueChangeFinished = gesture::finish,
-                        valueRange = -6f..6f,
-                        steps = 11,
+                        valueRange = -limits.maxDb.toFloat()..limits.maxDb.toFloat(),
+                        steps = limits.maxDb * 2 - 1,
                         colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
                         modifier = Modifier.weight(1f),
                     )
@@ -155,45 +167,62 @@ fun MediaEqControls(
                 }
             }
         } else {
-            NamedEqPresetSettings(bands, textColor)
-            SettingsBandList(bands, textColor, accent) { MediaEqState.update(context, it) }
+            SettingsBandEditor(bands, textColor, accent, helpIcon, reduceMotion) { MediaEqState.update(context, it) }
+            NamedEqPresetSettings(bands, textColor, presetFiles)
+            EqPreferences(bands)
+            MediaEqDiagnosticsView()
         }
     }
 }
 
 @Composable
-private fun SettingsBandList(
+private fun SettingsBandEditor(
     bands: List<MediaEqBand>,
     textColor: Color,
     accent: Color,
+    helpIcon: ImageVector?,
+    reduceMotion: Boolean,
     update: (List<MediaEqBand>) -> Unit,
 ) {
-    var editHz by rememberSaveable { mutableStateOf<Int?>(null) }
+    val context = LocalContext.current
+    val limits by MediaEqOptions.limits.collectAsState()
+    val graph by MediaEqOptions.graph.collectAsState()
+    var selected by rememberSaveable { mutableStateOf(160) }
+    var editSpec by rememberSaveable { mutableStateOf<IntArray?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    val editing = bands.firstOrNull { it.hz == editHz }
-    val hasRoom = bands.count { !it.quick } < MediaEqProfile.MAX_CUSTOM
-    val dismiss: () -> Unit = { editHz = null; adding = false }
-
-    Text(stringResource(R.string.wm_eq_bands), color = textColor, style = MaterialTheme.typography.titleSmall)
-    for (band in bands.sortedBy { it.hz }) {
-        Row(
-            modifier = Modifier.fillMaxWidth()
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = stringResource(R.string.wm_eq_edit, band.hz),
-                    onClick = { editHz = band.hz; adding = false },
+    val editing = editSpec?.let { MediaEqBand(it[0], it[1], quick = it[2] == 1) }
+    val hasRoom = bands.size < limits.maxBands
+    val dismiss: () -> Unit = { editSpec = null; adding = false }
+    val edit: (MediaEqBand) -> Unit = {
+        editSpec = intArrayOf(it.hz, it.db, if (it.quick) 1 else 0)
+        adding = false
+    }
+    val surface = MaterialTheme.colorScheme.surfaceContainerHighest
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (showGraph in listOf(false, true)) {
+                FilterChip(
+                    selected = graph == showGraph,
+                    onClick = { MediaEqOptions.showGraph(context, showGraph) },
+                    label = { Text(stringResource(if (showGraph) R.string.wm_eq_graph else R.string.wm_eq_bands)) },
                 )
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            }
+        }
+        EqHelpButton(graph, helpIcon, reduceMotion)
+    }
+    // Give the shared editor a finite height inside the scrolling settings page.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = (maxWidth / bands.size).coerceIn(68.dp, 112.dp)
+        Column(
+            Modifier.fillMaxWidth().height(232.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("${band.hz} Hz", color = textColor)
-            Text(stringResource(R.string.wm_eq_db, band.db), color = textColor)
+            if (graph) BandGraph(bands, accent, textColor, surface, selected, { selected = it }, update, edit)
+            else VerticalBands(bands, width, accent, textColor, edit)
         }
     }
-    if (!hasRoom) Text(stringResource(R.string.wm_eq_full), color = textColor)
-    TextButton(enabled = hasRoom, onClick = { editHz = null; adding = true }) {
+    if (!hasRoom) Text(MediaEqProfile.InvalidBand.FULL.message(limits), color = textColor)
+    TextButton(enabled = hasRoom, onClick = { editSpec = null; adding = true }) {
         Text(stringResource(R.string.wm_eq_add), color = if (hasRoom) accent else textColor.copy(alpha = .42f))
     }
     if (adding || editing != null) {
@@ -201,10 +230,11 @@ private fun SettingsBandList(
             val current = MediaEqState.bands.value
             if (editing != null && current.firstOrNull { it.hz == editing.hz } != editing) return@commit
             if (replacement != null && MediaEqProfile.validate(
-                    replacement.hz.toString(), replacement.db.toString(), current, editing?.hz,
+                    replacement.hz.toString(), replacement.db.toString(), current, editing?.hz, MediaEqOptions.limits.value,
                 ) != null
             ) return@commit
             val withoutPrevious = current.filterNot { it.hz == editing?.hz }
+            replacement?.let { selected = it.hz }
             update(withoutPrevious + listOfNotNull(replacement))
             dismiss()
         }
@@ -221,14 +251,18 @@ private fun EqBandEditor(
 ) {
     var hz by rememberSaveable(band?.hz) { mutableStateOf(band?.hz?.toString().orEmpty()) }
     var db by rememberSaveable(band?.hz) { mutableStateOf(band?.db?.toString() ?: "0") }
-    val initialDb = rememberSaveable(band?.hz) { band?.db ?: 0 }
-    val changedElsewhere = band != null && band.db != initialDb
+    val changedElsewhere = band != null && band !in bands
+    val limits by MediaEqOptions.limits.collectAsState()
+    var editFrequency by rememberSaveable(band?.hz) { mutableStateOf(band?.quick != true) }
     var frequencyTouched by rememberSaveable(band?.hz) { mutableStateOf(false) }
     val fixed = band?.quick == true
     val candidate = if (band == null) {
-        sequenceOf(500, 60, 3500, 250, 1000, 12000).firstOrNull { candidateHz -> bands.none { it.hz == candidateHz } }
+        sequenceOf(
+            500, 60, 3500, 250, 1000, 12000, 90, 300, 650, 1500,
+            2200, 2700, 4000, 5000, 6000, 7000, 9000, 10000, 14000, 16000,
+        ).firstOrNull { candidateHz -> bands.none { it.hz == candidateHz } }
     } else null
-    val error = MediaEqProfile.validate(hz, db, bands, band?.hz)
+    val error = MediaEqProfile.validate(hz, db, bands, band?.hz, limits)
     val next = if (error == null) MediaEqBand(hz.toInt(), db.toInt(), quick = fixed) else null
     val showError = error != null && (error != MediaEqProfile.InvalidBand.EMPTY || frequencyTouched)
     AlertDialog(
@@ -240,12 +274,14 @@ private fun EqBandEditor(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (band == null) Text(stringResource(R.string.wm_eq_custom), color = textColor)
-                if (!fixed) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (band == null) Text(stringResource(R.string.wm_eq_custom, limits.maxBands, limits.maxDb), color = textColor)
+                if (!editFrequency) {
+                    TextButton(onClick = { editFrequency = true }) { Text(stringResource(R.string.wm_eq_change_hz)) }
+                } else {
                     OutlinedTextField(
                         value = hz,
-                        onValueChange = { hz = it.take(5); frequencyTouched = true },
+                        onValueChange = { hz = it.take(6); frequencyTouched = true },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         label = { Text(stringResource(R.string.wm_eq_hz)) },
@@ -258,7 +294,7 @@ private fun EqBandEditor(
                 }
                 OutlinedTextField(
                     value = db,
-                    onValueChange = { db = it.take(3) },
+                    onValueChange = { db = it.take(4) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text(stringResource(R.string.wm_eq_gain)) },
@@ -266,7 +302,7 @@ private fun EqBandEditor(
                 )
                 if (error != null) {
                     Text(
-                        stringResource(error.label()),
+                        error.message(limits),
                         color = if (showError) MaterialTheme.colorScheme.error else textColor,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
@@ -305,12 +341,14 @@ internal fun MediaEqStatus.label(): Int = when (this) {
     MediaEqStatus.START_FAILED -> R.string.wm_eq_start_failed
 }
 
-internal fun MediaEqProfile.InvalidBand.label(): Int = when (this) {
-    MediaEqProfile.InvalidBand.EMPTY -> R.string.wm_eq_empty
-    MediaEqProfile.InvalidBand.FREQUENCY -> R.string.wm_eq_invalid_hz
-    MediaEqProfile.InvalidBand.GAIN -> R.string.wm_eq_invalid_db
-    MediaEqProfile.InvalidBand.DUPLICATE -> R.string.wm_eq_duplicate
-    MediaEqProfile.InvalidBand.FULL -> R.string.wm_eq_full
+@Composable
+internal fun MediaEqProfile.InvalidBand.message(limits: MediaEqLimits): String = when (this) {
+    MediaEqProfile.InvalidBand.EMPTY -> stringResource(R.string.wm_eq_empty)
+    MediaEqProfile.InvalidBand.FREQUENCY -> stringResource(R.string.wm_eq_invalid_hz)
+    MediaEqProfile.InvalidBand.GAIN -> stringResource(R.string.wm_eq_invalid_db, limits.maxDb)
+    MediaEqProfile.InvalidBand.DUPLICATE -> stringResource(R.string.wm_eq_duplicate)
+    MediaEqProfile.InvalidBand.FULL -> if (limits.maxBands == 8) stringResource(R.string.wm_eq_full)
+        else stringResource(R.string.wm_eq_limit_reached, limits.maxBands)
 }
 
 @Composable

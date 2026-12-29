@@ -48,7 +48,7 @@ internal object ApkStaging {
         ReleaseAssets.dexMetadataName(candidate.assetName, Build.VERSION.SDK_INT)
             ?.let { File(dir(context), it) }
 
-    fun listCache(context: Context): File = File(dir(context), "releases.json")
+    fun listCache(context: Context): File = File(dir(context), if (isPulsoUpdate) "eq-releases.json" else "releases.json")
 
     /**
      * Deletes anything staged that this install can no longer use: a download
@@ -64,6 +64,10 @@ internal object ApkStaging {
             if (file.name == keep) return@forEach
             // A paused download's resume map goes with its `.part`.
             val name = file.name.removeSuffix(".ranges").removeSuffix(".part")
+            if (isPulsoUpdate) {
+                if ((PulsoReleases.fileCode(name) ?: 0) <= installedVersionCode) file.delete()
+                return@forEach
+            }
             val parsed = ReleaseAssets.parseAssetName(name) ?: ReleaseAssets.parseDexMetadataName(name)
             val used = parsed != null && (
                 parsed.versionCode > installedVersionCode ||
@@ -152,6 +156,7 @@ internal object ApkDownload {
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
         // The signing-certificate pin in [ApkInstall] still holds when this is let
         // through, so an APK someone else signed is never installed either way.
+        if (isPulsoUpdate) return actual == sha256.lowercase()
         return IntegrityChecks.accept(actual == sha256.lowercase(), candidate.assetName)
     }
 }

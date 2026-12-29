@@ -132,3 +132,17 @@ internal object GithubReleaseCodec {
         }.getOrNull()
     }?.takeIf { it.isNotBlank() }
 }
+
+/** Only the permanent Pulso application follows the EQ repository. Language packs still use upstream. */
+internal val isPulsoUpdate: Boolean
+    get() = com.wasimaster.wmkeyboard.BuildConfig.APPLICATION_ID == PulsoReleases.PACKAGE
+
+internal val updateReleasePage: String
+    get() = if (isPulsoUpdate) PulsoReleases.LIST_PAGE else GithubReleases.LIST_PAGE
+
+internal val installedUpdateCode: Int
+    get() = if (isPulsoUpdate) com.wasimaster.wmkeyboard.BuildConfig.RELEASE_VERSION_CODE * 10
+    else com.wasimaster.wmkeyboard.BuildConfig.RELEASE_VERSION_CODE
+
+internal val installedUpdateName: String
+    get() = if (isPulsoUpdate) "EQ $installedUpdateCode" else com.wasimaster.wmkeyboard.BuildConfig.VERSION_NAME

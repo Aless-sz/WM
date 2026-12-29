@@ -1,0 +1,138 @@
+package com.wasimaster.wmkeyboard.app.resources
+
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+/** Only numerical aggregates. No key, title, session id, package or precise timestamp. */
+internal enum class Gauge(val tag: String, val title: String, val unit: String, val hint: String = "") {
+    BAT_TEMP("BAT", "Temperatura de batería", "°C"),
+    BAT("BATERÍA", "Nivel de batería", "%"),
+    RAM("RAM", "RAM del teléfono", "%", "Memoria total menos la disponible según Android."),
+    AMP("BAT", "Corriente de batería", "mA", "Positiva al cargar y negativa al descargar, según el sensor."),
+    POWER("≈ BAT", "Potencia estimada", "W", "Magnitud de la corriente de batería por el voltaje informado. Es una estimación del teléfono completo."),
+    HZ("PANEL", "Frecuencia de pantalla", "Hz", "Frecuencia que informa la pantalla. No indica los FPS de una aplicación."),
+    CPU("CPU", "Uso total de CPU", "%", "Android puede restringir los contadores del sistema."),
+    CORE("CPU", "Uso por núcleo", "%", "Selecciona el núcleo. Los núcleos desconectados o restringidos aparecen sin datos."),
+    CPU_TEMP("CPU", "Temperatura CPU", "°C", "Máxima de los sensores CPU que Android permita leer."),
+    GPU_TEMP("GPU", "Temperatura GPU", "°C", "Máxima de los sensores GPU que Android permita leer."),
+    GLOBAL_FPS("FPS", "FPS de otras apps", "fps", "No disponible. Android no proporciona sus fotogramas a WM."),
+    PSS("WM RAM", "RAM de WM", "MiB", "PSS del proceso principal. Android distribuye la memoria compartida entre procesos."),
+    NATIVE("WM NAT", "Memoria nativa", "MiB"),
+    GRAPHICS("WM GPU", "Memoria gráfica", "MiB", "El controlador puede omitir esta lectura."),
+    PROCESS("WM CPU", "Uso de CPU de WM", "%", "100 % equivale a un núcleo ocupado. Puede superar 100 %."),
+    TIME("WM CPU", "Tiempo de procesador", "s", "Acumulado desde el inicio del proceso."),
+    FPS("WM FPS", "FPS del teclado", "fps", "Fotogramas dibujados por el teclado por segundo. Una imagen estática puede dar 0."),
+    JANK("WM LAG", "Cuadros lentos", "%", "Porcentaje marcado por JankStats entre los fotogramas dibujados por el teclado."),
+    LATENCY("WM TECLA", "Latencia de procesamiento", "ms", "Tiempo medio en procesar una tecla en WM. Excluye la espera de la app y la pantalla. No guarda lo escrito."),
+    SERVICES("WM SERV", "Servicios activos", ""),
+    MODELS("WM IA", "Modelos cargados", ""),
+    EQ("WM EQ", "EQ y sesiones de audio", "", "Cantidad de sesiones con efecto aplicado. Encender el EQ no implica que ya exista una sesión."),
+    ;
+
+    val phone get() = ordinal < PSS.ordinal
+    val temperature get() = unit == "°C"
+    fun label(value: Double?): String {
+        if (value == null) return "—"
+        if (this == EQ) return when (value.toInt()) {
+            -2 -> "Error"
+            -1 -> "Apagado"
+            0 -> "En espera"
+            else -> "Activo · ${value.toInt()}"
+        }
+        val number = if ((this == POWER || this == LATENCY) && abs(value) < 100)
+            String.format(Locale.getDefault(), "%.1f", value) else value.roundToInt().toString()
+        return number + unit
+    }
+}
+
+internal enum class BadgeShape(val text: String) {
+    CIRCLE("Círculo"), RECT("Rectángulo"), PILL("Cápsula"), TEXT("Solo texto")
+}
+internal enum class DisplayStyle(val text: String) { VALUE("Valor"), LINE("Gráfico"), ARC("Arco") }
+
+internal val monitorRates = listOf(500L, 1000L, 2000L, 5000L, 10000L)
+
+internal data class Badge(
+    val shape: BadgeShape = BadgeShape.CIRCLE,
+    val style: DisplayStyle = DisplayStyle.VALUE,
+    val size: Int = 52,
+    val tint: Int? = null,
+    val opacity: Int = 75,
+    val interval: Long = 2000L,
+    val warning: Int = 0,
+    val dock: Boolean = true,
+    val pass: Boolean = false,
+    val immersive: Boolean = false,
+    val x: Float = 0f,
+    val y: Float = .25f,
+    val core: Int = 0,
+) {
+    fun normalized() = copy(
+        size = size.coerceIn(36, 112), opacity = opacity.coerceIn(20, 100),
+        interval = interval.takeIf { it in monitorRates } ?: 2000L,
+        warning = warning.takeIf { it in 25..110 } ?: 0,
+        x = x.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f,
+        y = y.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: .25f,
+        core = core.coerceIn(0, 127),
+    )
+
+    fun moved(left: Float, top: Float) =
+        copy(x = if (!dock) left else if (left < .5f) 0f else 1f, y = top).normalized()
+
+    fun encode() = listOf(shape, style, size, tint, opacity, interval, warning,
+        dock, pass, immersive, x, y, core).joinToString("|")
+
+    companion object {
+        fun defaultFor(g: Gauge) = Badge(
+            y = .07f + .085f * (g.ordinal % 11),
+            x = if (g.phone) 0f else 1f,
+        )
+
+        fun decode(g: Gauge, raw: String?): Badge = runCatching {
+            val f = requireNotNull(raw).take(160).split('|')
+            Badge(BadgeShape.valueOf(f[0]), DisplayStyle.valueOf(f[1]), f[2].toInt(),
+                f[3].toIntOrNull(), f[4].toInt(), f[5].toLong(), f[6].toInt(),
+                f[7].toBooleanStrict(), f[8].toBooleanStrict(), f[9].toBooleanStrict(),
+                f[10].toFloat(), f[11].toFloat(), f[12].toInt()).normalized()
+        }.getOrElse { defaultFor(g) }
+    }
+}
+
+internal data class CpuTicks(val busy: Long, val total: Long) {
+    fun percentSince(old: CpuTicks?): Double? {
+        if (old == null || total <= old.total || busy < old.busy) return null
+        return (100.0 * (busy - old.busy) / (total - old.total)).takeIf { it <= 100 }
+    }
+}
+
+/** guest and guest_nice are already included in user and nice. */
+internal fun cpuCounters(line: String): CpuTicks? {
+    val ticks = line.trim().split(Regex("\\s+")).drop(1).take(8).map {
+        it.toLongOrNull()?.takeIf { n -> n >= 0 } ?: return null
+    }
+    if (ticks.size < 4) return null
+    val sum = ticks.sum()
+    return CpuTicks(sum - ticks[3] - (ticks.getOrNull(4) ?: 0), sum)
+}
+
+internal fun estimatedWatts(microAmps: Int?, milliVolts: Int?): Double? =
+    if (microAmps == null || microAmps == Int.MIN_VALUE || milliVolts == null || milliVolts <= 0) null
+    else abs(microAmps.toDouble() * milliVolts) / 1e9
+
+// Android combines the opacity of every overlapping overlay from the same UID.
+internal fun safeOpacity(requested: Int, overlapping: Int, ceiling: Float): Float =
+    minOf(requested / 100f, (1 - (1 - ceiling.coerceIn(0f, 1f).toDouble()).pow(
+        1.0 / overlapping.coerceAtLeast(1))).toFloat() * .999f)
+
+internal data class Reading(val elapsed: Long, val value: Double?)
+internal const val HISTORY_LIMIT = 120
+internal fun List<Reading>.appendReading(point: Reading) = takeLast(HISTORY_LIMIT - 1) + point
+
+internal fun monitorCsv(history: Map<Gauge, List<Reading>>) = buildString {
+    appendLine("metric,elapsed_ms,value,unit")
+    for ((metric, points) in history) for (point in points) {
+        appendLine("${metric.name},${point.elapsed},${point.value ?: ""},${metric.unit}")
+    }
+}

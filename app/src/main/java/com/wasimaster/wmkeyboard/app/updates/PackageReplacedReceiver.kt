@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.wasimaster.wmkeyboard.BuildConfig
 import com.wasimaster.wmkeyboard.R
 import com.wasimaster.wmkeyboard.app.MainActivity
 import com.wasimaster.wmkeyboard.core.notify.NotificationIds
@@ -31,9 +30,10 @@ class PackageReplacedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val app = context.applicationContext
+        if (isPulsoUpdate) UpdatePrefs(app).pendingNotesCode = installedUpdateCode
         WmNotifications.post(app, NotificationKind.UPDATES, NotificationIds.UPDATED) {
             setContentTitle(
-                app.getString(R.string.update_notify_updated_title, BuildConfig.VERSION_NAME),
+                app.getString(R.string.update_notify_updated_title, installedUpdateName),
             )
             setContentText(app.getString(R.string.update_notify_updated_body))
             setAutoCancel(true)

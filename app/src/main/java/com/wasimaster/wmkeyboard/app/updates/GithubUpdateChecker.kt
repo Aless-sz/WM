@@ -55,6 +55,7 @@ internal sealed interface CheckOutcome {
 internal class GithubUpdateChecker(
     private val fetcher: ReleaseFetcher,
     private val cache: ReleaseCache,
+    private val pulso: Boolean = false,
 ) {
 
     /**
@@ -131,7 +132,9 @@ internal class GithubUpdateChecker(
             cache.clear()
             return CheckOutcome.Failed
         }
-        val candidate = ReleaseAssets.chooseCandidate(
+        val candidate = if (pulso) {
+            PulsoReleases.choose(releases, installedVersionCode, supportedAbis, includePrereleases)
+        } else ReleaseAssets.chooseCandidate(
             releases = releases,
             installedVersionCode = installedVersionCode,
             flavor = flavor,

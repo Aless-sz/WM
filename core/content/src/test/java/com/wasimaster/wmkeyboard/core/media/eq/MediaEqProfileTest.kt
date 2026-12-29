@@ -13,12 +13,12 @@ class MediaEqProfileTest {
     @Test fun profileIsBoundedUniqueAndSorted() {
         val normalized = MediaEqProfile.normalize(
             listOf(MediaEqBand(160, 100), MediaEqBand(160, -100), MediaEqBand(22, 6)) +
-                (100..109).map { MediaEqBand(it, 90) },
+                (100..129).map { MediaEqBand(it, 90) },
         )
-        assertEquals(8, normalized.size)
+        assertEquals(20, normalized.size)
         assertEquals(normalized.sortedBy { it.hz }, normalized)
-        assertTrue(normalized.all { it.db in -6..6 && it.hz in 40..16_000 })
-        assertEquals(-6, normalized.first { it.hz == 160 }.db)
+        assertTrue(normalized.all { it.db in -20..20 && it.hz in 40..16_000 })
+        assertEquals(-20, normalized.first { it.hz == 160 }.db)
         assertEquals(normalized, MediaEqProfile.decode(MediaEqProfile.encode(normalized)))
     }
 
@@ -105,5 +105,19 @@ class MediaEqProfileTest {
         assertEquals(listOf(260, 1900, 8100), bass.filter { it.quick }.map { it.hz })
         assertEquals(listOf(3, 0, -1), bass.filter { it.quick }.map { it.db })
         assertEquals(MediaEqProfile.InvalidBand.FULL, MediaEqProfile.validate("600", "0", bass))
+    }
+
+    @Test fun allConfiguredLimitsApplyToGesturesAndExactInput() {
+        for (count in MediaEqLimits.bandChoices) for (db in MediaEqLimits.gainChoices) {
+            val limits = MediaEqLimits(count, db)
+            val full = MediaEqProfile.flat + List(count - 3) { MediaEqBand(40 + it, -db) }
+            assertEquals(MediaEqProfile.InvalidBand.FULL, MediaEqProfile.validate("600", "0", full, limits = limits))
+            assertEquals(null, MediaEqProfile.validate("600", db.toString(), full, 160, limits))
+            assertEquals(MediaEqProfile.InvalidBand.GAIN,
+                MediaEqProfile.validate("600", (db + 1).toString(), full, 160, limits))
+            assertEquals(db, MediaEqProfile.dragGain(0, -.5f, db))
+            assertEquals(-db, MediaEqProfile.dragGain(0, .5f, db))
+            assertEquals(MediaEqProfile.normalize(full), MediaEqProfile.decode(MediaEqProfile.encode(full)))
+        }
     }
 }

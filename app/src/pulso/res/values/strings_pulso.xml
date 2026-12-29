@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_card_ready_body_self">Download verified. Finish typing before installing. Android will ask for confirmation and the keyboard will restart.</string>
+    <string name="update_row_failed_signature_subtitle">This file does not match the installed WM Keyboard EQ signature or version. Installation stopped.</string>
+    <string name="common_special_access_install_updates_body">To update WM Keyboard EQ here, allow installs from this source. The keyboard uses this permission only to update itself when you press Install. It checks the package, version, architecture, checksum and signing certificate. Android will ask you to confirm.</string>
+</resources>

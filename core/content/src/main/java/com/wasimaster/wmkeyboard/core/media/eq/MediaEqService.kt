@@ -7,8 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.media.audiofx.AudioEffect
-import android.media.audiofx.DynamicsProcessing
+import kotlinx.coroutines.flow.combine
 import android.os.Build
 import android.os.IBinder
 import androidx.annotation.RequiresApi
@@ -30,6 +29,9 @@ object MediaEqState {
     val status = _status.asStateFlow()
     private val _bands = MutableStateFlow(MediaEqProfile.flat)
     val bands = _bands.asStateFlow()
+    private val _attachedCount = MutableStateFlow(0)
+    val attachedCount = _attachedCount.asStateFlow()
+    internal fun connected(count: Int) { _attachedCount.value = count }
     internal val playing = MutableStateFlow(false)
     internal val favorite = MutableStateFlow<List<MediaEqBand>?>(null)
     internal var refresh: (() -> Unit)? = null
@@ -39,10 +41,12 @@ object MediaEqState {
         get() = status.value != MediaEqStatus.OFF && status.value != MediaEqStatus.START_FAILED
 
     fun load(context: Context) {
+        MediaEqOptions.load(context)
         if (loaded) return
         loaded = true
         favorite.value = prefs(context).getString("favorite", null)?.let(MediaEqProfile::decode)
         _bands.value = MediaEqProfile.decode(prefs(context).getString("bands", null))
+        MediaEqOptions.include(context, _bands.value)
     }
 
     fun savePreset(context: Context) {
@@ -53,6 +57,7 @@ object MediaEqState {
 
     fun update(context: Context, bands: List<MediaEqBand>) {
         loaded = true
+        MediaEqOptions.include(context, bands)
         _bands.value = MediaEqProfile.normalize(bands)
         persist(context)
     }
@@ -89,33 +94,39 @@ object MediaEqState {
 /** No capture or global mix: only a player-announced, explicitly music-classified session. */
 @RequiresApi(28)
 class MediaEqService : Service() {
-    private class Attached(val effect: DynamicsProcessing) {
-        val writer = MediaEqWriter(
-            setGain = { effect.setInputGainAllChannelsTo(it) },
-            setBand = { index, band ->
-                effect.setPreEqBandAllChannelsTo(index,
-                    DynamicsProcessing.EqBand(true, band.hz.toFloat(), band.db.toFloat()))
-            },
-        )
-    }
-
-    private val effects = linkedMapOf<Int, Attached>()
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val playback by lazy { MediaEqPlayback(this, MediaEqReceiver.sessions) }
+    private val sessions = mutableMapOf<Int, Long>()
+    private var generation = 0L
     private var registered = false
-    private var bandCount = 0
-    private val output = object : MediaEqSessions.Output {
-        override fun open(id: Int) = attach(id)
-        override fun close(id: Int) {
-            detach(id)
-            if (registered && effects.isEmpty()) MediaEqState.report(MediaEqStatus.WAITING)
+    private val pump = EqPump(MediaEqEngine(::NativeEqEffect)) { count, requested ->
+        scope.launch {
+            if (registered && MediaEqState.running) {
+                MediaEqState.connected(count)
+                MediaEqState.report(when {
+                    count > 0 -> MediaEqStatus.ATTACHED
+                    requested -> MediaEqStatus.EFFECT_UNAVAILABLE
+                    else -> MediaEqStatus.WAITING
+                })
+            }
         }
     }
 
-    private fun detach(id: Int) {
-        val effect = effects.remove(id)?.effect ?: return
-        runCatching { effect.setEnabled(false) }
-        runCatching { effect.release() }
+    private fun sync(stop: Boolean = false) {
+        if (registered || stop) pump.submit(EqRequest(
+            sessions.toMap(), MediaEqState.bands.value, MediaEqOptions.preamp.value,
+        ), stop)
+    }
+
+    private val output = object : MediaEqSessions.Output {
+        override fun open(id: Int) {
+            sessions[id] = ++generation
+            sync()
+        }
+        override fun close(id: Int) {
+            sessions.remove(id)
+            sync()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -139,29 +150,14 @@ class MediaEqService : Service() {
             MediaEqState.load(this)
             check(MediaEqReceiver.listen(this))
             registered = true
-            bandCount = MediaEqState.bands.value.size
+            EqTrace.event(EqTrace.Event.START)
             MediaEqState.report(MediaEqStatus.WAITING)
             MediaEqReceiver.sessions.start(output)
             MediaEqState.refresh = playback::refresh
             playback.start()
             scope.launch {
-                MediaEqState.bands.collect { bands ->
-                    if (effects.isEmpty()) {
-                        bandCount = bands.size
-                        return@collect
-                    }
-                    val sessions = effects.keys.toList()
-                    if (bandCount != bands.size) {
-                        bandCount = bands.size
-                        sessions.forEach(::attach)
-                    } else {
-                        sessions.forEach { id ->
-                            if (runCatching { checkNotNull(effects[id]).writer.applyBands(bands) }.isFailure)
-                                detach(id)
-                        }
-                        if (sessions.isNotEmpty() && effects.isEmpty()) MediaEqState.report(MediaEqStatus.EFFECT_UNAVAILABLE)
-                    }
-                }
+                combine(MediaEqState.bands, MediaEqOptions.preamp) { _, _ -> Unit }
+                    .collect { if (sessions.isNotEmpty()) sync() }
             }
         } catch (_: RuntimeException) {
             MediaEqState.report(MediaEqStatus.START_FAILED)
@@ -170,35 +166,15 @@ class MediaEqService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun attach(id: Int) {
-        detach(id)
-        val bands = MediaEqState.bands.value
-        val effect = runCatching {
-            val config = DynamicsProcessing.Config.Builder(
-                DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION, 2,
-                true, bands.size, false, 0, false, 0, false,
-            ).build()
-            DynamicsProcessing(0, id, config)
-        }.getOrNull()
-        if (effect != null) {
-            val attached = Attached(effect)
-            val ready = runCatching {
-                check(effect.hasControl())
-                attached.writer.applyBands(bands)
-                check(effect.setEnabled(true) == AudioEffect.SUCCESS)
-            }.isSuccess
-            if (ready) effects[id] = attached else runCatching { effect.release() }
-        }
-        MediaEqState.report(if (effects.isEmpty()) MediaEqStatus.EFFECT_UNAVAILABLE else MediaEqStatus.ATTACHED)
-    }
-
     override fun onDestroy() {
         registered = false
         scope.cancel()
         MediaEqReceiver.sessions.stop(output)
         MediaEqState.refresh = null
         playback.stop()
-        effects.keys.toList().forEach(::detach)
+        sync(stop = true)
+        MediaEqState.connected(0)
+        EqTrace.event(EqTrace.Event.STOP)
         if (MediaEqState.status.value != MediaEqStatus.START_FAILED) MediaEqState.report(MediaEqStatus.OFF)
         super.onDestroy()
     }

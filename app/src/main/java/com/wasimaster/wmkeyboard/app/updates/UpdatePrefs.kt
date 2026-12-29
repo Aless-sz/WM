@@ -77,6 +77,11 @@ internal class UpdatePrefs(context: Context) {
         }
     }
 
+    /** Set by MY_PACKAGE_REPLACED even when notifications are disabled. */
+    var pendingNotesCode: Int
+        get() = prefs.getInt("eq_pending_notes", 0)
+        set(value) = prefs.edit { putInt("eq_pending_notes", value) }
+
     // ---- the automatic check ----
 
     /** When the last check reached the network, for [UpdateCheckGate]. */

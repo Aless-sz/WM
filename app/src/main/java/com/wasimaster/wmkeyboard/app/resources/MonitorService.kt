@@ -1,0 +1,278 @@
+package com.wasimaster.wmkeyboard.app.resources
+
+import android.app.KeyguardManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.hardware.input.InputManager
+import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.WindowManager.LayoutParams
+import androidx.core.content.ContextCompat
+import com.wasimaster.wmkeyboard.core.perf.KeyboardCounters
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+/** Remember appearance, not authority to start after reboot or process death. */
+internal object MonitorSession {
+    val active = MutableStateFlow(emptyMap<Gauge, Badge>())
+    val history = MutableStateFlow(emptyMap<Gauge, List<Reading>>())
+    val error = MutableStateFlow<String?>(null)
+    val accent = MutableStateFlow(0xffb3c7ff.toInt())
+    private fun prefs(context: Context) = context.getSharedPreferences("wm_indicators", Context.MODE_PRIVATE)
+    fun load(context: Context, metric: Gauge) = Badge.decode(metric, prefs(context).getString(metric.name, null))
+    fun reset(context: Context) {
+        active.value = emptyMap()
+        history.value = emptyMap()
+        error.value = null
+        prefs(context).edit().clear().apply()
+    }
+    fun save(context: Context, metric: Gauge, badge: Badge, enabled: Boolean) {
+        val normalized = badge.normalized()
+        if (metric == Gauge.CORE && load(context, metric).core != normalized.core) history.value -= metric
+        prefs(context).edit().putString(metric.name, normalized.encode()).apply()
+        error.value = null
+        if (!enabled || metric == Gauge.GLOBAL_FPS) {
+            active.value -= metric
+            return
+        }
+        if (!Settings.canDrawOverlays(context)) {
+            failed()
+            return
+        }
+        val start = active.value.isEmpty()
+        active.value += metric to normalized
+        if (start) runCatching {
+            checkNotNull(ContextCompat.startForegroundService(context, Intent(context, MonitorService::class.java)))
+        }.onFailure { failed() }
+    }
+    fun failed() {
+        active.value = emptyMap()
+        error.value = "No se pudo mostrar el indicador. Revisa el permiso para aparecer sobre otras aplicaciones."
+    }
+}
+
+@Suppress("DEPRECATION")
+internal class MonitorService : Service() {
+    private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+    private val manager by lazy { getSystemService(WINDOW_SERVICE) as WindowManager }
+    private val windows = mutableMapOf<Gauge, Overlay>()
+    private val awake = MutableStateFlow(false)
+    private var started = false
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            awake.value = intent.action != Intent.ACTION_SCREEN_OFF && visible()
+        }
+    }
+
+    private fun visible() = getSystemService(PowerManager::class.java)?.isInteractive == true &&
+        getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true
+
+    override fun onBind(intent: Intent?) = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == STOP || intent == null || MonitorSession.active.value.isEmpty()) {
+            MonitorSession.active.value = emptyMap()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if (started) return START_NOT_STICKY
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+                    NotificationChannel(CHANNEL, "Indicadores de rendimiento", NotificationManager.IMPORTANCE_LOW))
+            }
+            val stop = PendingIntent.getService(this, 0, Intent(this, MonitorService::class.java).setAction(STOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else Notification.Builder(this)
+            startForeground(8304, builder.setSmallIcon(android.R.drawable.ic_menu_info_details)
+                .setContentTitle("Indicadores de rendimiento")
+                .setContentText("WM muestra tus indicadores. Los datos se quedan en este dispositivo.")
+                .setOngoing(true)
+                .addAction(Notification.Action.Builder(null, "Detener", stop).build()).build())
+            ContextCompat.registerReceiver(this, receiver, IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }, ContextCompat.RECEIVER_NOT_EXPORTED)
+            started = true
+            awake.value = visible()
+            observe()
+        } catch (_: RuntimeException) {
+            MonitorSession.failed()
+            stopSelf(startId)
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun observe() {
+        val active = MonitorSession.active
+        scope.launch {
+            combine(active, awake, MonitorSession.accent) { settings, on, _ ->
+                if (on) settings else emptyMap()
+            }.collect { current ->
+                if (active.value.isEmpty()) stopSelf()
+                runCatching {
+                    (windows.keys - current.keys).forEach { windows.remove(it)?.remove() }
+                    current.forEach { (g, config) ->
+                        windows.getOrPut(g) { Overlay(g) }.update(config)
+                    }
+                    layout()
+                }.onFailure { MonitorSession.failed() }
+            }
+        }
+        scope.launch {
+            combine(active, awake) { settings, on ->
+                if (on) settings.mapValues { it.value.interval to it.value.core } else emptyMap()
+            }.distinctUntilChanged().collectLatest { rates ->
+                KeyboardCounters.enable(Gauge.FPS in rates || Gauge.JANK in rates, Gauge.LATENCY in rates)
+                if (rates.isEmpty()) return@collectLatest
+                val sampler = withContext(Dispatchers.IO) { MonitorSampler(applicationContext) }
+                val next = rates.mapValues { 0L }.toMutableMap()
+                while (isActive) {
+                    if (!Settings.canDrawOverlays(this@MonitorService)) {
+                        MonitorSession.failed()
+                        break
+                    }
+                    val now = SystemClock.elapsedRealtime()
+                    val due = active.value.filterKeys { (next[it] ?: Long.MAX_VALUE) <= now }
+                    if (due.isNotEmpty()) {
+                        val results = withContext(Dispatchers.IO) { sampler.sample(due) }
+                        val history = MonitorSession.history.value.toMutableMap()
+                        for ((g, value) in results) {
+                            val updated = history[g].orEmpty().appendReading(Reading(now, value))
+                            history[g] = updated
+                            windows[g]?.draw(updated)
+                            next[g] = now + due.getValue(g).interval
+                        }
+                        MonitorSession.history.value = history
+                    }
+                    delay((next.values.minOrNull()!! - SystemClock.elapsedRealtime()).coerceAtLeast(50L))
+                }
+            }
+        }
+    }
+
+    private inner class Overlay(val metric: Gauge) {
+        val badge = MonitorBadge(this@MonitorService, metric)
+        val params = LayoutParams(
+            if (Build.VERSION.SDK_INT >= 26) LayoutParams.TYPE_APPLICATION_OVERLAY else LayoutParams.TYPE_PHONE,
+            LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
+        ).apply { gravity = Gravity.TOP or Gravity.LEFT }
+        private var full = false
+        var added = false
+        val hidden get() = full && badge.badge.immersive
+        val box = Rect()
+        private val maxX get() = (resources.displayMetrics.widthPixels - params.width).coerceAtLeast(1)
+        private val maxY get() = (resources.displayMetrics.heightPixels - params.height).coerceAtLeast(1)
+        init {
+            badge.move = { dx, dy, done ->
+                params.x = (params.x + dx.roundToInt()).coerceIn(0, maxX)
+                params.y = (params.y + dy.roundToInt()).coerceIn(0, maxY)
+                if (done && metric in MonitorSession.active.value) {
+                    val moved = badge.badge.moved(params.x.toFloat() / maxX, params.y.toFloat() / maxY)
+                    update(moved)
+                    MonitorSession.save(this@MonitorService, metric, moved, true)
+                }
+                layout()
+            }
+            if (Build.VERSION.SDK_INT >= 30) badge.setOnApplyWindowInsetsListener { _, insets ->
+                val next = !insets.isVisible(WindowInsets.Type.statusBars())
+                if (full != next) {
+                    full = next
+                    badge.post { if (added) layout() }
+                }
+                insets
+            }
+        }
+        fun update(config: Badge) {
+            badge.render(config, MonitorSession.accent.value, MonitorSession.history.value[metric].orEmpty())
+            params.width = badge.badgeWidth
+            params.height = badge.badgeHeight
+            params.x = (config.x * maxX).roundToInt()
+            params.y = (config.y * maxY).roundToInt()
+        }
+        fun draw(points: List<Reading>) = badge.render(badge.badge, MonitorSession.accent.value, points)
+        fun remove() {
+            if (added) runCatching { manager.removeViewImmediate(badge) }
+            added = false
+        }
+    }
+
+    private val ceiling by lazy {
+        if (Build.VERSION.SDK_INT >= 31) getSystemService(InputManager::class.java)
+            ?.maximumObscuringOpacityForTouch ?: .8f else 1f
+    }
+
+    private fun layout() {
+        for (overlay in windows.values) with(overlay.params) {
+            overlay.box.set(x, y, x + width, y + height)
+        }
+        for (overlay in windows.values) with(overlay) {
+            val config = badge.badge
+            params.flags = LayoutParams.FLAG_NOT_FOCUSABLE or
+                (if (config.pass || hidden) LayoutParams.FLAG_NOT_TOUCHABLE else 0)
+            params.alpha = when {
+                hidden -> 0f
+                config.pass -> safeOpacity(config.opacity, windows.values.count {
+                    !it.hidden && Rect.intersects(it.box, box)
+                }, ceiling)
+                else -> config.opacity / 100f
+            }
+            try {
+                if (added) manager.updateViewLayout(badge, params) else {
+                    manager.addView(badge, params)
+                    added = true
+                }
+            } catch (_: RuntimeException) {
+                MonitorSession.failed()
+                return
+            }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        windows.values.forEach { it.update(it.badge.badge) }
+        layout()
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        KeyboardCounters.enable(false, false)
+        windows.values.forEach { it.remove() }
+        windows.clear()
+        if (started) unregisterReceiver(receiver)
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val CHANNEL = "wm_indicators"
+        const val STOP = "wm.indicators.STOP"
+    }
+}

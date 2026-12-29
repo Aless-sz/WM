@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,13 +71,15 @@ internal fun ColumnScope.BandGraph(
         val hz = intArrayOf(40, 100, 500, 1000, 5000, 16000)
         FloatArray(hz.size) { MediaEqProfile.position(hz[it]) }
     }
-    val ticks = remember { listOf("+6" to 6, "0" to 0, "−6" to -6) }
+    val limits by MediaEqOptions.limits.collectAsState()
+    val maxDb = limits.maxDb
+    val ticks = remember(maxDb) { listOf("+$maxDb" to maxDb, "0" to 0, "−$maxDb" to -maxDb) }
     val xs = remember(bands.size) { FloatArray(bands.size) }
     var undo by remember { mutableStateOf<GraphMove?>(null) }
     var dragging by remember { mutableStateOf(false) }
     fun gain(db: Int) {
         if (MediaEqState.bands.value != bands) return
-        val next = bands.map { if (it == active) it.copy(db = db.coerceIn(-6, 6)) else it }
+        val next = bands.map { if (it == active) it.copy(db = db.coerceIn(-maxDb, maxDb)) else it }
         select(active.hz)
         undo = GraphMove(bands, next, active.hz)
         update(next)
@@ -84,7 +87,7 @@ internal fun ColumnScope.BandGraph(
     val editLabel = stringResource(R.string.wm_eq_edit, active.hz)
     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        PadKey("−", accent, surface, enabled = active.db > -6) { gain(active.db - 1) }
+        PadKey("−", accent, surface, enabled = active.db > -maxDb) { gain(active.db - 1) }
         Row(
             Modifier.clip(RoundedCornerShape(16.dp)).background(accent.copy(alpha = .13f))
                 .clickable(role = Role.Button, onClickLabel = editLabel) { edit(active) }
@@ -94,7 +97,7 @@ internal fun ColumnScope.BandGraph(
             Text("${active.hz} Hz   ${active.db} dB", color = ink, fontSize = 14.sp, lineHeight = 18.sp)
             Text("  ✎", color = accent, fontSize = 13.sp)
         }
-        PadKey("+", accent, surface, enabled = active.db < 6) { gain(active.db + 1) }
+        PadKey("+", accent, surface, enabled = active.db < maxDb) { gain(active.db + 1) }
         undo?.takeIf { it.after == bands && !dragging }?.let { previous ->
             val undoLabel = stringResource(R.string.wm_eq_undo)
             PadKey("↶", accent, surface, Modifier.semantics { contentDescription = undoLabel }) {
@@ -111,7 +114,7 @@ internal fun ColumnScope.BandGraph(
         Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)
             .semantics { contentDescription = help }
             // Keying this detector by Hz would cancel a drag on its first horizontal move.
-            .pointerInput(context) {
+            .pointerInput(context, maxDb) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val bounds = size
@@ -122,7 +125,7 @@ internal fun ColumnScope.BandGraph(
                     val initial = MediaEqState.bands.value
                     fun point(band: MediaEqBand) = Offset(
                         margin + w * MediaEqProfile.position(band.hz),
-                        margin + h * (6 - band.db) / 12f,
+                        margin + h * (maxDb - band.db) / (2f * maxDb),
                     )
                     val original = initial.minByOrNull { (point(it) - down.position).getDistanceSquared() }
                         ?: return@awaitEachGesture
@@ -144,7 +147,7 @@ internal fun ColumnScope.BandGraph(
                             val delta = event.position - down.position
                             if (abs(delta.x) >= threshold) horizontal = true
                             val moved = MediaEqProfile.dragged(original, others,
-                                if (horizontal) delta.x / w else 0f, delta.y / h)
+                                if (horizontal) delta.x / w else 0f, delta.y / h, maxDb)
                             if (moved != previous) {
                                 // All stationary points already have the right order.
                                 val index = others.indexOfFirst { it.hz > moved.hz }
@@ -175,8 +178,8 @@ internal fun ColumnScope.BandGraph(
         val h = size.height - 2 * m
         if (w <= 0 || h <= 0) return@Canvas
         for (i in bands.indices) xs[i] = m + w * MediaEqProfile.position(bands[i].hz)
-        fun y(db: Int) = m + h * (6 - db) / 12f
-        for (db in -6..6 step 3) drawLine(ink.copy(alpha = if (db == 0) .44f else .12f),
+        fun y(db: Int) = m + h * (maxDb - db) / (2f * maxDb)
+        for (db in listOf(-maxDb, -maxDb / 2, 0, maxDb / 2, maxDb)) drawLine(ink.copy(alpha = if (db == 0) .44f else .12f),
             Offset(m, y(db)), Offset(size.width - m, y(db)), 1.dp.toPx())
         for (fraction in grid) {
             val x = m + w * fraction

@@ -18,6 +18,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.collectAsState
 import com.wasimaster.wmkeyboard.core.power.LoadGovernor
 import com.wasimaster.wmkeyboard.core.settings.DeviceClass
@@ -86,19 +90,30 @@ internal fun ResourcesScreen(
     onNavigate: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    if (context.packageName.endsWith(".eqpulso")) {
+        var indicators by rememberSaveable { mutableStateOf(false) }
+        if (indicators) {
+            MonitorSettings { indicators = false }
+            return
+        }
+        MonitorEntry { indicators = true }
+    }
     val scope = rememberCoroutineScope()
     var sample by remember { mutableStateOf<ResourceSample?>(null) }
     // Bumped by an unload, so the list answers at once rather than at the next tick.
     var revision by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
 
-    LaunchedEffect(revision) {
-        var previous = sample
-        while (isActive) {
-            val next = withContext(Dispatchers.Default) { takeSample(context, previous) }
-            sample = next
-            previous = next
-            delay(SAMPLE_MS)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(revision, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var previous = sample
+            while (isActive) {
+                val next = withContext(Dispatchers.Default) { takeSample(context, previous) }
+                sample = next
+                previous = next
+                delay(SAMPLE_MS)
+            }
         }
     }
     var caches by remember { mutableStateOf<List<ResourceProbe.Cache>?>(null) }
@@ -149,7 +164,7 @@ private fun takeSample(context: Context, previous: ResourceSample?): ResourceSam
     val now = android.os.SystemClock.elapsedRealtime()
     val threads = ResourceProbe.readThreads()
     return ResourceSample(
-        memory = ResourceProbe.readMemory(),
+        memory = SharedResources.memory(),
         threads = threads,
         groups = groupCpu(
             now = threads,
@@ -163,7 +178,7 @@ private fun takeSample(context: Context, previous: ResourceSample?): ResourceSam
         takenAtMs = now,
         models = ResidentModels.loaded(context),
         otherProcesses = ResourceProbe.otherProcesses(context),
-        services = ResourceProbe.runningServices(context),
+        services = SharedResources.services(context),
     )
 }
 

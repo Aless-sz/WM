@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,6 +78,7 @@ import com.wasimaster.wmkeyboard.app.MainActivityContract
 import com.wasimaster.wmkeyboard.content.R as ContentR
 import com.wasimaster.wmkeyboard.core.media.eq.EqPower
 import com.wasimaster.wmkeyboard.core.media.eq.MediaEqKeyboard
+import com.wasimaster.wmkeyboard.core.media.eq.MediaEqOptions
 import com.wasimaster.wmkeyboard.core.media.MediaSnapshot
 import com.wasimaster.wmkeyboard.core.media.hasNotificationAccess
 import com.wasimaster.wmkeyboard.ime.FocusRegion
@@ -657,15 +659,11 @@ private fun formatTime(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
-// Preserve the active view when the panel moves to a different Compose window.
-// Only the display preference lives here. The audio service owns the effect.
-private var showEqGraph by mutableStateOf(false)
-
 @Composable
 internal fun KeyboardEqPanel(state: KeyboardUiState, fromPlayer: Boolean = false, onClose: () -> Unit) {
     val kb = LocalKbTheme.current
     val context = LocalContext.current
-    val graph = showEqGraph
+    val graph by MediaEqOptions.graph.collectAsState()
     FullBleedTool(
         state,
         title = "",
@@ -684,7 +682,7 @@ internal fun KeyboardEqPanel(state: KeyboardUiState, fromPlayer: Boolean = false
                     modifier = Modifier.padding(horizontal = 8.dp),
                     color = kb.secondaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium,
                 )
-                OutlinedButton(onClick = { showEqGraph = !showEqGraph }) {
+                OutlinedButton(onClick = { MediaEqOptions.showGraph(context, !graph) }) {
                     Text(
                         stringResource(if (graph) ContentR.string.wm_eq_bands else ContentR.string.wm_eq_graph),
                         color = kb.accent,
