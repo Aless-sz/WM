@@ -6,6 +6,8 @@ import kotlinx.coroutines.launch
 import android.content.ComponentName
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.audiofx.AudioEffect
 import android.media.session.MediaController
@@ -20,15 +22,20 @@ import com.wasimaster.wmkeyboard.content.R
 
 internal fun acceptsEqAttributes(usage: Int, content: Int): Boolean =
     usage == AudioAttributes.USAGE_MEDIA &&
-        (content == AudioAttributes.CONTENT_TYPE_MUSIC || content == AudioAttributes.CONTENT_TYPE_MOVIE)
+        (content == AudioAttributes.CONTENT_TYPE_MUSIC || content == AudioAttributes.CONTENT_TYPE_MOVIE ||
+            content == AudioAttributes.CONTENT_TYPE_UNKNOWN)
 
 /**
  * A playback token or track title is not an effect ID. Some players publish
  * the actual ID with their session. Consult it only via the existing media
- * grant. Release these temporary sources when playback stops or changes.
+ * grant. Keep an explicitly known, unchanged paused session until playback stops or changes.
  */
 @RequiresApi(28)
-internal class MediaEqPlayback(private val context: Context, private val targets: EqSessionTargets) {
+internal class MediaEqPlayback(
+    private val context: Context,
+    private val targets: EqSessionTargets,
+    private val routeChanged: () -> Unit,
+) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val manager = context.getSystemService(MediaSessionManager::class.java)
     private val listener = ComponentName(context, "com.wasimaster.wmkeyboard.core.media.MediaNotificationListener")
@@ -39,6 +46,7 @@ internal class MediaEqPlayback(private val context: Context, private val targets
     private val gate = EqRefreshGate()
     private var observing = false
     private var lastPlayingToken: MediaSession.Token? = null
+    private var lastHint: Pair<MediaSession.Token, Pair<Int, String>>? = null
     private var running = false
     private val sessionListener = MediaSessionManager.OnActiveSessionsChangedListener { refresh() }
     private val callback = object : MediaController.Callback() {
@@ -55,9 +63,33 @@ internal class MediaEqPlayback(private val context: Context, private val targets
         override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>?) = refresh()
     }
 
+    // Only connection/disconnection of output devices invalidates a rejection.
+    // The initial callback is a snapshot, not a route change. A connected
+    // device does not identify the actual output used by a foreign app.
+    private var initialDevices = true
+    private val devices = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
+            if (initialDevices) {
+                initialDevices = false
+                return
+            }
+            changed(addedDevices)
+        }
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = changed(removedDevices)
+        private fun changed(devices: Array<out AudioDeviceInfo>) {
+            if (running && devices.any { it.isSink }) {
+                routeChanged()
+                refresh()
+            }
+        }
+    }
+
     fun start() {
         running = true
-        queries.launch { runCatching { audio?.registerAudioPlaybackCallback(audioChanges, main) } }
+        queries.launch {
+            runCatching { audio?.registerAudioPlaybackCallback(audioChanges, main) }
+            runCatching { audio?.registerAudioDeviceCallback(devices, main) }
+        }
         refresh()
     }
 
@@ -110,16 +142,28 @@ internal class MediaEqPlayback(private val context: Context, private val targets
         // More than one paused controller can stay on the active-session list.
         // Observe each local token so any of them can resume without a list change.
         watchedControllers.update(localPlayers.map { it.first })
-        val next = firstPlayingEqSession(localPlayers) { controller ->
-            // An incompatible player or a stale controller ahead of the
-            // music player must not hide a valid, explicitly supplied session.
-            runCatching {
-                val attrs = controller.playbackInfo?.audioAttributes
-                val id = controller.extras?.getInt(AudioEffect.EXTRA_AUDIO_SESSION, -1) ?: -1
-                if (id > 0 && attrs != null && acceptsEqAttributes(attrs.usage, attrs.contentType)
-                ) id to controller.packageName else null
-            }.getOrNull()
+        fun explicitSession(controller: MediaController): Pair<Int, String>? = runCatching {
+            val attrs = controller.playbackInfo?.audioAttributes
+            val id = controller.extras?.getInt(AudioEffect.EXTRA_AUDIO_SESSION, -1) ?: -1
+            if (id > 0 && attrs != null && acceptsEqAttributes(attrs.usage, attrs.contentType))
+                id to controller.packageName else null
+        }.getOrNull()
+        val selected = localPlayers.firstNotNullOfOrNull { (controller, signal) ->
+            if (signal == MediaEqPlaybackSignal.PLAYING)
+                explicitSession(controller)?.let { controller.sessionToken to it }
+            else null
         }
+        // A mere pause must not bounce from a valid player effect to the global
+        // mix and back. Require the same token and same explicitly supplied ID.
+        val previous = lastHint
+        val paused = if (current == null && previous != null) localPlayers.firstNotNullOfOrNull { (controller, signal) ->
+            if (controller.sessionToken == previous.first && signal == MediaEqPlaybackSignal.IDLE &&
+                controller.playbackState?.state == PlaybackState.STATE_PAUSED
+            ) explicitSession(controller)?.let { controller.sessionToken to it } else null
+        } else null
+        val retained = selected ?: retainPausedEqSession(previous, paused)
+        lastHint = retained
+        val next = retained?.second
         val players = localPlayers.mapNotNullTo(mutableSetOf()) { (controller, signal) ->
             if (signal == MediaEqPlaybackSignal.PLAYING) controller.packageName else null
         }
@@ -140,14 +184,19 @@ internal class MediaEqPlayback(private val context: Context, private val targets
         main.removeCallbacks(query)
         queries.launch {
             runCatching { audio?.unregisterAudioPlaybackCallback(audioChanges) }
+            runCatching { audio?.unregisterAudioDeviceCallback(devices) }
             if (observing) runCatching { manager?.removeOnActiveSessionsChangedListener(sessionListener) }
             observing = false
             watchedControllers.update(emptyList())
             lastPlayingToken = null
+            lastHint = null
         }
         MediaEqState.playing.value = false
     }
 }
+
+internal fun <T> retainPausedEqSession(previous: T?, paused: T?): T? =
+    previous?.takeIf { it == paused }
 
 // Keep the original conservative global fallback if controller evidence is
 // missing or multiple players compete. Callback coverage does not confer

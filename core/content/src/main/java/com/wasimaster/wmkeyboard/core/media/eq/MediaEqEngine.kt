@@ -26,7 +26,7 @@ internal class NativeEqEffect(id: Int, count: Int) : EqEffect {
     )
     private var enabled = false
     override fun apply(bands: List<MediaEqBand>, preamp: Float) {
-        if (!enabled) check(effect.hasControl())
+        check(effect.hasControl())
         writer.applyBands(bands, preamp)
         if (!enabled) {
             check(effect.setEnabled(true) == AudioEffect.SUCCESS)
@@ -46,6 +46,7 @@ internal data class EqRequest(
     val sessions: Map<Int, Long>,
     val bands: List<MediaEqBand>,
     val preamp: Float,
+    val routeGeneration: Long = 0L,
 )
 
 /** Zero is Android's legacy output mix, never an ID supplied by a player. */
@@ -64,6 +65,7 @@ internal class MediaEqEngine(private val create: (Int, Int) -> EqEffect) {
     private class Slot(val generation: Long, val count: Int, val effect: EqEffect)
     private val slots = mutableMapOf<Int, Slot>()
     private val rejected = mutableMapOf<Int, Pair<Long, Int>>()
+    private var routeGeneration = 0L
 
     private fun dispose(id: Int) {
         val slot = slots.remove(id) ?: return
@@ -99,6 +101,10 @@ internal class MediaEqEngine(private val create: (Int, Int) -> EqEffect) {
     }
 
     fun reconcile(next: EqRequest): EqResult {
+        if (routeGeneration != next.routeGeneration) {
+            routeGeneration = next.routeGeneration
+            rejected.clear()
+        }
         val count = next.bands.size
         slots.keys.toList().forEach { id ->
             val slot = slots.getValue(id)

@@ -102,7 +102,11 @@ class MediaEqService : Service() {
         sessions = it
         sync()
     }
-    private val playback by lazy { MediaEqPlayback(this, targets) }
+    private var routeGeneration = 0L
+    private val playback by lazy { MediaEqPlayback(this, targets) {
+        routeGeneration++
+        sync()
+    } }
     private val pump = EqPump(MediaEqEngine(::NativeEqEffect)) { result ->
         scope.launch {
             if (registered && MediaEqState.running) {
@@ -115,7 +119,7 @@ class MediaEqService : Service() {
     private fun sync() {
         val current = sessions ?: return
         if (registered && MediaEqState.running) {
-            pump.submit(EqRequest(current, MediaEqState.bands.value, MediaEqOptions.preamp.value))
+            pump.submit(EqRequest(current, MediaEqState.bands.value, MediaEqOptions.preamp.value, routeGeneration))
         }
     }
 

@@ -7,6 +7,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaEqPlaybackTest {
+    @Test fun pauseRetainsOnlyTheSameExplicitSession() {
+        val known = "token" to (73 to "spotify")
+        assertEquals(known, retainPausedEqSession(known, known))
+        assertNull(retainPausedEqSession(known, "other" to known.second))
+        assertNull(retainPausedEqSession(known, "token" to (74 to "spotify")))
+        assertNull(retainPausedEqSession(known, null))
+        assertNull(retainPausedEqSession(null, known))
+    }
+
     @Test fun explicitPauseOrStopWinsOverStaleGlobalFlagForSoleMusicController() {
         assertFalse(mediaEqIsPlaying(listOf(MediaEqPlaybackSignal.IDLE)) { true })
     }

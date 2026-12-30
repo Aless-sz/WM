@@ -167,6 +167,26 @@ class MediaEqEngineTest {
         assertEquals(listOf(0, 94, 94, 0, 0), attempts)
     }
 
+    @Test fun routeConnectionChangeRetriesFailedEffectsWithoutRecreatingHealthyOnes() {
+        val attempts = mutableListOf<Int>()
+        var available = false
+        val test = MediaEqEngine { id, _ ->
+            attempts += id
+            if (!available && id == 94) error("unsupported")
+            object : EqEffect {
+                override fun apply(bands: List<MediaEqBand>, preamp: Float) = Unit
+                override fun release() { events += "close $id" }
+            }
+        }
+        repeat(10) { assertEquals(EqResult(0, global = true), test.reconcile(playing)) }
+        available = true
+        val changed = playing.copy(routeGeneration = 1)
+        assertEquals(EqResult(1), test.reconcile(changed))
+        repeat(10) { assertEquals(EqResult(1), test.reconcile(changed.copy(routeGeneration = 2))) }
+        assertEquals(listOf(94, 0, 94), attempts)
+        assertEquals(listOf("close 0"), events)
+    }
+
     @Test fun globalEnableFailureReleasesHandleAndDoesNotDisableNextMusicSession() {
         val test = MediaEqEngine { id, _ ->
             object : EqEffect {

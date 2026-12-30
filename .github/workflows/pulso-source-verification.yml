@@ -6,6 +6,7 @@ on:
       - .github/workflows/pulso-source-verification.yml
       - .github/scripts/pulso-robolectric.sh
       - 'app/build.gradle.kts'
+      - 'settings.gradle.kts'
       - "app/src/**"
       - "core/common/**"
       - "release-notes/**"
@@ -38,11 +39,12 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" 'platforms;android-37.0' 'build-tools;36.0.0'
-      - name: Cache the two pinned Android runtime jars
+      - name: Cache the pinned Android and native test runtimes
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/pulso-robolectric
           key: pulso-robolectric-${{ hashFiles('.github/scripts/pulso-robolectric.sh') }}
+          restore-keys: pulso-robolectric-
       - name: Verify Robolectric dependencies before launching test workers
         run: bash .github/scripts/pulso-robolectric.sh "$RUNNER_TEMP/pulso-robolectric"
       - name: Run Pulso tests
@@ -50,7 +52,7 @@ jobs:
         env:
           JAVA_TOOL_OPTIONS: "-Drobolectric.dependency.dir=${{ runner.temp }}/pulso-robolectric"
         run: |
-          ./gradlew --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4600m -Pkotlin.compiler.execution.strategy=in-process :core:content:testDebugUnitTest -Pwmkb.eqUiTest=true -Pwmkb.skipBenchmarks=true --tests 'com.wasimaster.wmkeyboard.core.media.eq.*'
+          ./gradlew --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4600m -Pkotlin.compiler.execution.strategy=in-process :core:content:testDebugUnitTest -Pwmkb.eqUiTest=true -Pwmkb.pulsoTestMaven="$RUNNER_TEMP/pulso-robolectric/m2" -Pwmkb.skipBenchmarks=true --tests 'com.wasimaster.wmkeyboard.core.media.eq.*'
       - name: Check floating tool registration
         run: |
           ./gradlew --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4600m -Pkotlin.compiler.execution.strategy=in-process :core:settings:testDebugUnitTest -x :core:language:buildHostEngine -Pwmkb.skipBenchmarks=true --tests 'com.wasimaster.wmkeyboard.core.settings.FloatingButtonModelTest'

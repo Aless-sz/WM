@@ -31,6 +31,19 @@ dependencyResolutionManagement {
                 }
             }
         }
+        // Pulso QA only. The verification script pins and checks both files.
+        // Restrict this local repository to exactly the affected test module.
+        providers.gradleProperty("wmkb.pulsoTestMaven").orNull?.let { directory ->
+            exclusiveContent {
+                forRepository {
+                    maven {
+                        url = uri(directory)
+                        metadataSources { mavenPom(); artifact() }
+                    }
+                }
+                filter { includeVersion("org.robolectric", "nativeruntime-dist-compat", "1.0.19") }
+            }
+        }
         google()
         mavenCentral()
     }
