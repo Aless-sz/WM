@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_tool_indicators">Floating indicators</string>
+    <string name="ime_tool_indicators_desc">Choose phone and WM indicators. Hold the pinned button to hide or restore your selection.</string>
+    <string name="ime_toggle_indicators">Hide or restore indicators</string>
+    <string name="ime_toggle_indicators_desc">Pause the indicators or show the last selection again.</string>
+</resources>

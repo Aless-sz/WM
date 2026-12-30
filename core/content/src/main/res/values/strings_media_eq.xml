@@ -5,13 +5,14 @@
     <string name="wm_eq_pulso_lab_name" translatable="false">WM EQ Pulso Lab</string>
     <string name="wm_eq_short" translatable="false">EQ</string>
     <string name="wm_eq_title">Media equalizer</string>
-    <string name="wm_eq_notification">Listening for compatible music sessions</string>
+    <string name="wm_eq_notification">EQ on · media session or global mix depending on device</string>
     <string name="wm_eq_android">Requires Android 9 or later.</string>
     <string name="wm_eq_off">Equalizer off.</string>
     <string name="wm_eq_starting">Starting equalizer…</string>
     <string name="wm_eq_waiting">Waiting for a compatible session. Start a new track or reopen the player.</string>
     <string name="wm_eq_attached">Effect attached to a compatible session.</string>
-    <string name="wm_eq_unavailable">The player or device did not accept the effect.</string>
+    <string name="wm_eq_global">Global EQ requested · effect unconfirmed</string>
+    <string name="wm_eq_unavailable">Global EQ unavailable · waiting for a compatible session</string>
     <string name="wm_eq_start_failed">Could not start the equalizer.</string>
     <string name="wm_eq_settings">Equalizer settings</string>
     <string name="wm_eq_start">Enable</string>
@@ -43,7 +44,7 @@
     <string name="wm_eq_delete">Remove</string>
     <string name="wm_eq_apply">Save</string>
     <string name="wm_eq_standby">Standby · no playback detected</string>
-    <string name="wm_eq_connected">Music session connected</string>
+    <string name="wm_eq_connected">Media session connected</string>
     <string name="wm_eq_connected_idle">Session connected · no playback detected</string>
     <string name="wm_eq_erase">Delete digit</string>
     <string name="wm_eq_graph">Graph</string>
@@ -79,7 +80,7 @@
     <string name="wm_eq_help">How to use %1$s</string>
     <string name="wm_eq_guide_bands">Slide up or down to adjust gain. Tap a frequency to enter an exact value. You can remove added bands there.</string>
     <string name="wm_eq_guide_graph">Drag a point sideways to change frequency and vertically to change gain. Tap the selected reading for precise changes. The curve shows your settings, not a measurement.</string>
-    <string name="wm_eq_guide_audio">Frequency (Hz) marks the upper edge of each band, from bass to treble. Gain (dB) boosts or cuts a band. The preamp lowers the input before processing. Automatic compensation offsets the largest boost to reduce distortion. Q describes the width of a filter. This engine has no independent Q control.</string>
+    <string name="wm_eq_guide_audio">Frequency (Hz) marks the upper edge of each band, from bass to treble. Gain (dB) boosts or cuts a band. The preamp lowers the input before processing. Automatic compensation offsets the largest boost to reduce distortion. Q describes the width of a filter. This engine has no independent Q control. WM prioritizes the player session. If unavailable, it requests global EQ. Android may bypass the effect on some outputs or apply it to other sounds as well.</string>
     <string name="wm_eq_guide_walk">Demo only · 500 Hz at 0 dB → %1$d Hz at +2 dB</string>
     <string name="wm_eq_replay">Replay</string>
     <string name="wm_eq_ok">OK</string>

@@ -141,7 +141,7 @@ internal val updateReleasePage: String
     get() = if (isPulsoUpdate) PulsoReleases.LIST_PAGE else GithubReleases.LIST_PAGE
 
 internal val installedUpdateCode: Int
-    get() = if (isPulsoUpdate) com.wasimaster.wmkeyboard.BuildConfig.RELEASE_VERSION_CODE * 10
+    get() = if (isPulsoUpdate) com.wasimaster.wmkeyboard.BuildConfig.VERSION_CODE
     else com.wasimaster.wmkeyboard.BuildConfig.RELEASE_VERSION_CODE
 
 internal val installedUpdateName: String

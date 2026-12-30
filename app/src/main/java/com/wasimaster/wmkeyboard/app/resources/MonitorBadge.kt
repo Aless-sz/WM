@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -24,6 +25,9 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
     private var readings = emptyList<Reading>()
     private var downX = 0f
     private var downY = 0f
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var dragging = false
+    var cancelMove: (() -> Unit)? = null
     var move: ((Float, Float, Boolean) -> Unit)? = null
     val badgeHeight get() = (badge.size * resources.displayMetrics.density).roundToInt()
     val badgeWidth get() = when (badge.shape) {
@@ -106,13 +110,24 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val drag = move ?: return false
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY }
-            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
-                drag(event.rawX - downX, event.rawY - downY, event.actionMasked == MotionEvent.ACTION_UP)
+            MotionEvent.ACTION_DOWN -> {
+                dragging = false
                 downX = event.rawX
                 downY = event.rawY
             }
-            MotionEvent.ACTION_CANCEL -> drag(0f, 0f, true)
+            MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
+                val dx = event.rawX - downX
+                val dy = event.rawY - downY
+                if (!dragging && max(abs(dx), abs(dy)) <= touchSlop) return true
+                dragging = event.actionMasked != MotionEvent.ACTION_UP
+                drag(dx, dy, !dragging)
+                downX = event.rawX
+                downY = event.rawY
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                if (dragging) cancelMove?.invoke()
+                dragging = false
+            }
             else -> return false
         }
         return true

@@ -337,6 +337,7 @@ internal fun MediaEqStatus.label(): Int = when (this) {
     MediaEqStatus.STARTING -> R.string.wm_eq_starting
     MediaEqStatus.WAITING -> R.string.wm_eq_waiting
     MediaEqStatus.ATTACHED -> R.string.wm_eq_attached
+    MediaEqStatus.GLOBAL_REQUESTED -> R.string.wm_eq_global
     MediaEqStatus.EFFECT_UNAVAILABLE -> R.string.wm_eq_unavailable
     MediaEqStatus.START_FAILED -> R.string.wm_eq_start_failed
 }

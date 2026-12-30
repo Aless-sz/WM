@@ -8,6 +8,10 @@ import android.media.audiofx.AudioEffect
 import android.os.Build
 import androidx.core.content.ContextCompat
 
+// The broadcast and AudioAttributes use different numeric constants.
+internal fun acceptsEqAnnouncement(content: Int): Boolean =
+    content == AudioEffect.CONTENT_TYPE_MUSIC || content == AudioEffect.CONTENT_TYPE_MOVIE
+
 /** An announcement never starts the service or turns the EQ on. */
 class MediaEqReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -16,7 +20,7 @@ class MediaEqReceiver : BroadcastReceiver() {
             Triple(
                 intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, -1),
                 intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME),
-                intent.getIntExtra(AudioEffect.EXTRA_CONTENT_TYPE, -1) == AudioEffect.CONTENT_TYPE_MUSIC,
+                acceptsEqAnnouncement(intent.getIntExtra(AudioEffect.EXTRA_CONTENT_TYPE, -1)),
             )
         }.getOrNull() ?: return
         if (player.isNullOrBlank() || player == context.packageName) return

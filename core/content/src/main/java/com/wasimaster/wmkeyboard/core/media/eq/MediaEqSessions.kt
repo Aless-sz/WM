@@ -45,6 +45,8 @@ internal class MediaEqSessions {
         output?.close(id)
     }
 
+    fun belongsTo(id: Int, players: Set<String>): Boolean = music[id] in players
+
     fun start(next: Output) {
         if (output === next) return
         output?.let { stop(it) }
@@ -56,5 +58,66 @@ internal class MediaEqSessions {
         if (output !== previous) return
         output = null
         music.keys.forEach(previous::close)
+    }
+}
+
+/**
+ * Announcements can outlive playback (e.g. a paused music app while a video plays).
+ * Retain those IDs for resume, but route only to the currently playing packages
+ * when known. Without controller access, trust explicit music announcements.
+ */
+internal class EqSessionTargets(
+    private val ledger: MediaEqSessions,
+    private val changed: (Map<Int, Long>) -> Unit,
+) : MediaEqSessions.Output {
+    private val sessions = mutableMapOf<Int, Long>()
+    private var generation = 0L
+    private var players: Set<String>? = null
+    private var hint: Pair<Int, String>? = null
+    private var last: Map<Int, Long>? = null
+
+    override fun open(id: Int) {
+        sessions[id] = ++generation
+        publish()
+    }
+
+    override fun close(id: Int) {
+        sessions.remove(id)
+        publish()
+    }
+
+    fun update(active: Set<String>, next: Pair<Int, String>?) {
+        if (players == active && hint == next) return
+        // One observation may remove a hint and supply its replacement.
+        // Suppress intermediate output so the global mix never fills that gap.
+        players = null
+        if (next != hint) {
+            hint?.let { ledger.removeHint(it.first, it.second) }
+            hint = next
+            next?.let { ledger.hint(it.first, it.second) }
+        }
+        players = active
+        publish()
+    }
+
+    // Allow time for the initial controller read before attempting the mix.
+    fun ready() {
+        if (players == null) update(emptySet(), null)
+    }
+
+    private fun publish() {
+        val active = players ?: return
+        val visible = sessions.filterKeys { active.isEmpty() || ledger.belongsTo(it, active) }
+        if (last == visible) return
+        last = visible
+        changed(visible)
+    }
+
+    fun stop() {
+        players = null
+        ledger.stop(this)
+        hint?.let { ledger.removeHint(it.first, it.second) }
+        hint = null
+        last = null
     }
 }

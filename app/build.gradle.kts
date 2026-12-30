@@ -261,6 +261,13 @@ require(!pulsoCurve || pulsoLab) { "The Curva preview requires wmkb.pulsoLab=tru
 require(!pulsoLab || (!pulsoBuild && providers.gradleProperty("wmkb.mediaEqSideBySide").orNull != "true"))
 val baseVersionCode = providers.gradleProperty("wmkb.versionCode").get().toInt()
 
+// EQ ships only ARM64. Its update channel uses consecutive manifest codes,
+// independent of upstream's ABI digit. Keep old build commands reproducible.
+val pulsoCode = if (pulsoBuild) {
+    providers.gradleProperty("wmkb.pulsoCode").map { it.toInt() }.getOrElse(baseVersionCode * 10)
+        .also { require(it in 520..2_100_000_000) { "Invalid Pulso version code" } }
+} else null
+
 // `-Pwmkb.abi=arm64-v8a`: a release with that ABI's native code alone and that
 // ABI's versionCode, without the ABI split. F-Droid's recipe sets it, one
 // build entry per ABI, because fdroidserver takes one APK from each build.
@@ -314,7 +321,8 @@ android {
         // The plain number. Each output's manifest gets `* 10 + ABI digit`
         // (see abiDigits), set per output in androidComponents below.
         versionCode = baseVersionCode
-        versionName = providers.gradleProperty("wmkb.versionName").get()
+        versionName = providers.gradleProperty("wmkb.versionName").get() +
+            (if (pulsoCode == 561) "-EQ.2" else "")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -1148,7 +1156,7 @@ val bundleReleaseNotes =
     tasks.register<BundleReleaseNotesTask>("bundleReleaseNotes") {
         notes.from(
             rootProject.layout.projectDirectory.file(
-                if (pulsoBuild && baseVersionCode >= 56) "release-notes/wm-eq-${baseVersionCode * 10}.md"
+                if (pulsoCode != null && pulsoCode >= 560) "release-notes/wm-eq-$pulsoCode.md"
                 else "release-notes/${providers.gradleProperty("wmkb.versionName").get()}.md",
             ),
         )
@@ -1245,7 +1253,7 @@ androidComponents {
             val abi = output.filters.firstOrNull {
                 it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI
             }?.identifier ?: singleAbi
-            output.versionCode.set(baseVersionCode * 10 + (abi?.let(abiDigits::getValue) ?: 0))
+            output.versionCode.set(pulsoCode ?: baseVersionCode * 10 + (abi?.let(abiDigits::getValue) ?: 0))
         }
     }
 }

@@ -17,12 +17,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
-enum class MediaEqStatus { OFF, STARTING, WAITING, ATTACHED, EFFECT_UNAVAILABLE, START_FAILED }
+enum class MediaEqStatus { OFF, STARTING, WAITING, ATTACHED, GLOBAL_REQUESTED, EFFECT_UNAVAILABLE, START_FAILED }
 
 object MediaEqState {
     private val _status = MutableStateFlow(MediaEqStatus.OFF)
@@ -91,41 +92,30 @@ object MediaEqState {
     private fun prefs(context: Context) = context.getSharedPreferences("wm_media_eq", Context.MODE_PRIVATE)
 }
 
-/** No capture or global mix: only a player-announced, explicitly music-classified session. */
+/** Session-first playback EQ with a best-effort output mix. No audio capture. */
 @RequiresApi(28)
 class MediaEqService : Service() {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
-    private val playback by lazy { MediaEqPlayback(this, MediaEqReceiver.sessions) }
-    private val sessions = mutableMapOf<Int, Long>()
-    private var generation = 0L
     private var registered = false
-    private val pump = EqPump(MediaEqEngine(::NativeEqEffect)) { count, requested ->
+    private var sessions: Map<Int, Long>? = null
+    private val targets = EqSessionTargets(MediaEqReceiver.sessions) {
+        sessions = it
+        sync()
+    }
+    private val playback by lazy { MediaEqPlayback(this, targets) }
+    private val pump = EqPump(MediaEqEngine(::NativeEqEffect)) { result ->
         scope.launch {
             if (registered && MediaEqState.running) {
-                MediaEqState.connected(count)
-                MediaEqState.report(when {
-                    count > 0 -> MediaEqStatus.ATTACHED
-                    requested -> MediaEqStatus.EFFECT_UNAVAILABLE
-                    else -> MediaEqStatus.WAITING
-                })
+                MediaEqState.connected(result.attachedCount)
+                MediaEqState.report(result.status)
             }
         }
     }
 
-    private fun sync(stop: Boolean = false) {
-        if (registered || stop) pump.submit(EqRequest(
-            sessions.toMap(), MediaEqState.bands.value, MediaEqOptions.preamp.value,
-        ), stop)
-    }
-
-    private val output = object : MediaEqSessions.Output {
-        override fun open(id: Int) {
-            sessions[id] = ++generation
-            sync()
-        }
-        override fun close(id: Int) {
-            sessions.remove(id)
-            sync()
+    private fun sync() {
+        val current = sessions ?: return
+        if (registered && MediaEqState.running) {
+            pump.submit(EqRequest(current, MediaEqState.bands.value, MediaEqOptions.preamp.value))
         }
     }
 
@@ -152,12 +142,17 @@ class MediaEqService : Service() {
             registered = true
             EqTrace.event(EqTrace.Event.START)
             MediaEqState.report(MediaEqStatus.WAITING)
-            MediaEqReceiver.sessions.start(output)
+            MediaEqReceiver.sessions.start(targets)
             MediaEqState.refresh = playback::refresh
             playback.start()
             scope.launch {
+                // A slow or unavailable media service must not prevent audio setup.
+                delay(500)
+                targets.ready()
+            }
+            scope.launch {
                 combine(MediaEqState.bands, MediaEqOptions.preamp) { _, _ -> Unit }
-                    .collect { if (sessions.isNotEmpty()) sync() }
+                    .collect { sync() }
             }
         } catch (_: RuntimeException) {
             MediaEqState.report(MediaEqStatus.START_FAILED)
@@ -169,10 +164,10 @@ class MediaEqService : Service() {
     override fun onDestroy() {
         registered = false
         scope.cancel()
-        MediaEqReceiver.sessions.stop(output)
+        targets.stop()
         MediaEqState.refresh = null
         playback.stop()
-        sync(stop = true)
+        pump.stop()
         MediaEqState.connected(0)
         EqTrace.event(EqTrace.Event.STOP)
         if (MediaEqState.status.value != MediaEqStatus.START_FAILED) MediaEqState.report(MediaEqStatus.OFF)

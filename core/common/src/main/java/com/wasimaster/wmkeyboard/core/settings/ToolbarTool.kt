@@ -251,6 +251,9 @@ enum class ToolbarTool {
     // is up, in the field or tool in use (#413). A second press goes back to
     // what the settings say. Nothing is stored.
     SUGGESTION_BAR,
+    // Pulso's monitor controls. The second entry is an action for holds and gestures only.
+    INDICATORS,
+    TOGGLE_INDICATORS,
 }
 
 /** The tools that press one of Android's own buttons (#1521), each with its button. */
@@ -383,7 +386,7 @@ fun toolOpensScreen(tool: ToolbarTool): Boolean = when (tool) {
     ToolbarTool.CLEAR_FIELD, ToolbarTool.TIMESTAMP, ToolbarTool.HOMOPHONES, ToolbarTool.TYPE_CLIPBOARD,
     ToolbarTool.SYSTEM_BACK, ToolbarTool.SYSTEM_HOME, ToolbarTool.SYSTEM_RECENTS,
     ToolbarTool.SYSTEM_NOTIFICATIONS, ToolbarTool.SYSTEM_QUICK_SETTINGS,
-    ToolbarTool.PASSWORD_MANAGER, ToolbarTool.SUGGESTION_BAR,
+    ToolbarTool.PASSWORD_MANAGER, ToolbarTool.SUGGESTION_BAR, ToolbarTool.TOGGLE_INDICATORS,
     -> false
     // The cursor moves nudge the caret and nothing else, and the clipboard trio
     // acts on the selection in place.
@@ -413,6 +416,8 @@ val NetworkOnlyTools: Set<ToolbarTool> = setOf(
 // zxing-cpp where ML Kit's barcode reader is not, and text scan, which reads
 // with PaddleOCR on MNN where neither ML Kit nor LiteRT is.
 fun isSupportedTool(tool: ToolbarTool): Boolean = when {
+    tool == ToolbarTool.INDICATORS || tool == ToolbarTool.TOGGLE_INDICATORS ->
+        com.wasimaster.wmkeyboard.core.perf.IndicatorControls.current != null
     tool == ToolbarTool.MEDIA_EQ -> Build.VERSION.SDK_INT >= 28
     // Nothing but a connection to offer, so not in the offline build (#292).
     OfflineBuild.isThisBuild && tool in NetworkOnlyTools -> false
@@ -453,7 +458,7 @@ val OptInOnlyTools: Set<ToolbarTool> = setOf(ToolbarTool.LEARN_FROM_TEXT, Toolba
 val ActionOnlyTools: Set<ToolbarTool> =
     setOf(
         ToolbarTool.CLIPBOARD_SEARCH, ToolbarTool.RECENT_COPIES, ToolbarTool.LEAVE_FIELD, ToolbarTool.QUICK_NOTE,
-        ToolbarTool.DEBUG_INFO, ToolbarTool.HOMOPHONES, ToolbarTool.TYPE_CLIPBOARD,
+        ToolbarTool.DEBUG_INFO, ToolbarTool.HOMOPHONES, ToolbarTool.TYPE_CLIPBOARD, ToolbarTool.TOGGLE_INDICATORS,
     )
 
 /**
@@ -527,7 +532,8 @@ val ToolTopUps: Set<ToolbarTool> = setOf(ToolbarTool.WIKIPEDIA, ToolbarTool.POWE
  */
 private val RestOfToolOrder: List<ToolbarTool> = listOf(
     ToolbarTool.WEB_SEARCH, ToolbarTool.IMAGE_SEARCH, ToolbarTool.AI_REPLY,
-    ToolbarTool.LEARN_FROM_TEXT, ToolbarTool.FIND_REPLACE, ToolbarTool.TYPING_TEST, ToolbarTool.SPEED_TEST, ToolbarTool.STATISTICS, ToolbarTool.RESOURCES, ToolbarTool.PLUGINS,
+    ToolbarTool.LEARN_FROM_TEXT, ToolbarTool.FIND_REPLACE, ToolbarTool.TYPING_TEST, ToolbarTool.SPEED_TEST, ToolbarTool.STATISTICS, ToolbarTool.RESOURCES,
+    ToolbarTool.INDICATORS, ToolbarTool.PLUGINS,
     ToolbarTool.CUSTOM_LAYOUT, ToolbarTool.LANGUAGE,
     ToolbarTool.FLOATING, ToolbarTool.PERSISTENT, ToolbarTool.RESIZE, ToolbarTool.INCOGNITO, ToolbarTool.PRIVACY_SHADE,
     ToolbarTool.SELECTION_ACTIONS, ToolbarTool.PHONETIC_ENGLISH, ToolbarTool.SOUND_HAPTICS,

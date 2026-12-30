@@ -79,6 +79,11 @@ open class WMApplication : Application() {
             com.wasimaster.wmkeyboard.core.modules.GoogleLibraries.applyToGates()
             return
         }
+        if (packageName.endsWith(".eqpulso")) {
+            com.wasimaster.wmkeyboard.core.perf.IndicatorControls.install(
+                com.wasimaster.wmkeyboard.app.resources.KeyboardIndicators,
+            )
+        }
         com.wasimaster.wmkeyboard.core.media.eq.MediaEqReceiver.listen(this)
         // Which of the two flavours this is, said here because here is the
         // only place that knows. The log lives in :core:common and compiles

@@ -18,13 +18,17 @@ import android.os.Looper
 import androidx.annotation.RequiresApi
 import com.wasimaster.wmkeyboard.content.R
 
+internal fun acceptsEqAttributes(usage: Int, content: Int): Boolean =
+    usage == AudioAttributes.USAGE_MEDIA &&
+        (content == AudioAttributes.CONTENT_TYPE_MUSIC || content == AudioAttributes.CONTENT_TYPE_MOVIE)
+
 /**
  * A playback token or track title is not an effect ID. Some players publish
  * the actual ID with their session. Consult it only via the existing media
  * grant. Release these temporary sources when playback stops or changes.
  */
 @RequiresApi(28)
-internal class MediaEqPlayback(private val context: Context, private val sessions: MediaEqSessions) {
+internal class MediaEqPlayback(private val context: Context, private val targets: EqSessionTargets) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val manager = context.getSystemService(MediaSessionManager::class.java)
     private val listener = ComponentName(context, "com.wasimaster.wmkeyboard.core.media.MediaNotificationListener")
@@ -35,7 +39,6 @@ internal class MediaEqPlayback(private val context: Context, private val session
     private val gate = EqRefreshGate()
     private var observing = false
     private var lastPlayingToken: MediaSession.Token? = null
-    private var extra: Pair<Int, String>? = null
     private var running = false
     private val sessionListener = MediaSessionManager.OnActiveSessionsChangedListener { refresh() }
     private val callback = object : MediaController.Callback() {
@@ -66,7 +69,7 @@ internal class MediaEqPlayback(private val context: Context, private val session
             val reading = runCatching { read() }.getOrNull()
             main.post {
                 if (running) {
-                    if (reading != null) publish(reading.first, reading.second)
+                    if (reading != null) publish(reading) else targets.ready()
                     if (gate.finish()) main.postDelayed(query, 60)
                 }
             }
@@ -77,7 +80,9 @@ internal class MediaEqPlayback(private val context: Context, private val session
         if (running && gate.signal()) main.postDelayed(query, 60)
     }
 
-    private fun read(): Pair<Boolean, Pair<Int, String>?> {
+    private data class Reading(val playing: Boolean, val players: Set<String>, val hint: Pair<Int, String>?)
+
+    private fun read(): Reading {
         if (!observing) observing = runCatching {
             manager?.addOnActiveSessionsChangedListener(sessionListener, listener, main)
         }.isSuccess
@@ -90,7 +95,7 @@ internal class MediaEqPlayback(private val context: Context, private val session
                     state == PlaybackState.STATE_PLAYING -> MediaEqPlaybackSignal.PLAYING
                     (state == PlaybackState.STATE_PAUSED || state == PlaybackState.STATE_STOPPED) &&
                         info.audioAttributes.usage == AudioAttributes.USAGE_MEDIA &&
-                        (info.audioAttributes.contentType == AudioAttributes.CONTENT_TYPE_MUSIC ||
+                        (acceptsEqAttributes(info.audioAttributes.usage, info.audioAttributes.contentType) ||
                             controller.sessionToken == lastPlayingToken) -> MediaEqPlaybackSignal.IDLE
                     else -> MediaEqPlaybackSignal.UNKNOWN
                 }
@@ -106,29 +111,28 @@ internal class MediaEqPlayback(private val context: Context, private val session
         // Observe each local token so any of them can resume without a list change.
         watchedControllers.update(localPlayers.map { it.first })
         val next = firstPlayingEqSession(localPlayers) { controller ->
-            // A video, an incompatible player or a stale controller ahead of the
+            // An incompatible player or a stale controller ahead of the
             // music player must not hide a valid, explicitly supplied session.
             runCatching {
                 val attrs = controller.playbackInfo?.audioAttributes
                 val id = controller.extras?.getInt(AudioEffect.EXTRA_AUDIO_SESSION, -1) ?: -1
-                if (id > 0 && attrs?.usage == AudioAttributes.USAGE_MEDIA &&
-                    attrs.contentType == AudioAttributes.CONTENT_TYPE_MUSIC
+                if (id > 0 && attrs != null && acceptsEqAttributes(attrs.usage, attrs.contentType)
                 ) id to controller.packageName else null
             }.getOrNull()
         }
-        return playing to next
+        val players = localPlayers.mapNotNullTo(mutableSetOf()) { (controller, signal) ->
+            if (signal == MediaEqPlaybackSignal.PLAYING) controller.packageName else null
+        }
+        return Reading(playing, players, next)
     }
 
-    private fun publish(playing: Boolean, next: Pair<Int, String>?) {
+    private fun publish(reading: Reading) {
+        val playing = reading.playing
         if (MediaEqState.playing.value != playing) {
             EqTrace.event(if (playing) EqTrace.Event.PLAY else EqTrace.Event.IDLE)
             MediaEqState.playing.value = playing
         }
-        if (next != extra) {
-            extra?.let { sessions.removeHint(it.first, it.second) }
-            extra = next
-            next?.let { sessions.hint(it.first, it.second) }
-        }
+        targets.update(reading.players, reading.hint)
     }
 
     fun stop() {
@@ -141,8 +145,6 @@ internal class MediaEqPlayback(private val context: Context, private val session
             watchedControllers.update(emptyList())
             lastPlayingToken = null
         }
-        extra?.let { sessions.removeHint(it.first, it.second) }
-        extra = null
         MediaEqState.playing.value = false
     }
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_tool_resources">Recursos</string>
+    <string name="ime_tool_indicators">Indicadores flotantes</string>
+    <string name="ime_tool_indicators_desc">Elige indicadores del teléfono y de WM. Mantén pulsado el botón de la barra para ocultarlos o recuperarlos.</string>
+    <string name="ime_toggle_indicators">Ocultar o recuperar indicadores</string>
+    <string name="ime_toggle_indicators_desc">Pausa los indicadores o vuelve a mostrar la última selección.</string>
+</resources>

@@ -128,6 +128,8 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Vibration
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ViewCarousel
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.VpnKey
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.ViewHeadline
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Timeline
+import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Visibility
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.VisibilityOff
 import com.wasimaster.wmkeyboard.core.settings.ToolbarTool
 import com.wasimaster.wmkeyboard.ime.EnterAction
@@ -228,6 +230,8 @@ object IconDefaults {
         // opens look like the same thing.
         ToolbarTool.STATISTICS -> Icons.Outlined.QueryStats
         ToolbarTool.RESOURCES -> Icons.Outlined.Memory
+        ToolbarTool.INDICATORS -> Icons.Outlined.Timeline
+        ToolbarTool.TOGGLE_INDICATORS -> Icons.Outlined.Visibility
         ToolbarTool.FIND_REPLACE -> Icons.Outlined.FindReplace
         ToolbarTool.NOTES -> Icons.AutoMirrored.Outlined.StickyNote2
         ToolbarTool.TODO -> Icons.Outlined.Checklist

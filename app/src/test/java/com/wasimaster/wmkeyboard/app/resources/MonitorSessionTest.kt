@@ -1,0 +1,163 @@
+package com.wasimaster.wmkeyboard.app.resources
+
+import android.app.Application
+import android.content.Context
+import android.view.MotionEvent
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSettings
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class, manifest = Config.NONE)
+class MonitorSessionTest {
+    private val context: Context get() = RuntimeEnvironment.getApplication()
+    private val ram = Gauge.RAM
+    private val cpu = Gauge.CPU_TEMP
+    private val start = Badge.defaultFor(ram)
+    private val session = MonitorSession
+
+    @Before fun setUp() {
+        ShadowSettings.setCanDrawOverlays(true)
+        session.reset(context)
+    }
+
+    @After fun tearDown() {
+        session.reset(context)
+        ShadowSettings.setCanDrawOverlays(false)
+    }
+
+    @Test fun liveChangesAndSaveKeepTheLastDragEvenWithOldEditorCoordinates() {
+        session.save(context, ram, start, true)
+        session.save(context, cpu, Badge.defaultFor(cpu), true)
+        val draft = BadgeDraft(ram, start, true)
+        session.begin(draft)
+        val style = start.copy(size = 80, shape = BadgeShape.PILL, dock = false)
+        session.preview(context, draft, style, true)
+        session.move(context, ram, .82f, .36f)
+        session.move(context, ram, .74f, .22f)
+        val recolored = style.copy(tint = -123, opacity = 50, dock = true)
+        session.preview(context, draft, recolored, true)
+        val expected = recolored.copy(x = .74f, y = .22f)
+        assertEquals(expected, session.shown.value[ram])
+        assertEquals(start, session.active.value[ram])
+        assertEquals(start, session.load(context, ram))
+        session.commit(context, draft, recolored, true)
+        session.cancel(context, draft) // sheet disposal after Save
+        assertEquals(expected, session.load(context, ram))
+        assertEquals(expected, session.shown.value[ram])
+        assertEquals(expected, session.active.value[ram])
+        assertEquals(Badge.defaultFor(cpu), session.shown.value[cpu])
+    }
+
+    @Test fun cancelRestoresOriginalAndDoesNotRollBackAnotherGauge() {
+        val original = start.copy(x = 1f, y = .9f)
+        session.save(context, ram, original, true)
+        session.save(context, cpu, Badge.defaultFor(cpu), true)
+        val draft = BadgeDraft(ram, original, true)
+        session.begin(draft)
+        session.preview(context, draft, original.copy(opacity = 40), true)
+        session.move(context, ram, .2f, .6f)
+        session.move(context, cpu, .85f, .3f)
+        assertEquals(0f, session.shown.value[ram]?.x)
+        session.cancel(context, draft)
+        assertEquals(original, session.shown.value[ram])
+        assertEquals(original, session.load(context, ram))
+        assertEquals(Badge.defaultFor(cpu).copy(x = 1f, y = .3f), session.shown.value[cpu])
+    }
+
+    @Test fun previewCanShowAnInactiveGaugeOrHideAnActiveOneTemporarily() {
+        val draft = BadgeDraft(ram, start, false)
+        session.begin(draft)
+        session.preview(context, draft, start, true)
+        assertTrue(session.active.value.isEmpty())
+        assertEquals(start, session.shown.value[ram])
+        session.cancel(context, draft)
+        assertTrue(session.shown.value.isEmpty())
+
+        session.save(context, ram, start, true)
+        session.begin(draft)
+        session.preview(context, draft, start, false)
+        assertTrue(session.shown.value.isEmpty())
+        session.cancel(context, draft)
+        assertEquals(start, session.shown.value[ram])
+    }
+
+    @Test fun hideAndRestoreUseOnlyCommittedGaugesAndInvalidateOldPreviews() {
+        session.save(context, ram, start, true)
+        val draft = BadgeDraft(cpu, Badge.defaultFor(cpu), false)
+        session.begin(draft)
+        session.preview(context, draft, draft.badge, true)
+        session.hideAll()
+        assertTrue(session.shown.value.isEmpty())
+        assertEquals(setOf(ram), session.hidden.value)
+        session.preview(context, draft, draft.badge, true)
+        session.commit(context, draft, draft.badge, true)
+        assertTrue(session.shown.value.isEmpty())
+        session.restore(context)
+        assertEquals(mapOf(ram to start), session.shown.value)
+        assertTrue(session.hidden.value.isEmpty())
+        session.hideAll()
+        session.stopAll()
+        session.restore(context)
+        assertTrue(session.shown.value.isEmpty())
+    }
+
+    @Test fun deniedRestoreCanBeRetriedButExplicitActivationReplacesHiddenSet() {
+        session.save(context, ram, start, true)
+        session.hideAll()
+        ShadowSettings.setCanDrawOverlays(false)
+        session.restore(context)
+        assertTrue(session.shown.value.isEmpty())
+        assertEquals(setOf(ram), session.hidden.value)
+        ShadowSettings.setCanDrawOverlays(true)
+        session.save(context, cpu, Badge.defaultFor(cpu), true)
+        assertTrue(session.hidden.value.isEmpty())
+        assertEquals(setOf(cpu), session.shown.value.keys)
+    }
+
+    @Test fun canceledCorePreviewDoesNotMixReadings() {
+        val metric = Gauge.CORE
+        val initial = Badge.defaultFor(metric)
+        session.save(context, metric, initial, true)
+        val original = listOf(Reading(10, 44.0))
+        session.history.value = mapOf(metric to original)
+        val draft = BadgeDraft(metric, initial, true)
+        session.begin(draft)
+        session.preview(context, draft, initial.copy(core = 3), true)
+        assertNull(session.history.value[metric])
+        session.history.value = mapOf(metric to listOf(Reading(20, 50.0)))
+        session.cancel(context, draft)
+        assertEquals(original, session.history.value[metric])
+        assertEquals(initial, session.shown.value[metric])
+    }
+
+    @Test fun onlyReleasingADragCommitsCoordinates() {
+        val badge = MonitorBadge(context, ram)
+        var releases = 0
+        var cancels = 0
+        badge.move = { _, _, done -> if (done) releases++ }
+        badge.cancelMove = { cancels++ }
+        fun touch(action: Int, x: Float) {
+            val event = MotionEvent.obtain(0, 0, action, x, 0f, 0)
+            try { badge.onTouchEvent(event) } finally { event.recycle() }
+        }
+        touch(MotionEvent.ACTION_DOWN, 0f)
+        touch(MotionEvent.ACTION_UP, 0f)
+        touch(MotionEvent.ACTION_DOWN, 0f)
+        touch(MotionEvent.ACTION_MOVE, 300f)
+        touch(MotionEvent.ACTION_CANCEL, 300f)
+        assertEquals(0, releases)
+        assertEquals(1, cancels)
+        touch(MotionEvent.ACTION_DOWN, 0f)
+        touch(MotionEvent.ACTION_MOVE, 300f)
+        assertEquals(0, releases)
+        touch(MotionEvent.ACTION_UP, 300f)
+        assertEquals(1, releases)
+    }
+}

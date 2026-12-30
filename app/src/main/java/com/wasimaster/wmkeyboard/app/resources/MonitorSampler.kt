@@ -37,6 +37,13 @@ internal class MonitorSampler(private val context: Context) {
     private var cpu: Pair<Long, Long>? = null
     private val frames = mutableMapOf<Gauge, Pair<Long, KeyboardCounters.Totals>>()
 
+    // Called after collectLatest has joined the previous sample, before the next one.
+    fun keepOnly(enabled: Set<Gauge>) {
+        ticks.keys.retainAll(enabled)
+        frames.keys.retainAll(enabled)
+        if (Gauge.PROCESS !in enabled) cpu = null
+    }
+
     // Only explicitly named, readable sensors. Do not infer CPU or GPU from skin/battery.
     private val zones by lazy {
         File("/sys/class/thermal").listFiles().orEmpty().asSequence()
@@ -45,13 +52,9 @@ internal class MonitorSampler(private val context: Context) {
                 val file = File(dir, "temp")
                 val type = File(dir, "type")
                 if (!file.canRead() || !type.canRead()) return@mapNotNull null
-                val name = runCatching { type.readText().trim().lowercase() }.getOrNull()
+                val metric = runCatching { thermalGauge(type.readText()) }.getOrNull()
                     ?: return@mapNotNull null
-                when {
-                    name.startsWith("cpu") -> Gauge.CPU_TEMP to file
-                    name.startsWith("gpu") -> Gauge.GPU_TEMP to file
-                    else -> null
-                }
+                metric to file
             }.groupBy({ it.first }, { it.second })
     }
 
@@ -89,9 +92,8 @@ internal class MonitorSampler(private val context: Context) {
                         if (info.totalMem > 0) 100.0 * (info.totalMem - info.availMem) / info.totalMem else null
                     }
                     Gauge.CPU_TEMP, Gauge.GPU_TEMP -> zones[metric]?.mapNotNull { file ->
-                        runCatching { file.readText().trim().toLongOrNull()?.div(1000.0) }
-                            .getOrNull()?.takeIf { it in 1.0..150.0 }
-                    }?.maxOrNull()
+                        runCatching { thermalCelsius(file.readText()) }.getOrNull()
+                    }?.let(::thermalMedian)
                     Gauge.CPU, Gauge.CORE -> {
                         val name = if (metric == Gauge.CPU) "cpu" else "cpu${config.core}"
                         val value = usage?.get(name)
@@ -126,6 +128,7 @@ internal class MonitorSampler(private val context: Context) {
                     Gauge.MODELS -> ResidentModels.loaded(context).size.toDouble()
                     Gauge.SERVICES -> SharedResources.services(context).size.toDouble()
                     Gauge.EQ -> when (MediaEqState.status.value) {
+                        MediaEqStatus.GLOBAL_REQUESTED -> -3.0
                         MediaEqStatus.OFF -> -1.0
                         MediaEqStatus.EFFECT_UNAVAILABLE, MediaEqStatus.START_FAILED -> -2.0
                         else -> MediaEqState.attachedCount.value.toDouble()

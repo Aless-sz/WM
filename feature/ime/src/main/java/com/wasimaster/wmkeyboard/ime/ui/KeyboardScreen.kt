@@ -10741,6 +10741,8 @@ internal fun toolLabelRes(tool: ToolbarTool): Int = when (tool) {
     ToolbarTool.KDE_CONNECT -> R.string.ime_tool_kde_connect
     ToolbarTool.STATISTICS -> R.string.ime_tool_statistics
     ToolbarTool.RESOURCES -> R.string.ime_tool_resources
+    ToolbarTool.INDICATORS -> R.string.ime_tool_indicators
+    ToolbarTool.TOGGLE_INDICATORS -> R.string.ime_toggle_indicators
     ToolbarTool.FIND_REPLACE -> R.string.ime_tool_find_replace
     ToolbarTool.NOTES -> R.string.ime_tool_notes
     ToolbarTool.TODO -> R.string.ime_tool_todo
@@ -10859,7 +10861,8 @@ private fun toolActive(tool: ToolbarTool, state: KeyboardUiState): Boolean = whe
     // Opens the settings app, like Settings: nothing on the keyboard to stay lit for.
     ToolbarTool.STATISTICS -> false
     // A shortcut to a screen of the settings app, as Statistics is (#1380).
-    ToolbarTool.RESOURCES -> false
+    ToolbarTool.RESOURCES, ToolbarTool.TOGGLE_INDICATORS -> false
+    ToolbarTool.INDICATORS -> state.panel == PanelMode.INDICATORS
     ToolbarTool.FIND_REPLACE -> state.panel == PanelMode.FIND_REPLACE
     ToolbarTool.NOTES -> state.panel == PanelMode.NOTES || state.panel == PanelMode.NOTES_VAULT
     ToolbarTool.TODO -> state.panel == PanelMode.TODO
@@ -16806,7 +16809,7 @@ private val FullBleedPanels = setOf(
     PanelMode.OCR, PanelMode.QR_SCAN, PanelMode.DOC_SCAN, PanelMode.CALCULATOR, PanelMode.CURRENCY,
     PanelMode.UNIT_CONVERT, PanelMode.CALENDAR, PanelMode.AI,
     PanelMode.TRANSLATE, PanelMode.WEB_SEARCH, PanelMode.IMAGE_SEARCH,
-    PanelMode.DICTIONARY, PanelMode.SYMBOLS, PanelMode.MEDIA_EQ, PanelMode.MEDIA_CONTROL, PanelMode.KDE_CONNECT,
+    PanelMode.DICTIONARY, PanelMode.SYMBOLS, PanelMode.INDICATORS, PanelMode.MEDIA_EQ, PanelMode.MEDIA_CONTROL, PanelMode.KDE_CONNECT,
     PanelMode.VOCABULARY, PanelMode.LEARN_FROM_TEXT, PanelMode.NOTES,
     PanelMode.APP_LAUNCHER, PanelMode.THEMES, PanelMode.SNIPPETS, PanelMode.WIKIPEDIA,
     PanelMode.AI_REPLY, PanelMode.LOCATION, PanelMode.CLOCK, PanelMode.TODO, PanelMode.WM_PASS,
@@ -18510,6 +18513,11 @@ private fun KeyboardBody(
                         onQueryTap = onMediaQueryTap,
                     )
                 }
+                PanelMode.INDICATORS -> IndicatorPanel(
+                    state,
+                    onResources = { onOpenRoute("resources") },
+                    onClose = { onPanelChange(PanelMode.INDICATORS) },
+                )
                 PanelMode.MEDIA_EQ -> KeyboardEqPanel(state) { onPanelChange(PanelMode.MEDIA_EQ) }
                 PanelMode.MEDIA_CONTROL -> MediaControlWithEq(
                     state = state,

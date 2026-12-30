@@ -69,6 +69,37 @@ class FloatingButtonModelTest {
     }
 
     @Test
+    fun indicatorsJoinAnExistingToolboxAndPinWithoutChangingExistingButtons() {
+        val panel = ToolbarTool.INDICATORS
+        val hold = ToolbarTool.TOGGLE_INDICATORS
+        val previous = DefaultToolOrderKeys.filterNot { it.tool == panel || it.tool == hold }
+        val updated = completedToolOrder(previous)
+        assertEquals(previous, updated.filter { it in previous })
+        assertEquals(updated.indexOf(ToolbarTool.RESOURCES.key) + 1, updated.indexOf(panel.key))
+        assertEquals(1, updated.count { it.tool == panel })
+        assertTrue(panel in EverythingTools)
+        assertFalse(panel in DefaultToolbarTools)
+        assertFalse(hold in EverythingTools)
+        assertTrue(hold in ActionOnlyTools)
+        val pinned = toolKeysOf(ToolbarTool.MEDIA_EQ, panel, ToolbarTool.RESOURCES)
+        assertEquals(pinned, decodeToolKeys(encodeToolKeys(pinned)))
+        assertFalse(isDirectBootSafeTool(panel))
+        assertFalse(isDirectBootSafeTool(hold))
+    }
+
+    @Test
+    fun indicatorHoldCanBeReplacedOrDisabled() {
+        val panel = ToolbarTool.INDICATORS
+        val toggle = ToolHoldAction.Run(ToolbarTool.TOGGLE_INDICATORS)
+        assertEquals(toggle, ToolbarBehavior().holdActionOf(panel))
+        for (choice in listOf(toggle, ToolHoldAction.OpenSettings, ToolHoldAction.None,
+            ToolHoldAction.Run(ToolbarTool.MEDIA_EQ))) {
+            val bindings = ToolHoldActions.decode(ToolHoldActions.encode(mapOf(panel to choice)))
+            assertEquals(choice, ToolbarBehavior(holdActions = bindings).holdActionOf(panel))
+        }
+    }
+
+    @Test
     fun aFloatingToolReadsBackOnlyForAToolThatFloats() {
         val calc = FloatingAction.Applet(ToolbarTool.CALCULATOR)
         assertEquals("applet:CALCULATOR", calc.token)

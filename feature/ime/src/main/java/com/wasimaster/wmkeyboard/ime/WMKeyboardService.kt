@@ -43645,6 +43645,14 @@ open class WMKeyboardService : InputMethodService() {
             ToolbarTool.STATISTICS -> openRoute(STATISTICS_ROUTE)
             // The Resources screen, one tap from the keys (#1380).
             ToolbarTool.RESOURCES -> openRoute(RESOURCES_ROUTE)
+            ToolbarTool.INDICATORS -> if (userUnlocked) onPanelChange(PanelMode.INDICATORS)
+            ToolbarTool.TOGGLE_INDICATORS -> if (userUnlocked) {
+                // No previous selection, or permission missing. Offer the panel without
+                // turning anything on or dismissing a panel that's already open.
+                if (com.wasimaster.wmkeyboard.core.perf.IndicatorControls.current?.toggleVisibility(this) != true &&
+                    _uiState.value.panel != PanelMode.INDICATORS
+                ) onPanelChange(PanelMode.INDICATORS)
+            }
             ToolbarTool.LEARN_FROM_TEXT -> onPanelChange(PanelMode.LEARN_FROM_TEXT)
             ToolbarTool.FIND_REPLACE -> openFindReplaceTool()
             ToolbarTool.NOTES -> onPanelChange(PanelMode.NOTES)

@@ -726,7 +726,7 @@ internal fun ToolDetailSettings(
             }
         }
         // The same for the Resources screen (#1380).
-        ToolbarTool.RESOURCES -> SettingsGroup {
+        ToolbarTool.RESOURCES, ToolbarTool.INDICATORS -> SettingsGroup {
             item {
                 NavRow(
                     R.string.about_resources_title,

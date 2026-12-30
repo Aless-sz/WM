@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -281,6 +282,9 @@ class MediaEqPanelTest {
         val service = controller.get()
         val intent = android.content.Intent(service, MediaEqService::class.java)
         service.onStartCommand(intent, 0, 1)
+        // The async initial query may already have completed. Robolectric does
+        // not promise a working native global effect.
+        val running = setOf(MediaEqStatus.WAITING, MediaEqStatus.GLOBAL_REQUESTED, MediaEqStatus.EFFECT_UNAVAILABLE)
         val visible = mutableStateOf(true)
         compose.setContent {
             if (visible.value) {
@@ -288,15 +292,36 @@ class MediaEqPanelTest {
             }
         }
         compose.runOnIdle {
-            assertEquals(MediaEqStatus.WAITING, MediaEqState.status.value)
+            assertTrue(MediaEqState.status.value in running)
             visible.value = false
         }
         compose.runOnIdle {
             service.onTaskRemoved(intent)
-            assertEquals(MediaEqStatus.WAITING, MediaEqState.status.value)
+            assertTrue(MediaEqState.status.value in running)
             MediaEqState.stop(service)
             controller.destroy()
             assertEquals(MediaEqStatus.OFF, MediaEqState.status.value)
+            assertEquals(0, MediaEqState.attachedCount.value)
+        }
+    }
+
+    @Test fun requestedGlobalOutputDoesNotClaimToBeAnIdentifiedSession() {
+        try {
+            MediaEqState.report(MediaEqStatus.GLOBAL_REQUESTED)
+            compose.setContent {
+                MaterialTheme { MediaEqKeyboard(Color.Cyan, Color.White, Color.DarkGray, false, false) }
+            }
+            compose.onNodeWithText("EQ global solicitado · efecto sin confirmar").assertExists()
+            compose.runOnIdle { MediaEqState.report(MediaEqStatus.EFFECT_UNAVAILABLE) }
+            compose.onNodeWithText("EQ global no disponible · esperando una sesión compatible").assertExists()
+            compose.runOnIdle {
+                MediaEqState.playing.value = true
+                MediaEqState.report(MediaEqStatus.ATTACHED)
+            }
+            compose.onNodeWithText("Sesión multimedia conectada").assertExists()
+        } finally {
+            MediaEqState.playing.value = false
+            MediaEqState.report(MediaEqStatus.OFF)
         }
     }
 }

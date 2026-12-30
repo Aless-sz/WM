@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MonitorModelTest {
+    @Test fun globalRequestDoesNotCountAsAnAttachedSession() {
+        assertEquals("Global ?", Gauge.EQ.label(-3.0))
+        assertEquals("En espera", Gauge.EQ.label(0.0))
+        assertEquals("Activo · 1", Gauge.EQ.label(1.0))
+    }
     @Test fun roundTrip() {
         for (g in Gauge.entries) for (style in DisplayStyle.entries) for (shape in BadgeShape.entries) {
             val b = Badge(shape, style, 66, -55394, 35, 500, 41, false, true, true, .721f, .54f, 7)
@@ -20,6 +25,47 @@ class MonitorModelTest {
         assertEquals(.6f, Badge(dock = false).moved(.6f, -.1f).x)
         assertEquals(0f, Badge().moved(.1f, -.1f).y)
     }
+    @Test fun thermalZonesRequireAnExplicitSensorName() {
+        listOf("CPU", "cpu7", "cpu-0-1-usr", "cpu0-thermal", "cpu1-silver-usr", "cpu_temp").forEach {
+            assertEquals(it, Gauge.CPU_TEMP, thermalGauge(it))
+        }
+        listOf("gpu", " GPU-0-usr ", "gpu_thermal").forEach {
+            assertEquals(it, Gauge.GPU_TEMP, thermalGauge(it))
+        }
+        listOf("cpu-trip", "cpu-0-0-step", "cpu-limit", "cpu-virtual", "cpu_max", "cpufreq",
+            "cpu-battery", "gpu-cooling", "gpu-throttle", "skin", "tsens_tz_sensor0", "soc").forEach {
+            assertNull(it, thermalGauge(it))
+        }
+    }
+
+    @Test fun temperaturesAreMillidegreesAndIsolatedExtremesDoNotDominate() {
+        val readings = listOf("36500", " 37000\n", "105000", "0", "-1", "invalid").mapNotNull(::thermalCelsius)
+        assertEquals(listOf(36.5, 37.0, 105.0), readings)
+        assertEquals(37.0, thermalMedian(readings))
+        assertEquals(105.0, thermalMedian(listOf(105.0)))
+        assertEquals(105.0, thermalMedian(listOf(105.0, 105.0, 38.0)))
+        assertEquals(37.5, thermalMedian(listOf(38.0, 37.0)))
+        assertNull(thermalMedian(emptyList()))
+        assertNull(thermalCelsius("2147483647"))
+        assertNull(thermalCelsius("37"))
+    }
+
+    @Test fun previewAndResetDoNotMutateCommittedBadges() {
+        val original = Badge.defaultFor(Gauge.RAM).copy(x = 1f)
+        val committed = mapOf(Gauge.RAM to original, Gauge.BAT to Badge.defaultFor(Gauge.BAT))
+        val draft = BadgeDraft(Gauge.RAM, original, true)
+        draft.configure(original.copy(dock = false))
+        draft.move(.34f, .82f)
+        draft.configure(original.copy(size = 100, dock = true))
+        assertEquals(original.copy(x = .34f, y = .82f, size = 100), draft.overlayOn(committed)[Gauge.RAM])
+        draft.move(.73f, .68f)
+        assertEquals(1f, draft.badge.x)
+        draft.reset()
+        assertEquals(Badge.defaultFor(Gauge.RAM), draft.badge)
+        assertEquals(committed - Gauge.RAM, draft.overlayOn(committed))
+        assertEquals(original, committed[Gauge.RAM])
+    }
+
     @Test fun overlappingPassThroughWindowsObserveCombinedLimit() {
         for (count in 1..24) {
             val alpha = safeOpacity(100, count, .8f)

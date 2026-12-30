@@ -15,8 +15,8 @@ internal enum class Gauge(val tag: String, val title: String, val unit: String, 
     HZ("PANEL", "Frecuencia de pantalla", "Hz", "Frecuencia que informa la pantalla. No indica los FPS de una aplicación."),
     CPU("CPU", "Uso total de CPU", "%", "Android puede restringir los contadores del sistema."),
     CORE("CPU", "Uso por núcleo", "%", "Selecciona el núcleo. Los núcleos desconectados o restringidos aparecen sin datos."),
-    CPU_TEMP("CPU", "Temperatura CPU", "°C", "Máxima de los sensores CPU que Android permita leer."),
-    GPU_TEMP("GPU", "Temperatura GPU", "°C", "Máxima de los sensores GPU que Android permita leer."),
+    CPU_TEMP("CPU", "Temperatura CPU", "°C", "Mediana de las zonas térmicas de CPU identificadas y accesibles. Puede diferir de la batería y del núcleo más caliente."),
+    GPU_TEMP("GPU", "Temperatura GPU", "°C", "Mediana de las zonas térmicas de GPU identificadas y accesibles."),
     GLOBAL_FPS("FPS", "FPS de otras apps", "fps", "No disponible. Android no proporciona sus fotogramas a WM."),
     PSS("WM RAM", "RAM de WM", "MiB", "PSS del proceso principal. Android distribuye la memoria compartida entre procesos."),
     NATIVE("WM NAT", "Memoria nativa", "MiB"),
@@ -28,7 +28,7 @@ internal enum class Gauge(val tag: String, val title: String, val unit: String, 
     LATENCY("WM TECLA", "Latencia de procesamiento", "ms", "Tiempo medio en procesar una tecla en WM. Excluye la espera de la app y la pantalla. No guarda lo escrito."),
     SERVICES("WM SERV", "Servicios activos", ""),
     MODELS("WM IA", "Modelos cargados", ""),
-    EQ("WM EQ", "EQ y sesiones de audio", "", "Cantidad de sesiones con efecto aplicado. Encender el EQ no implica que ya exista una sesión."),
+    EQ("WM EQ", "EQ y sesiones de audio", "", "Muestra las sesiones directas. «Global ?» indica que Android recibió la solicitud global, sin confirmar el resultado audible."),
     ;
 
     val phone get() = ordinal < PSS.ordinal
@@ -36,6 +36,7 @@ internal enum class Gauge(val tag: String, val title: String, val unit: String, 
     fun label(value: Double?): String {
         if (value == null) return "—"
         if (this == EQ) return when (value.toInt()) {
+            -3 -> "Global ?"
             -2 -> "Error"
             -1 -> "Apagado"
             0 -> "En espera"
@@ -98,6 +99,51 @@ internal data class Badge(
                 f[10].toFloat(), f[11].toFloat(), f[12].toInt()).normalized()
         }.getOrElse { defaultFor(g) }
     }
+}
+
+/** The sheet owns style, the actual overlay owns coordinates. Only Reset replaces both. */
+internal class BadgeDraft(val metric: Gauge, initial: Badge, var enabled: Boolean) {
+    var badge = initial
+        private set
+
+    fun configure(style: Badge) {
+        badge = style.copy(x = badge.x, y = badge.y).normalized()
+    }
+
+    fun move(x: Float, y: Float) {
+        badge = badge.moved(x, y)
+    }
+
+    fun reset() {
+        badge = Badge.defaultFor(metric)
+        enabled = false
+    }
+
+    fun overlayOn(committed: Map<Gauge, Badge>): Map<Gauge, Badge> =
+        if (enabled) committed + (metric to badge) else committed - metric
+}
+
+// Match complete sensor names, including Qualcomm's cpu-0-1-usr and cpu1-silver-usr.
+// A prefix alone also matches control, trip, cooling, limit and virtual zones.
+private val thermalSensor = Regex(
+    """(cpu|gpu)(?:-?[0-9]+){0,3}(?:-?(?:silver|gold|prime|big|little|mid|cluster)[0-9]*)?(?:-?(?:usr|thermal|therm|temp|sensor))?"""
+)
+
+internal fun thermalGauge(type: String): Gauge? {
+    val name = type.trim().lowercase().replace('_', '-')
+    val match = thermalSensor.matchEntire(name) ?: return null
+    return if (match.groupValues[1] == "cpu") Gauge.CPU_TEMP else Gauge.GPU_TEMP
+}
+
+// Linux thermal_zone*/temp is in millidegrees Celsius. A bare 37, for example,
+// is ambiguous here. Never rescale to match a battery reading or clamp a hot sensor.
+internal fun thermalCelsius(raw: String): Double? =
+    raw.trim().toLongOrNull()?.takeIf { it in 1_000L..150_000L }?.div(1000.0)
+
+internal fun thermalMedian(values: List<Double>): Double? {
+    if (values.isEmpty()) return null
+    val sorted = values.sorted()
+    return (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
 }
 
 internal data class CpuTicks(val busy: Long, val total: Long) {

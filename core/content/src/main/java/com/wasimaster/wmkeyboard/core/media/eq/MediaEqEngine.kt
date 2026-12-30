@@ -31,6 +31,7 @@ internal class NativeEqEffect(id: Int, count: Int) : EqEffect {
         if (!enabled) {
             check(effect.setEnabled(true) == AudioEffect.SUCCESS)
             enabled = true
+            check(effect.enabled && effect.hasControl())
         }
     }
 
@@ -47,6 +48,17 @@ internal data class EqRequest(
     val preamp: Float,
 )
 
+/** Zero is Android's legacy output mix, never an ID supplied by a player. */
+private const val OUTPUT_MIX = 0
+
+internal data class EqResult(val attachedCount: Int, val global: Boolean = false) {
+    val status: MediaEqStatus get() = when {
+        attachedCount > 0 -> MediaEqStatus.ATTACHED
+        global -> MediaEqStatus.GLOBAL_REQUESTED
+        else -> MediaEqStatus.EFFECT_UNAVAILABLE
+    }
+}
+
 /** Confined to a single worker. Native handles never escape to Compose or the main thread. */
 internal class MediaEqEngine(private val create: (Int, Int) -> EqEffect) {
     private class Slot(val generation: Long, val count: Int, val effect: EqEffect)
@@ -56,33 +68,54 @@ internal class MediaEqEngine(private val create: (Int, Int) -> EqEffect) {
     private fun dispose(id: Int) {
         val slot = slots.remove(id) ?: return
         runCatching { slot.effect.release() }
-        EqTrace.event(EqTrace.Event.RELEASE)
+        EqTrace.event(if (id == OUTPUT_MIX) EqTrace.Event.GLOBAL_RELEASE else EqTrace.Event.RELEASE)
     }
 
-    fun reconcile(next: EqRequest): Int {
+    fun release() {
+        slots.keys.toList().forEach(::dispose)
+        rejected.clear()
+    }
+
+    private fun apply(id: Int, generation: Long, next: EqRequest) {
+        val count = next.bands.size
+        // A rejected topology must not cause native construction on every slider sample.
+        if (rejected[id] == (generation to count)) return
+        rejected.remove(id)
+        // An untried player always has priority. Tear down the mix BEFORE enabling
+        // any player effect. Keep the mix intact for already rejected players.
+        if (id != OUTPUT_MIX) dispose(OUTPUT_MIX)
+        try {
+            val slot = slots.getOrPut(id) {
+                Slot(generation, count, create(id, count)).also {
+                    EqTrace.event(if (id == OUTPUT_MIX) EqTrace.Event.GLOBAL_CREATE else EqTrace.Event.CREATE)
+                }
+            }
+            slot.effect.apply(next.bands, next.preamp)
+        } catch (_: RuntimeException) {
+            dispose(id)
+            rejected[id] = generation to count
+            EqTrace.event(if (id == OUTPUT_MIX) EqTrace.Event.GLOBAL_ERROR else EqTrace.Event.ERROR)
+        }
+    }
+
+    fun reconcile(next: EqRequest): EqResult {
         val count = next.bands.size
         slots.keys.toList().forEach { id ->
             val slot = slots.getValue(id)
-            if (next.sessions[id] != slot.generation || slot.count != count) dispose(id)
+            if (slot.count != count || (id != OUTPUT_MIX && next.sessions[id] != slot.generation)) dispose(id)
         }
-        // A device rejecting a topology must not trigger native construction on
-        // every slider sample. Retry on a new OPEN, a count change or reactivation.
-        rejected.keys.retainAll(next.sessions.keys)
+        rejected.keys.removeAll { it != OUTPUT_MIX && it !in next.sessions }
         for ((id, generation) in next.sessions) {
-            if (rejected[id] == (generation to count)) continue
-            rejected.remove(id)
-            try {
-                val slot = slots.getOrPut(id) {
-                    Slot(generation, count, create(id, count)).also { EqTrace.event(EqTrace.Event.CREATE) }
-                }
-                slot.effect.apply(next.bands, next.preamp)
-            } catch (_: RuntimeException) {
-                dispose(id)
-                rejected[id] = generation to count
-                EqTrace.event(EqTrace.Event.ERROR)
-            }
+            if (id > 0) apply(id, generation, next)
         }
-        return slots.size
+        if (slots.isNotEmpty() && OUTPUT_MIX !in slots) {
+            rejected.remove(OUTPUT_MIX)
+            return EqResult(slots.size)
+        }
+        // Deprecated on Android. Success only acknowledges a request, never the
+        // audible route. Do not count it as an identified music session.
+        apply(OUTPUT_MIX, 0L, next)
+        return EqResult(0, global = OUTPUT_MIX in slots)
     }
 }
 
@@ -91,26 +124,37 @@ internal class MediaEqEngine(private val create: (Int, Int) -> EqEffect) {
 internal class EqPump(
     private val engine: MediaEqEngine,
     private val dispatch: (() -> Unit) -> Unit = { action -> worker.launch { action() } },
-    private val result: (Int, Boolean) -> Unit,
+    private val result: (EqResult) -> Unit,
 ) {
     private var pending: EqRequest? = null
     private var scheduled = false
     private var stopped = false
 
-    @Synchronized fun submit(request: EqRequest, stop: Boolean = false) {
+    fun submit(request: EqRequest) = schedule(request)
+    fun stop() = schedule(null)
+
+    @Synchronized private fun schedule(request: EqRequest?) {
         if (stopped) return
-        stopped = stop
-        pending = if (stop) request.copy(sessions = emptyMap()) else request
+        stopped = request == null
+        pending = request
         if (scheduled) return
         scheduled = true
         dispatch {
             while (true) {
                 val next = synchronized(this) {
-                    pending.also { pending = null; if (it == null) scheduled = false }
-                } ?: break
+                    if (pending == null && !stopped) {
+                        scheduled = false
+                        return@dispatch
+                    }
+                    pending.also { pending = null }
+                }
+                if (next == null) {
+                    engine.release()
+                    break
+                }
                 val active = engine.reconcile(next)
                 synchronized(this) {
-                    if (pending == null && !stopped) result(active, next.sessions.isNotEmpty())
+                    if (pending == null && !stopped) result(active)
                 }
             }
         }

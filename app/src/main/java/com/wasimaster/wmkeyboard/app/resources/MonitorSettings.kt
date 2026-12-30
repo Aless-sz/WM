@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ internal fun MonitorSettings(back: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val active by MonitorSession.active.collectAsStateWithLifecycle()
+    val hidden by MonitorSession.hidden.collectAsStateWithLifecycle()
     val history by MonitorSession.history.collectAsStateWithLifecycle()
     val error by MonitorSession.error.collectAsStateWithLifecycle()
     var selected by rememberSaveable { mutableStateOf<Gauge?>(null) }
@@ -81,9 +83,14 @@ internal fun MonitorSettings(back: () -> Unit) {
         "El guion indica que falta una medición, por ejemplo cuando Android restringe el sensor.") {
         item { WmRow("Volver a Recursos", icon = Icons.Outlined.Speed, onClick = back) }
         if (error != null) item { WmRow(error.orEmpty(), accent = MaterialTheme.colorScheme.error) }
-        if (active.isNotEmpty()) item {
-            WmRow("Detener todos", subtitle = "${active.size} activos · Se conserva el diseño",
-                onClick = { MonitorSession.active.value = emptyMap() })
+        if (hidden.isNotEmpty()) item {
+            WmRow("Mostrar indicadores ocultos", subtitle = "${hidden.size} ocultos desde el teclado",
+                onClick = { MonitorSession.restore(context) })
+        }
+        if (active.isNotEmpty() || hidden.isNotEmpty()) item {
+            WmRow("Detener todos", subtitle = if (hidden.isNotEmpty()) "Se conserva el diseño"
+                else "${active.size} activos · Se conserva el diseño",
+                onClick = { MonitorSession.stopAll() })
         }
     }
     for (phone in listOf(true, false)) {
@@ -97,6 +104,7 @@ internal fun MonitorSettings(back: () -> Unit) {
                     val points = history[g].orEmpty()
                     val status = when {
                         !supported -> g.hint
+                        g in hidden -> "Oculto"
                         !enabled -> "Desactivado"
                         points.isEmpty() -> "Midiendo…"
                         points.last().value == null -> "Sin datos · Sensor restringido o sin actividad"
@@ -115,7 +123,7 @@ internal fun MonitorSettings(back: () -> Unit) {
         }
     }
     SettingsGroup("Historial y diagnóstico", info = "Solo en memoria. Las últimas 120 lecturas por indicador, con tiempo desde el arranque. " +
-        "Sin texto escrito ni nombres de aplicaciones. El CSV se guarda únicamente donde elijas. Para EQ, −2 indica error, −1 apagado y 0 espera.") {
+        "Sin texto escrito ni nombres de aplicaciones. El CSV se guarda únicamente donde elijas. Para EQ, −3 indica una solicitud global, −2 indica error, −1 apagado y 0 espera.") {
         item { WmRow("Exportar CSV", subtitle = "${history.values.sumOf { it.size }} lecturas",
             enabled = history.isNotEmpty(), onClick = { export.launch("WM-rendimiento.csv") }) }
         item { WmRow("Borrar historial", enabled = history.isNotEmpty(),
@@ -136,15 +144,31 @@ internal fun MonitorSettings(back: () -> Unit) {
 @Composable
 private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color: Int, close: () -> Unit) {
     val context = LocalContext.current
-    var stored by rememberSaveable { mutableStateOf(MonitorSession.load(context, g).encode()) }
-    var config by remember { mutableStateOf(Badge.decode(g, stored)) }
-    var enabled by rememberSaveable(running != null) { mutableStateOf(running != null) }
+    val draft = rememberSaveable(g, saver = Saver<BadgeDraft, String>(
+        save = { (if (it.enabled) "1" else "0") + it.badge.encode() },
+        // Saved UI state may outlive the process. It must never auto-start a service.
+        restore = { BadgeDraft(g, Badge.decode(g, it.drop(1)), running != null && it.startsWith("1")) },
+    )) { BadgeDraft(g, running ?: MonitorSession.load(context, g), running != null) }
+    var config by remember(draft) { mutableStateOf(draft.badge) }
+    var enabled by remember(draft) { mutableStateOf(draft.enabled) }
     var pick by remember { mutableStateOf(false) }
     var permission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { permission = Settings.canDrawOverlays(context) }
-    SideEffect { stored = config.encode() }
+    DisposableEffect(draft) {
+        MonitorSession.begin(draft)
+        onDispose { MonitorSession.cancel(context, draft) }
+    }
+    // Read these during composition, not just inside the sheet or the effect. A slider
+    // can otherwise recompose only its own content until the next sensor tick.
+    val previewStyle = config
+    val showPreview = enabled && permission
+    SideEffect { MonitorSession.preview(context, draft, previewStyle, showPreview) }
+    val cancel = {
+        MonitorSession.cancel(context, draft)
+        close()
+    }
 
-    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = cancel, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(g.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -184,8 +208,9 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
                             }
                         })
                 }
-                Note((if (useDemo) "Ejemplo" else if (running == null) "Última lectura" else "Vista previa") +
+                Note((if (useDemo) "Ejemplo" else if (!enabled || !permission) "Última lectura" else "Vista previa") +
                     " · Arrastra hacia arriba o abajo para cambiar el tamaño.")
+                if (enabled && permission) Note("Los cambios se ven en pantalla. Arrastra el indicador flotante para moverlo. Cancelar restaura también su posición.")
                 if (g.temperature) {
                     Toggle("Aviso de temperatura", config.warning > 0) {
                         config = config.copy(warning = if (!it) 0 else if (g == Gauge.BAT_TEMP) 41 else 60)
@@ -223,12 +248,12 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
                     Toggle("Ocultar en pantalla completa", config.immersive) { config = config.copy(immersive = it) }
                     if (config.immersive) Note("Se oculta cuando Android indica que la barra de estado desapareció.")
                 }
-                TextButton(onClick = { config = Badge.defaultFor(g); enabled = false }) { Text("Restaurar este indicador") }
+                TextButton(onClick = { draft.reset(); config = draft.badge; enabled = false }) { Text("Restaurar este indicador") }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = close) { Text("Cancelar") }
+                TextButton(onClick = cancel) { Text("Cancelar") }
                 FilledTonalButton(enabled = !enabled || permission, onClick = {
-                    MonitorSession.save(context, g, config, enabled)
+                    MonitorSession.commit(context, draft, config, enabled)
                     close()
                 }) { Text("Guardar") }
             }

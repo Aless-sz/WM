@@ -40,39 +40,135 @@ import kotlin.math.roundToInt
 
 /** Remember appearance, not authority to start after reboot or process death. */
 internal object MonitorSession {
+    // All mutations are on the main thread. Only the service consumes tentative settings.
     val active = MutableStateFlow(emptyMap<Gauge, Badge>())
+    val shown = MutableStateFlow(emptyMap<Gauge, Badge>())
+    val hidden = MutableStateFlow(emptySet<Gauge>())
     val history = MutableStateFlow(emptyMap<Gauge, List<Reading>>())
     val error = MutableStateFlow<String?>(null)
     val accent = MutableStateFlow(0xffb3c7ff.toInt())
+    private val drafts = mutableMapOf<Gauge, BadgeDraft>()
+    private var savedCoreHistory: List<Reading>? = null
     private fun prefs(context: Context) = context.getSharedPreferences("wm_indicators", Context.MODE_PRIVATE)
     fun load(context: Context, metric: Gauge) = Badge.decode(metric, prefs(context).getString(metric.name, null))
-    fun reset(context: Context) {
+
+    fun begin(draft: BadgeDraft) {
+        discard(draft.metric)
+        drafts[draft.metric] = draft
+    }
+
+    fun preview(context: Context, draft: BadgeDraft, style: Badge, enabled: Boolean) {
+        if (drafts[draft.metric] !== draft) return
+        draft.configure(style)
+        draft.enabled = enabled
+        if (draft.metric == Gauge.CORE) {
+            val original = active.value[Gauge.CORE] ?: load(context, Gauge.CORE)
+            if (draft.badge.core == original.core) restoreCoreHistory()
+            else if (savedCoreHistory == null || shown.value[Gauge.CORE]?.core != draft.badge.core) {
+                if (savedCoreHistory == null) savedCoreHistory = history.value[Gauge.CORE].orEmpty()
+                history.value -= Gauge.CORE
+            }
+        }
+        refresh(context)
+    }
+
+    fun move(context: Context, metric: Gauge, x: Float, y: Float) {
+        val live = shown.value[metric] ?: return
+        val draft = drafts[metric]
+        if (draft != null) {
+            draft.move(x, y)
+            refresh(context)
+        } else save(context, metric, live.moved(x, y), true)
+    }
+
+    private fun restoreCoreHistory() {
+        val points = savedCoreHistory ?: return
+        savedCoreHistory = null
+        history.value = if (points.isEmpty()) history.value - Gauge.CORE
+            else history.value + (Gauge.CORE to points)
+    }
+
+    private fun discard(metric: Gauge) {
+        drafts.remove(metric)
+        if (metric == Gauge.CORE) restoreCoreHistory()
+    }
+
+    fun cancel(context: Context, draft: BadgeDraft) {
+        if (drafts[draft.metric] !== draft) return
+        discard(draft.metric)
+        refresh(context)
+    }
+
+    fun commit(context: Context, draft: BadgeDraft, style: Badge, enabled: Boolean) {
+        if (drafts[draft.metric] !== draft) return
+        draft.configure(style)
+        save(context, draft.metric, draft.badge, enabled)
+    }
+
+    fun hideAll() {
+        if (active.value.isNotEmpty()) hidden.value = active.value.keys.toSet()
+        clearWindows()
+    }
+
+    fun restore(context: Context) {
+        val selection = hidden.value
+        if (selection.isEmpty()) return
+        if (!Settings.canDrawOverlays(context)) return failed()
+        selection.forEach { discard(it) }
+        active.value = selection.associateWith { load(context, it) }
+        hidden.value = emptySet()
+        refresh(context)
+        if (error.value != null) hidden.value = selection
+    }
+
+    private fun clearWindows() {
+        drafts.clear()
+        restoreCoreHistory()
         active.value = emptyMap()
+        shown.value = emptyMap()
+    }
+
+    fun stopAll() {
+        hidden.value = emptySet()
+        clearWindows()
+    }
+
+    fun reset(context: Context) {
+        stopAll()
         history.value = emptyMap()
         error.value = null
         prefs(context).edit().clear().apply()
     }
+
     fun save(context: Context, metric: Gauge, badge: Badge, enabled: Boolean) {
+        discard(metric)
         val normalized = badge.normalized()
         if (metric == Gauge.CORE && load(context, metric).core != normalized.core) history.value -= metric
         prefs(context).edit().putString(metric.name, normalized.encode()).apply()
         error.value = null
         if (!enabled || metric == Gauge.GLOBAL_FPS) {
             active.value -= metric
-            return
+        } else {
+            if (!Settings.canDrawOverlays(context)) return failed()
+            hidden.value = emptySet()
+            active.value += metric to normalized
         }
-        if (!Settings.canDrawOverlays(context)) {
-            failed()
-            return
-        }
-        val start = active.value.isEmpty()
-        active.value += metric to normalized
+        refresh(context)
+    }
+
+    private fun refresh(context: Context) {
+        val next = drafts.values.fold(active.value) { badges, draft -> draft.overlayOn(badges) }
+        val start = shown.value.isEmpty() && next.isNotEmpty()
+        if (start && !Settings.canDrawOverlays(context)) return failed()
+        shown.value = next
         if (start) runCatching {
+            error.value = null
             checkNotNull(ContextCompat.startForegroundService(context, Intent(context, MonitorService::class.java)))
         }.onFailure { failed() }
     }
+
     fun failed() {
-        active.value = emptyMap()
+        clearWindows()
         error.value = "No se pudo mostrar el indicador. Revisa el permiso para aparecer sobre otras aplicaciones."
     }
 }
@@ -96,8 +192,8 @@ internal class MonitorService : Service() {
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP || intent == null || MonitorSession.active.value.isEmpty()) {
-            MonitorSession.active.value = emptyMap()
+        if (intent?.action == STOP) MonitorSession.stopAll()
+        if (intent == null || MonitorSession.shown.value.isEmpty()) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -131,7 +227,7 @@ internal class MonitorService : Service() {
     }
 
     private fun observe() {
-        val active = MonitorSession.active
+        val active = MonitorSession.shown
         scope.launch {
             combine(active, awake, MonitorSession.accent) { settings, on, _ ->
                 if (on) settings else emptyMap()
@@ -147,13 +243,19 @@ internal class MonitorService : Service() {
             }
         }
         scope.launch {
+            // Keep the other gauges' deltas and deadlines when one is toggled or edited.
+            val sampler = withContext(Dispatchers.IO) { MonitorSampler(applicationContext) }
+            val next = mutableMapOf<Gauge, Long>()
+            var previous = emptyMap<Gauge, Pair<Long, Int>>()
             combine(active, awake) { settings, on ->
                 if (on) settings.mapValues { it.value.interval to it.value.core } else emptyMap()
             }.distinctUntilChanged().collectLatest { rates ->
                 KeyboardCounters.enable(Gauge.FPS in rates || Gauge.JANK in rates, Gauge.LATENCY in rates)
+                sampler.keepOnly(rates.keys)
+                next.keys.retainAll(rates.keys)
+                for ((g, rate) in rates) if (previous[g] != rate) next[g] = 0L
+                previous = rates
                 if (rates.isEmpty()) return@collectLatest
-                val sampler = withContext(Dispatchers.IO) { MonitorSampler(applicationContext) }
-                val next = rates.mapValues { 0L }.toMutableMap()
                 while (isActive) {
                     if (!Settings.canDrawOverlays(this@MonitorService)) {
                         MonitorSession.failed()
@@ -165,6 +267,7 @@ internal class MonitorService : Service() {
                         val results = withContext(Dispatchers.IO) { sampler.sample(due) }
                         val history = MonitorSession.history.value.toMutableMap()
                         for ((g, value) in results) {
+                            if (active.value[g]?.core != due[g]?.core) continue
                             val updated = history[g].orEmpty().appendReading(Reading(now, value))
                             history[g] = updated
                             windows[g]?.draw(updated)
@@ -188,17 +291,24 @@ internal class MonitorService : Service() {
         var added = false
         val hidden get() = full && badge.badge.immersive
         val box = Rect()
+        val applied = LayoutParams()
+        private var dragging = false
         private val maxX get() = (resources.displayMetrics.widthPixels - params.width).coerceAtLeast(1)
         private val maxY get() = (resources.displayMetrics.heightPixels - params.height).coerceAtLeast(1)
         init {
             badge.move = { dx, dy, done ->
                 params.x = (params.x + dx.roundToInt()).coerceIn(0, maxX)
                 params.y = (params.y + dy.roundToInt()).coerceIn(0, maxY)
-                if (done && metric in MonitorSession.active.value) {
-                    val moved = badge.badge.moved(params.x.toFloat() / maxX, params.y.toFloat() / maxY)
-                    update(moved)
-                    MonitorSession.save(this@MonitorService, metric, moved, true)
+                dragging = !done
+                if (done) {
+                    MonitorSession.move(this@MonitorService, metric, params.x.toFloat() / maxX, params.y.toFloat() / maxY)
+                    MonitorSession.shown.value[metric]?.let { update(it, force = true) }
                 }
+                layout()
+            }
+            badge.cancelMove = {
+                dragging = false
+                update(badge.badge, force = true)
                 layout()
             }
             if (Build.VERSION.SDK_INT >= 30) badge.setOnApplyWindowInsetsListener { _, insets ->
@@ -210,8 +320,10 @@ internal class MonitorService : Service() {
                 insets
             }
         }
-        fun update(config: Badge) {
+        fun update(config: Badge, force: Boolean = false) {
+            val same = config == badge.badge
             badge.render(config, MonitorSession.accent.value, MonitorSession.history.value[metric].orEmpty())
+            if ((same && added && !force) || dragging) return
             params.width = badge.badgeWidth
             params.height = badge.badgeHeight
             params.x = (config.x * maxX).roundToInt()
@@ -245,9 +357,12 @@ internal class MonitorService : Service() {
                 else -> config.opacity / 100f
             }
             try {
-                if (added) manager.updateViewLayout(badge, params) else {
+                if (!added) {
                     manager.addView(badge, params)
                     added = true
+                    applied.copyFrom(params)
+                } else if (applied.copyFrom(params) != 0) {
+                    manager.updateViewLayout(badge, params)
                 }
             } catch (_: RuntimeException) {
                 MonitorSession.failed()
@@ -258,7 +373,7 @@ internal class MonitorService : Service() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        windows.values.forEach { it.update(it.badge.badge) }
+        windows.values.forEach { it.update(it.badge.badge, force = true) }
         layout()
     }
 

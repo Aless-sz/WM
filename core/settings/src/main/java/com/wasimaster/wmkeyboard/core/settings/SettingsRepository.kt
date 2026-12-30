@@ -2834,6 +2834,7 @@ val ToolbarBehavior.stripHidden: Boolean
  * them to the start and end of the page, which no tool here does.
  */
 val DefaultToolHoldActions: Map<ToolbarTool, ToolbarTool> = mapOf(
+    ToolbarTool.INDICATORS to ToolbarTool.TOGGLE_INDICATORS,
     ToolbarTool.CLIPBOARD to ToolbarTool.PASTE,
     ToolbarTool.PASTE to ToolbarTool.CLIPBOARD,
     ToolbarTool.COPY to ToolbarTool.CUT,

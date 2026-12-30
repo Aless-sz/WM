@@ -1,10 +1,24 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
+import android.media.AudioAttributes
+import android.media.audiofx.AudioEffect
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MediaEqSessionsTest {
+    @Test fun directMediaSessionsIncludeVideoWithoutAcceptingCallsOrGames() {
+        assertEquals(true, acceptsEqAnnouncement(AudioEffect.CONTENT_TYPE_MOVIE))
+        assertEquals(true, acceptsEqAnnouncement(AudioEffect.CONTENT_TYPE_MUSIC))
+        assertEquals(false, acceptsEqAnnouncement(AudioEffect.CONTENT_TYPE_VOICE))
+        assertEquals(false, acceptsEqAnnouncement(AudioEffect.CONTENT_TYPE_GAME))
+        assertEquals(false, acceptsEqAnnouncement(-1))
+        assertEquals(true, acceptsEqAttributes(AudioAttributes.USAGE_MEDIA, AudioAttributes.CONTENT_TYPE_MOVIE))
+        assertEquals(true, acceptsEqAttributes(AudioAttributes.USAGE_MEDIA, AudioAttributes.CONTENT_TYPE_MUSIC))
+        assertEquals(false, acceptsEqAttributes(AudioAttributes.USAGE_VOICE_COMMUNICATION, AudioAttributes.CONTENT_TYPE_MUSIC))
+        assertEquals(false, acceptsEqAttributes(AudioAttributes.USAGE_GAME, AudioAttributes.CONTENT_TYPE_MOVIE))
+    }
+
     private val ledger = MediaEqSessions()
     private val events = mutableListOf<Int>()
     private fun output() = object : MediaEqSessions.Output {
