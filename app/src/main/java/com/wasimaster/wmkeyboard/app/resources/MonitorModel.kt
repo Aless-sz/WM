@@ -63,7 +63,6 @@ internal data class Badge(
     val opacity: Int = 75,
     val interval: Long = 2000L,
     val warning: Int = 0,
-    val dock: Boolean = true,
     val pass: Boolean = false,
     val immersive: Boolean = false,
     val x: Float = 0f,
@@ -80,10 +79,11 @@ internal data class Badge(
     )
 
     fun moved(left: Float, top: Float) =
-        copy(x = if (!dock) left else if (left < .5f) 0f else 1f, y = top).normalized()
+        copy(x = if (left < .5f) 0f else 1f, y = top).normalized()
 
+    // Keep field 7 in the on-disk layout for older versions. Snapping is now automatic.
     fun encode() = listOf(shape, style, size, tint, opacity, interval, warning,
-        dock, pass, immersive, x, y, core).joinToString("|")
+        true, pass, immersive, x, y, core).joinToString("|")
 
     companion object {
         fun defaultFor(g: Gauge) = Badge(
@@ -95,7 +95,7 @@ internal data class Badge(
             val f = requireNotNull(raw).take(160).split('|')
             Badge(BadgeShape.valueOf(f[0]), DisplayStyle.valueOf(f[1]), f[2].toInt(),
                 f[3].toIntOrNull(), f[4].toInt(), f[5].toLong(), f[6].toInt(),
-                f[7].toBooleanStrict(), f[8].toBooleanStrict(), f[9].toBooleanStrict(),
+                f[8].toBooleanStrict(), f[9].toBooleanStrict(),
                 f[10].toFloat(), f[11].toFloat(), f[12].toInt()).normalized()
         }.getOrElse { defaultFor(g) }
     }
@@ -185,4 +185,11 @@ internal fun monitorCsv(history: Map<Gauge, List<Reading>>) = buildString {
     for ((metric, points) in history) for (point in points) {
         appendLine("${metric.name},${point.elapsed},${point.value ?: ""},${metric.unit}")
     }
+}
+
+// 800 ms for a full slide at 1x animation scale. Zero means immediate.
+internal fun dockDuration(distancePx: Int, density: Float, motion: Boolean): Long {
+    if (!motion || density <= 0f || distancePx <= density) return 0L
+    val fraction = (distancePx / density / 140f).coerceIn(0f, 1f)
+    return (320 + 480 * kotlin.math.sqrt(fraction)).roundToInt().toLong()
 }

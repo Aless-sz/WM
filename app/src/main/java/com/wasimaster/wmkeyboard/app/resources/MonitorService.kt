@@ -1,5 +1,7 @@
 package com.wasimaster.wmkeyboard.app.resources
 
+import android.animation.ValueAnimator
+import android.view.animation.DecelerateInterpolator
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -295,14 +297,52 @@ internal class MonitorService : Service() {
         private var dragging = false
         private val maxX get() = (resources.displayMetrics.widthPixels - params.width).coerceAtLeast(1)
         private val maxY get() = (resources.displayMetrics.heightPixels - params.height).coerceAtLeast(1)
+        private var slide: ValueAnimator? = null
+
+        private fun stopSlide() {
+            slide?.cancel()
+            slide = null
+        }
+
+        private fun settle(from: Int) {
+            val target = params.x
+            val motion = added && !hidden &&
+                (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled())
+            val ms = dockDuration(kotlin.math.abs(target - from), resources.displayMetrics.density, motion)
+            if (ms == 0L) return
+            params.x = from
+            slide = ValueAnimator.ofInt(from, target).apply {
+                duration = ms
+                interpolator = DecelerateInterpolator(1f)
+                addUpdateListener {
+                    val next = it.animatedValue as Int
+                    if (added && !dragging && params.x != next) {
+                        params.x = next
+                        layout()
+                    }
+                }
+                start()
+            }
+        }
+
         init {
+            badge.holdDock = { held ->
+                slide?.let { if (held) it.pause() else if (it.isPaused) it.resume() }
+            }
             badge.move = { dx, dy, done ->
+                stopSlide()
                 params.x = (params.x + dx.roundToInt()).coerceIn(0, maxX)
                 params.y = (params.y + dy.roundToInt()).coerceIn(0, maxY)
-                dragging = !done
+                dragging = true
                 if (done) {
-                    MonitorSession.move(this@MonitorService, metric, params.x.toFloat() / maxX, params.y.toFloat() / maxY)
-                    MonitorSession.shown.value[metric]?.let { update(it, force = true) }
+                    // Commit the final anchor once. Only the window moves between frames.
+                    val released = params.x
+                    MonitorSession.move(this@MonitorService, metric, released.toFloat() / maxX, params.y.toFloat() / maxY)
+                    dragging = false
+                    MonitorSession.shown.value[metric]?.let {
+                        update(it, force = true)
+                        settle(released)
+                    }
                 }
                 layout()
             }
@@ -322,15 +362,20 @@ internal class MonitorService : Service() {
         }
         fun update(config: Badge, force: Boolean = false) {
             val same = config == badge.badge
+            val wasX = params.x
+            val movedSide = config.x != badge.badge.x
             badge.render(config, MonitorSession.accent.value, MonitorSession.history.value[metric].orEmpty())
             if ((same && added && !force) || dragging) return
+            stopSlide()
             params.width = badge.badgeWidth
             params.height = badge.badgeHeight
             params.x = (config.x * maxX).roundToInt()
             params.y = (config.y * maxY).roundToInt()
+            if (added && movedSide && !force) settle(wasX)
         }
         fun draw(points: List<Reading>) = badge.render(badge.badge, MonitorSession.accent.value, points)
         fun remove() {
+            stopSlide()
             if (added) runCatching { manager.removeViewImmediate(badge) }
             added = false
         }

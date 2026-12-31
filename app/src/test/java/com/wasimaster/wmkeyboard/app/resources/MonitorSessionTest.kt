@@ -37,13 +37,13 @@ class MonitorSessionTest {
         session.save(context, cpu, Badge.defaultFor(cpu), true)
         val draft = BadgeDraft(ram, start, true)
         session.begin(draft)
-        val style = start.copy(size = 80, shape = BadgeShape.PILL, dock = false)
+        val style = start.copy(size = 80, shape = BadgeShape.PILL)
         session.preview(context, draft, style, true)
         session.move(context, ram, .82f, .36f)
         session.move(context, ram, .74f, .22f)
-        val recolored = style.copy(tint = -123, opacity = 50, dock = true)
+        val recolored = style.copy(tint = -123, opacity = 50)
         session.preview(context, draft, recolored, true)
-        val expected = recolored.copy(x = .74f, y = .22f)
+        val expected = recolored.copy(x = 1f, y = .22f)
         assertEquals(expected, session.shown.value[ram])
         assertEquals(start, session.active.value[ram])
         assertEquals(start, session.load(context, ram))
@@ -139,6 +139,8 @@ class MonitorSessionTest {
 
     @Test fun onlyReleasingADragCommitsCoordinates() {
         val badge = MonitorBadge(context, ram)
+        val held = mutableListOf<Boolean>()
+        badge.holdDock = { held.add(it) }
         var releases = 0
         var cancels = 0
         badge.move = { _, _, done -> if (done) releases++ }
@@ -149,6 +151,11 @@ class MonitorSessionTest {
         }
         touch(MotionEvent.ACTION_DOWN, 0f)
         touch(MotionEvent.ACTION_UP, 0f)
+        assertEquals(listOf(true, false), held)
+        held.clear()
+        touch(MotionEvent.ACTION_DOWN, 0f)
+        touch(MotionEvent.ACTION_CANCEL, 0f)
+        assertEquals(listOf(true, false), held)
         touch(MotionEvent.ACTION_DOWN, 0f)
         touch(MotionEvent.ACTION_MOVE, 300f)
         touch(MotionEvent.ACTION_CANCEL, 300f)

@@ -11,7 +11,7 @@ class MonitorModelTest {
     }
     @Test fun roundTrip() {
         for (g in Gauge.entries) for (style in DisplayStyle.entries) for (shape in BadgeShape.entries) {
-            val b = Badge(shape, style, 66, -55394, 35, 500, 41, false, true, true, .721f, .54f, 7)
+            val b = Badge(shape, style, 66, -55394, 35, 500, 41, true, true, .721f, .54f, 7)
             assertEquals(b, Badge.decode(g, b.encode()))
         }
     }
@@ -22,7 +22,10 @@ class MonitorModelTest {
     }
     @Test fun dragDoesNotEscapeAndDockChangesPositionOnlyAtRelease() {
         assertEquals(1f, Badge().moved(.6f, -.1f).x)
-        assertEquals(.6f, Badge(dock = false).moved(.6f, -.1f).x)
+        val legacy = Badge.decode(Gauge.RAM, "CIRCLE|VALUE|52|null|75|2000|0|false|true|false|0.6|0.4|0")
+        assertEquals(.6f, legacy.x)
+        assertTrue(legacy.pass)
+        assertEquals(1f, legacy.moved(.6f, -.1f).x)
         assertEquals(0f, Badge().moved(.1f, -.1f).y)
     }
     @Test fun thermalZonesRequireAnExplicitSensorName() {
@@ -54,10 +57,10 @@ class MonitorModelTest {
         val original = Badge.defaultFor(Gauge.RAM).copy(x = 1f)
         val committed = mapOf(Gauge.RAM to original, Gauge.BAT to Badge.defaultFor(Gauge.BAT))
         val draft = BadgeDraft(Gauge.RAM, original, true)
-        draft.configure(original.copy(dock = false))
+        draft.configure(original.copy(opacity = 80))
         draft.move(.34f, .82f)
-        draft.configure(original.copy(size = 100, dock = true))
-        assertEquals(original.copy(x = .34f, y = .82f, size = 100), draft.overlayOn(committed)[Gauge.RAM])
+        draft.configure(original.copy(size = 100))
+        assertEquals(original.copy(x = 0f, y = .82f, size = 100), draft.overlayOn(committed)[Gauge.RAM])
         draft.move(.73f, .68f)
         assertEquals(1f, draft.badge.x)
         draft.reset()
@@ -104,16 +107,26 @@ class MonitorModelTest {
     }
 
     @Test fun positionShortcutsKeepOtherAxisAndSurviveStaleStyle() {
-        val start = Badge.defaultFor(Gauge.RAM).copy(pass = true, dock = true)
+        val start = Badge.defaultFor(Gauge.RAM).copy(pass = true)
         val draft = BadgeDraft(Gauge.RAM, start, true)
-        draft.place(left = .5f)
+        draft.place(left = 1f)
         assertEquals(start.y, draft.badge.y)
         draft.place(top = .85f)
         draft.configure(start.copy(size = 64))
-        assertEquals(start.copy(x = .5f, y = .85f, size = 64), draft.badge)
+        assertEquals(start.copy(x = 1f, y = .85f, size = 64), draft.badge)
         draft.place(top = 1.2f)
         assertEquals(1f, draft.badge.y)
         draft.place(left = 1f)
         assertEquals(draft.badge, Badge.decode(Gauge.RAM, draft.badge.encode()))
+    }
+
+    @Test fun dockingRespectsMotionAndScalesWithDistanceInDp() {
+        assertEquals(0L, dockDuration(500, 2f, false))
+        assertEquals(0L, dockDuration(2, 2f, true))
+        assertEquals(dockDuration(80, 1f, true), dockDuration(240, 3f, true))
+        assertTrue(dockDuration(40, 2f, true) < dockDuration(400, 2f, true))
+        assertEquals(800L, dockDuration(4000, 1f, true))
+        assertEquals(800L, dockDuration(420, 3f, true))
+        assertEquals(560L, dockDuration(105, 3f, true))
     }
 }

@@ -28,6 +28,7 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
     private var downY = 0f
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private var dragging = false
+    var holdDock: ((Boolean) -> Unit)? = null
     var cancelMove: (() -> Unit)? = null
     var move: ((Float, Float, Boolean) -> Unit)? = null
     val badgeHeight get() = (badge.size * resources.displayMetrics.density).roundToInt()
@@ -125,6 +126,7 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
         val drag = move ?: return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                holdDock?.invoke(true)
                 dragging = false
                 downX = event.rawX
                 downY = event.rawY
@@ -132,14 +134,17 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
                 val dx = event.rawX - downX
                 val dy = event.rawY - downY
-                if (!dragging && max(abs(dx), abs(dy)) <= touchSlop) return true
+                if (!dragging && max(abs(dx), abs(dy)) <= touchSlop) {
+                    if (event.actionMasked == MotionEvent.ACTION_UP) holdDock?.invoke(false)
+                    return true
+                }
                 dragging = event.actionMasked != MotionEvent.ACTION_UP
                 drag(dx, dy, !dragging)
                 downX = event.rawX
                 downY = event.rawY
             }
             MotionEvent.ACTION_CANCEL -> {
-                if (dragging) cancelMove?.invoke()
+                if (dragging) cancelMove?.invoke() else holdDock?.invoke(false)
                 dragging = false
             }
             else -> return false

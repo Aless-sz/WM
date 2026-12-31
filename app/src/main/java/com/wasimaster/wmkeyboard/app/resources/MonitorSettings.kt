@@ -244,9 +244,9 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
                     config = config.copy(interval = it)
                 }
                 Text("Posición", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                Note("Ajusta la burbuja incluso con los toques desactivados. Cancelar recupera su posición inicial.")
+                Note("Al soltarla se desliza al borde más cercano. Estos controles también funcionan si dejas pasar los toques.")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for ((label, x) in listOf("Izquierda" to 0f, "Centro" to .5f, "Derecha" to 1f)) {
+                    for ((label, x) in listOf("Izquierda" to 0f, "Derecha" to 1f)) {
                         OutlinedButton(onClick = {
                             draft.place(left = x)
                             config = draft.badge
@@ -263,7 +263,6 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
                         }) { Text(label) }
                     }
                 }
-                Toggle("Anclar al borde al soltar", config.dock) { config = config.copy(dock = it) }
                 Toggle("Dejar pasar los toques", config.pass) { config = config.copy(pass = it) }
                 if (config.pass) Note("Se bloquea el arrastre. Android puede reducir la opacidad o impedir los toques si hay otras superposiciones.")
                 if (Build.VERSION.SDK_INT >= 30) {
