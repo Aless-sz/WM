@@ -50,6 +50,47 @@ class MediaEqPanelTest {
         MediaEqState.favorite.value = null
     }
 
+    @Test fun compactKeyboardKeepsMultiplePresetsAndConfirmsDuplicateNames() {
+        val context = RuntimeEnvironment.getApplication()
+        val store = NamedEqPresets.open(context)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.size(285.dp, 229.dp)) {
+                    MediaEqKeyboard(Color.Blue, Color.Black, Color.White, false, false)
+                }
+            }
+        }
+        fun tap(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        fun write(key: String) {
+            tap("Guardar preset")
+            tap(key)
+            tap("o")
+        }
+        write("D")
+        compose.onNodeWithText("Do").assertExists()
+        compose.onNodeWithText("Guardar").assertIsEnabled()
+        tap("Guardar")
+        compose.runOnIdle { assertEquals("Do", store.snapshot.value.selectedName) }
+        tap("Graves")
+        write("S")
+        tap("Guardar")
+        val previous = store.snapshot.value
+        assertEquals(listOf("Do", "So"), previous.presets.map { it.name })
+        tap("Suave")
+        write("D")
+        tap("Reemplazar")
+        tap("Volver")
+        assertEquals(previous, store.snapshot.value)
+        tap("Reemplazar")
+        tap("Reemplazar")
+        assertEquals("Do", store.snapshot.value.selectedName)
+        assertEquals(previous.presets[1], store.snapshot.value.presets[1])
+        assertEquals(MediaEqState.bands.value, store.snapshot.value.presets.first().bands)
+        assertTrue(!store.replaceConfirmed(previous.presets.first(), MediaEqProfile.flat))
+        tap("♪ So")
+        assertEquals(previous.presets[1].bands, MediaEqState.bands.value)
+    }
+
     @Test fun gainGesturePublishesLiveAndCommitsOnceEvenIfThePanelCloses() {
         var saves = 0
         val gesture = EqGainGesture(160, true) { saves++ }
@@ -97,9 +138,14 @@ class MediaEqPanelTest {
             graph.value = false
         }
         tap("Guardar preset")
+        compose.onNodeWithText("Guardar").assertIsNotEnabled()
+        tap("L")
+        tap("u")
+        tap("z")
+        tap("Guardar")
         tap("Suave")
-        tap("Mi sonido")
-        compose.runOnIdle { assertEquals(MediaEqState.favorite.value, MediaEqState.bands.value) }
+        tap("♪ Luz")
+        compose.runOnIdle { assertEquals(1, MediaEqState.bands.value.single { it.hz == 500 }.db) }
         tap("500 Hz")
         tap("Quitar")
         compose.runOnIdle { assertEquals(3, MediaEqState.bands.value.size) }

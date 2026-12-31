@@ -1,10 +1,13 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -49,7 +52,7 @@ internal fun EqPreferences(bands: List<MediaEqBand>) {
     Text(stringResource(R.string.wm_eq_compare_detail), style = caption)
 
     Text(stringResource(R.string.wm_eq_max_bands), spacing, style = heading)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (n in MediaEqLimits.bandChoices) {
             FilterChip(
                 selected = n == limits.maxBands,
@@ -60,7 +63,7 @@ internal fun EqPreferences(bands: List<MediaEqBand>) {
         }
     }
     Text(stringResource(R.string.wm_eq_max_db), spacing, style = heading)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (db in MediaEqLimits.gainChoices) {
             FilterChip(
                 selected = db == limits.maxDb,
@@ -90,6 +93,48 @@ internal fun EqPreferences(bands: List<MediaEqBand>) {
         steps = 19,
         modifier = Modifier.semantics { contentDescription = preampLabel },
     )
+    if (preamp != 0f) {
+        TextButton(onClick = {
+            MediaEqOptions.previewPreamp(0f)
+            MediaEqOptions.savePreamp(context)
+            pending = false
+        }) { Text(stringResource(R.string.wm_eq_preamp_zero)) }
+    }
     val compensation = MediaEqProfile.normalizedHeadroom(bands).toInt()
     Text(stringResource(R.string.wm_eq_headroom, compensation, compensation + preamp.toInt()), style = caption)
+}
+
+@Composable
+internal fun EqRouteSettings() {
+    val context = LocalContext.current
+    val route by MediaEqOptions.route.collectAsState()
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        color = colors.primary.copy(alpha = .08f),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(stringResource(R.string.wm_eq_route), style = MaterialTheme.typography.titleSmall, color = colors.primary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (choice in EqRoute.entries) {
+                    val label = when (choice) {
+                        EqRoute.AUTO -> R.string.wm_eq_auto
+                        EqRoute.SESSION -> R.string.wm_eq_direct
+                        EqRoute.GLOBAL -> R.string.wm_eq_mix
+                    }
+                    FilterChip(
+                        selected = route == choice,
+                        onClick = { MediaEqOptions.selectRoute(context, choice) },
+                        label = { Text(stringResource(label)) },
+                    )
+                }
+            }
+            Text(stringResource(when (route) {
+                EqRoute.AUTO -> R.string.wm_eq_route_auto
+                EqRoute.SESSION -> R.string.wm_eq_route_direct
+                EqRoute.GLOBAL -> R.string.wm_eq_route_mix
+            }), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+    }
 }

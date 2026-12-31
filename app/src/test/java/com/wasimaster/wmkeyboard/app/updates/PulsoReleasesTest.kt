@@ -22,6 +22,15 @@ class PulsoReleasesTest {
 
     private fun choose(vararg releases: GithubRelease) = PulsoReleases.choose(releases.toList(), 550, arm, false)
 
+    @Test fun pulso562Updates561OnlyOnArm64() {
+        val releases = listOf(release(561), release(562))
+        val next = checkNotNull(PulsoReleases.choose(releases, 561, arm, false))
+        assertEquals("WM-Keyboard-EQ-562-arm64.apk", next.assetName)
+        assertTrue(PulsoReleases.accepts(next, 561, arm))
+        assertFalse(PulsoReleases.accepts(next, 562, arm))
+        assertNull(PulsoReleases.choose(releases, 561, listOf("x86_64"), false))
+    }
+
     @Test fun consecutiveArm64ReleaseIsOfferedOnlyOnce() {
         val releases = listOf(release(560), release(561))
         val next = checkNotNull(PulsoReleases.choose(releases, 560, arm, false))

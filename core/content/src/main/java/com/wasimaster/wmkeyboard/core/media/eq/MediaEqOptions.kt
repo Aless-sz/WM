@@ -9,6 +9,8 @@ import kotlin.math.roundToInt
 /** Shared by Settings, the IME and its floating hosts. Mutations run on the UI thread. */
 object MediaEqOptions {
     private var loaded: SharedPreferences? = null
+    private val _route = MutableStateFlow(EqRoute.AUTO)
+    internal val route = _route.asStateFlow()
     private val _limits = MutableStateFlow(MediaEqLimits())
     private val _graph = MutableStateFlow(false)
     private val _preamp = MutableStateFlow(0f)
@@ -27,10 +29,19 @@ object MediaEqOptions {
         val count = prefs.getInt("max_bands", 8).takeIf { it in MediaEqLimits.bandChoices } ?: 8
         val gain = prefs.getInt("max_db", 6).takeIf { it in MediaEqLimits.gainChoices } ?: 6
         _limits.value = MediaEqLimits(count, gain).including(MediaEqProfile.decode(prefs.getString("bands", null)))
+        val stored = prefs.getString("audio_route", null)
+        _route.value = EqRoute.entries.firstOrNull { it.name == stored } ?: EqRoute.AUTO
         _graph.value = prefs.getBoolean("graph", false)
         _preamp.value = prefs.getInt("preamp", 0).coerceIn(-20, 0).toFloat()
         _inB.value = prefs.getBoolean("comparison_b", false)
         loaded = prefs
+    }
+
+    internal fun selectRoute(context: Context, route: EqRoute) {
+        load(context)
+        if (_route.value == route) return
+        _route.value = route
+        prefs(context).edit().putString("audio_route", route.name).apply()
     }
 
     fun showGraph(context: Context, graph: Boolean) {

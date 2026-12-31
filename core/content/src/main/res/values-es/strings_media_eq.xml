@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="wm_eq_title">Ecualizador multimedia</string>
-    <string name="wm_eq_notification">EQ encendido · sesión multimedia o mezcla global según el dispositivo</string>
+    <string name="wm_eq_notification">EQ encendido</string>
     <string name="wm_eq_android">Requiere Android 9 o posterior.</string>
     <string name="wm_eq_off">Ecualizador desactivado.</string>
     <string name="wm_eq_starting">Iniciando el ecualizador…</string>
@@ -74,9 +74,9 @@
     <string name="wm_eq_preamp">Preamplificación</string>
     <string name="wm_eq_headroom">Compensación automática de %1$d dB · Entrada total de %2$d dB. Reduce más la entrada si escuchas distorsión.</string>
     <string name="wm_eq_help">Cómo usar %1$s</string>
-    <string name="wm_eq_guide_bands">Desliza hacia arriba o abajo para ajustar la ganancia. Toca una frecuencia para escribir el valor exacto o quitar una banda adicional.</string>
-    <string name="wm_eq_guide_graph">Arrastra el punto a los lados para cambiar la frecuencia y hacia arriba o abajo para cambiar la ganancia. Toca el valor seleccionado para hacer ajustes precisos. La curva representa tus ajustes, no una medición.</string>
-    <string name="wm_eq_guide_audio">La frecuencia (Hz) marca el límite superior de cada banda, de graves a agudos. La ganancia (dB) refuerza o atenúa una banda. La preamplificación baja el nivel de entrada. WM compensa automáticamente el mayor realce para reducir la distorsión. El factor Q indica qué tan ancho es un filtro. Este motor no permite regularlo por separado. WM da prioridad a la sesión del reproductor. Si no puede usarla, solicita el EQ global. Android puede omitir el efecto en algunas salidas o aplicarlo también a otros sonidos.</string>
+    <string name="wm_eq_guide_bands">Desliza arriba o abajo para cambiar la ganancia. En el editor, toca la frecuencia para editarla o quitar una banda adicional.</string>
+    <string name="wm_eq_guide_graph">Mueve el punto a los lados para cambiar la frecuencia y en vertical para ajustar la ganancia. La curva ilustra los ajustes.</string>
+    <string name="wm_eq_guide_audio">Los Hz marcan el límite superior de cada banda. La ganancia (dB) la refuerza o atenúa. WM descuenta el mayor realce de la entrada. La preamplificación permite bajarla más. El factor Q regula el ancho del filtro en otros motores y aquí no se puede ajustar.</string>
     <string name="wm_eq_guide_walk">Ejemplo sin audio · 500 Hz a 0 dB → %1$d Hz a +2 dB</string>
     <string name="wm_eq_replay">Repetir</string>
     <string name="wm_eq_ok">Aceptar</string>
@@ -86,4 +86,28 @@
     <string name="wm_eq_import_ok">Se agregaron %1$d presets. Los anteriores se conservaron.</string>
     <string name="wm_eq_file_error">No se pudo leer o escribir el archivo. Usa un archivo de presets de WM EQ.</string>
     <string name="wm_eq_import_conflict">La biblioteca está llena o hay un nombre en conflicto. No se agregó ningún preset.</string>
+    <string name="wm_eq_route">Modo de audio</string>
+    <string name="wm_eq_auto">Auto</string>
+    <string name="wm_eq_direct">Sesión</string>
+    <string name="wm_eq_mix">Global</string>
+    <string name="wm_eq_route_auto">Prioriza la sesión del reproductor. Si falta, intenta usar la mezcla global.</string>
+    <string name="wm_eq_route_direct">Solo usa sesiones compatibles del reproductor. Deja los demás sonidos sin cambios.</string>
+    <string name="wm_eq_route_mix">Intenta ajustar toda la mezcla, incluidos otros sonidos. Si hace falta, aproxima la curva con bandas fijas de Android. Algunas salidas omiten ambos efectos.</string>
+    <string name="wm_eq_fixed">Global solicitado · curva aproximada con bandas fijas</string>
+    <string name="wm_eq_global_failed">Global no disponible · prueba Auto</string>
+    <string name="wm_eq_usage">%1$d de %2$d bandas · ±%3$d dB</string>
+    <string name="wm_eq_preamp_zero">Volver a 0 dB</string>
+    <string name="wm_eq_demo">Ejemplo sin audio · arrastra para probar</string>
+    <string name="wm_eq_demo_graph">Probar gráfico</string>
+    <string name="wm_eq_demo_bands">Probar bandas</string>
+    <string name="wm_eq_demo_control">Zona de práctica</string>
+    <string name="wm_eq_learn">¿Cómo funciona?</string>
+    <string name="wm_eq_space">Espacio</string>
+    <string name="wm_eq_shift">Cambiar mayúsculas</string>
+    <string name="wm_eq_backspace">Borrar letra</string>
+    <string name="wm_eq_store">Guardar</string>
+    <string name="wm_eq_replace">Reemplazar</string>
+    <string name="wm_eq_stale">El preset cambió. Vuelve a intentarlo.</string>
+    <string name="wm_eq_preset_usage">%1$d de %2$d guardados</string>
+    <string name="wm_eq_in_use">Ya existe «%1$s»</string>
 </resources>

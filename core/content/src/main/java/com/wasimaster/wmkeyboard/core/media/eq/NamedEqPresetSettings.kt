@@ -47,6 +47,8 @@ internal fun NamedEqPresetSettings(
     var pendingUpdate by remember { mutableStateOf<NamedEqPreset?>(null) }
 
     Text(stringResource(R.string.wm_eq_named_presets), color = textColor, style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.wm_eq_preset_usage, library.presets.size, NamedEqPresets.MAX_PRESETS),
+        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
     if (selected != null) {
         Text(stringResource(R.string.wm_eq_named_selected, selected.name), color = textColor)
     }

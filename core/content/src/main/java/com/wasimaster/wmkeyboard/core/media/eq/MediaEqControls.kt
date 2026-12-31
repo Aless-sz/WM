@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -115,6 +116,7 @@ fun MediaEqControls(
             )
             EqPower(accent)
         }
+        if (advanced) EqRouteSettings()
         if (!advanced) {
             TextButton(onClick = openSettings) { Text(stringResource(R.string.wm_eq_settings), color = accent) }
         }
@@ -168,8 +170,11 @@ fun MediaEqControls(
             }
         } else {
             SettingsBandEditor(bands, textColor, accent, helpIcon, reduceMotion) { MediaEqState.update(context, it) }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp))
             NamedEqPresetSettings(bands, textColor, presetFiles)
+            HorizontalDivider(Modifier.padding(top = 10.dp))
             EqPreferences(bands)
+            HorizontalDivider(Modifier.padding(vertical = 10.dp))
             MediaEqDiagnosticsView()
         }
     }
@@ -222,8 +227,12 @@ private fun SettingsBandEditor(
         }
     }
     if (!hasRoom) Text(MediaEqProfile.InvalidBand.FULL.message(limits), color = textColor)
-    TextButton(enabled = hasRoom, onClick = { editSpec = null; adding = true }) {
-        Text(stringResource(R.string.wm_eq_add), color = if (hasRoom) accent else textColor.copy(alpha = .42f))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.wm_eq_usage, bands.size, limits.maxBands, limits.maxDb),
+            Modifier.weight(1f), color = textColor, style = MaterialTheme.typography.labelMedium)
+        TextButton(enabled = hasRoom, onClick = { editSpec = null; adding = true }) {
+            Text(stringResource(R.string.wm_eq_add), color = if (hasRoom) accent else textColor.copy(alpha = .42f))
+        }
     }
     if (adding || editing != null) {
         EqBandEditor(editing, bands, textColor, dismiss) commit@{ replacement ->
@@ -337,6 +346,8 @@ internal fun MediaEqStatus.label(): Int = when (this) {
     MediaEqStatus.STARTING -> R.string.wm_eq_starting
     MediaEqStatus.WAITING -> R.string.wm_eq_waiting
     MediaEqStatus.ATTACHED -> R.string.wm_eq_attached
+    MediaEqStatus.GLOBAL_FIXED -> R.string.wm_eq_fixed
+    MediaEqStatus.GLOBAL_FAILED -> R.string.wm_eq_global_failed
     MediaEqStatus.GLOBAL_REQUESTED -> R.string.wm_eq_global
     MediaEqStatus.EFFECT_UNAVAILABLE -> R.string.wm_eq_unavailable
     MediaEqStatus.START_FAILED -> R.string.wm_eq_start_failed

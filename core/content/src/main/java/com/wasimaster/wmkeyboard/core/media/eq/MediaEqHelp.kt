@@ -6,6 +6,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,7 +38,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -55,29 +56,25 @@ internal fun EqHelpButton(graph: Boolean, icon: ImageVector?, reduceMotion: Bool
     }
     if (!visible) return
     val still = reduceMotion || (Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled())
+    var mode by remember { mutableStateOf(graph) }
     var replay by remember { mutableStateOf(0) }
+    var explain by remember { mutableStateOf(false) }
     val dismiss = { visible = false }
+    val modeLabel = stringResource(if (mode) R.string.wm_eq_graph else R.string.wm_eq_bands)
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text(title) },
+        title = { Text(stringResource(R.string.wm_eq_help, modeLabel)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (still) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        EqExample(graph, 0f, Modifier.weight(1f))
-                        EqExample(graph, 1f, Modifier.weight(1f))
-                    }
-                } else {
-                    val progress = remember { Animatable(0f) }
-                    LaunchedEffect(graph, replay) {
-                        progress.snapTo(0f)
-                        progress.animateTo(1f, tween(durationMillis = 1500, delayMillis = 320, easing = FastOutSlowInEasing))
-                    }
-                    EqExample(graph, progress.value, Modifier.fillMaxWidth())
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.wm_eq_demo), color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge)
+                EqExample(mode, still, replay)
+                Text(stringResource(if (mode) R.string.wm_eq_guide_graph else R.string.wm_eq_guide_bands))
+                TextButton(onClick = { mode = !mode }) {
+                    Text(stringResource(if (mode) R.string.wm_eq_demo_bands else R.string.wm_eq_demo_graph))
                 }
-                Text(stringResource(R.string.wm_eq_guide_walk, if (graph) 850 else 500), style = MaterialTheme.typography.labelMedium)
-                Text(stringResource(if (graph) R.string.wm_eq_guide_graph else R.string.wm_eq_guide_bands))
-                Text(stringResource(R.string.wm_eq_guide_audio))
+                TextButton(onClick = { explain = !explain }) { Text(stringResource(R.string.wm_eq_learn)) }
+                if (explain) Text(stringResource(R.string.wm_eq_guide_audio))
             }
         },
         confirmButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.wm_eq_ok)) } },
@@ -87,26 +84,46 @@ internal fun EqHelpButton(graph: Boolean, icon: ImageVector?, reduceMotion: Bool
     )
 }
 
-/** Stateless illustration only. No control, audio service or persisted profile is mounted. */
+/** Local normalized coordinates. Never mount a real gain gesture or write a preset. */
 @Composable
-private fun EqExample(graph: Boolean, progress: Float, modifier: Modifier) {
+private fun EqExample(graph: Boolean, still: Boolean, replay: Int) {
+    var manual by remember(graph, replay) { mutableStateOf<Offset?>(null) }
+    val animation = remember(graph, replay) { Animatable(if (still) 1f else 0f) }
+    val interacting = manual != null
+    LaunchedEffect(animation, interacting, still) {
+        if (!interacting && !still) animation.animateTo(1f,
+            tween(durationMillis = 1500, delayMillis = 320, easing = FastOutSlowInEasing))
+    }
+    val progress = if (still) 1f else animation.value
+    val description = stringResource(R.string.wm_eq_demo_control)
     val accent = MaterialTheme.colorScheme.primary
     val paper = MaterialTheme.colorScheme.surfaceContainerHighest
     val line = MaterialTheme.colorScheme.onSurface.copy(alpha = .18f)
-    val hz = if (graph) MediaEqProfile.frequency(
+    val hz = if (graph) manual?.let { MediaEqProfile.frequency(it.x) } ?: MediaEqProfile.frequency(
         MediaEqProfile.position(500) + (MediaEqProfile.position(850) - MediaEqProfile.position(500)) * progress,
     ) else 500
+    val gain = manual?.y ?: (progress / 3f)
     Column(
-        modifier.background(paper, RoundedCornerShape(16.dp)).clearAndSetSemantics { },
+        Modifier.fillMaxWidth().background(paper, RoundedCornerShape(16.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val curve = remember { Path() }
-        Canvas(Modifier.fillMaxWidth().height(112.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(144.dp)
+            .semantics { contentDescription = description }
+            .pointerInput(graph, replay) {
+                val margin = 18.dp.toPx()
+                detectDragGestures { change, _ ->
+                    change.consume()
+                    val x = (change.position.x - margin) / (size.width - 2 * margin).coerceAtLeast(1f)
+                    val y = (size.height / 2f - change.position.y) / (size.height / 2f - margin).coerceAtLeast(1f)
+                    manual = Offset(x.coerceIn(0f, 1f), y.coerceIn(-1f, 1f))
+                }
+            }) {
             val m = 18.dp.toPx()
             val mid = center.y
             val h = (mid - m).coerceAtLeast(1f)
             val w = (size.width - 2 * m).coerceAtLeast(1f)
-            val point = Offset(if (graph) m + w * MediaEqProfile.position(hz) else center.x, mid - h * progress / 3f)
+            val point = Offset(if (graph) m + w * MediaEqProfile.position(hz) else center.x, mid - h * gain)
             if (graph) {
                 for (i in 0..4) {
                     val x = m + i * w / 4
@@ -133,6 +150,6 @@ private fun EqExample(graph: Boolean, progress: Float, modifier: Modifier) {
             drawCircle(accent.copy(alpha = .22f), 15.dp.toPx(), point)
             drawCircle(accent.copy(alpha = .75f), 15.dp.toPx(), point, style = Stroke(1.dp.toPx()))
         }
-        Text("$hz Hz · ${(progress * 2).roundToInt()} dB", style = MaterialTheme.typography.labelMedium)
+        Text("$hz Hz · ${(gain * 6).roundToInt()} dB", style = MaterialTheme.typography.titleSmall, color = accent)
     }
 }

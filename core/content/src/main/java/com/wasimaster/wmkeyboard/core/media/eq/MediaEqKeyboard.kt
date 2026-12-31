@@ -58,7 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wasimaster.wmkeyboard.content.R
 
-private data class Editor(val original: MediaEqBand?)
+private data class Editor(val original: MediaEqBand?, val saving: List<MediaEqBand>? = null)
 
 @Composable
 fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, graph: Boolean) {
@@ -86,7 +86,9 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
         modifier = Modifier.fillMaxSize(),
         label = "eqBandEditor",
     ) { edit ->
-        if (edit != null) {
+        if (edit?.saving != null) {
+            PresetPad(library, edit.saving, accent, ink, surface) { editor = null }
+        } else if (edit != null) {
             BandPad(edit.original, bands, accent, ink, surface, onCancel = { editor = null }) commit@{ band ->
                 val current = MediaEqState.bands.value
                 if (edit.original != null && edit.original !in current) return@commit
@@ -117,6 +119,11 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                     )
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        savedPresets.selected?.let { entry ->
+                            PadKey("♪ " + entry.name, if (entry.bands == bands) accent else ink, surface) {
+                                library.select(entry.name)?.let { update(it.bands) }
+                            }
+                        }
                         for (preset in MediaEqPreset.entries) {
                             val name = when (preset) {
                                 MediaEqPreset.FLAT -> R.string.wm_eq_flat
@@ -132,15 +139,19 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                         if (bands.size < limits.maxBands) {
                             PadKey("+ " + stringResource(R.string.wm_eq_insert), accent, surface) { editor = Editor(null) }
                         }
-                        favorite?.let { saved ->
+                        PadKey(stringResource(R.string.wm_eq_save_preset), accent, surface) {
+                            editor = Editor(null, MediaEqState.bands.value)
+                        }
+                        favorite?.takeUnless { old ->
+                            savedPresets.presets.any { it.name == legacyName && it.bands == old }
+                        }?.let { saved ->
                             PadKey(stringResource(R.string.wm_eq_mine), accent, surface) { update(saved) }
                         }
-                        PadKey(stringResource(if (favorite == bands) R.string.wm_eq_saved else R.string.wm_eq_save_preset),
-                            ink, surface, enabled = favorite != bands) { MediaEqState.savePreset(context) }
                         PadKey(if (inB) "B → A" else "A → B", accent, surface) {
                             MediaEqOptions.compare(context, !inB)
                         }
                         for (entry in savedPresets.presets) {
+                            if (entry.name == savedPresets.selectedName) continue
                             PadKey("♪ " + entry.name, if (entry.bands == bands) accent else ink, surface) {
                                 library.select(entry.name)?.let { update(it.bands) }
                             }
@@ -273,5 +284,97 @@ internal fun PadKey(
         contentAlignment = Alignment.Center,
     ) {
         Text(title, color = if (enabled) ink else ink.copy(alpha = .45f), fontSize = if (compact) 12.sp else 13.sp, lineHeight = 17.sp)
+    }
+}
+
+/** Local entry also works inside a non-focusable overlay. Never send keys to the host IME client. */
+@Composable
+private fun PresetPad(
+    library: NamedEqPresets, curve: List<MediaEqBand>, accent: Color, ink: Color,
+    surface: Color, close: () -> Unit,
+) {
+    val snapshot by library.snapshot.collectAsState()
+    var name by remember { mutableStateOf("") }
+    var caps by remember { mutableStateOf(true) }
+    var symbols by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<NamedEqPreset?>(null) }
+    var stale by remember { mutableStateOf(false) }
+    val invalid = NamedEqPresets.validateName(name, snapshot.presets)
+    val duplicate = NamedEqPresets.matching(name, snapshot.presets)
+    val expected = pending
+    fun append(value: String) {
+        if (name.length < NamedEqPresets.MAX_NAME) {
+            name += value
+            caps = false
+            stale = false
+        }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        if (expected != null) {
+            Text(stringResource(R.string.wm_eq_named_confirm, expected.name), color = ink)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PadKey(stringResource(R.string.wm_eq_back), ink, surface) { pending = null }
+                PadKey(stringResource(R.string.wm_eq_replace), accent, surface) {
+                    if (library.replaceConfirmed(expected, curve)) close()
+                    else {
+                        pending = null
+                        stale = true
+                    }
+                }
+            }
+            return@Column
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                name.ifEmpty { stringResource(R.string.wm_eq_named_name) },
+                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                color = if (name.isEmpty()) ink.copy(alpha = .72f) else ink, fontSize = 16.sp,
+            )
+            val del = stringResource(R.string.wm_eq_backspace)
+            PadKey("⌫", ink, surface, Modifier.semantics { contentDescription = del }, enabled = name.isNotEmpty()) {
+                name = name.dropLast(1)
+                stale = false
+            }
+            PadKey(stringResource(if (duplicate == null) R.string.wm_eq_store else R.string.wm_eq_replace),
+                surface, accent, Modifier.padding(start = 5.dp), enabled = invalid == null || duplicate != null, compact = true) {
+                if (duplicate != null) pending = duplicate
+                else if (library.saveNew(name, curve)) close()
+                else stale = true
+            }
+        }
+        Text(
+            when {
+                stale -> stringResource(R.string.wm_eq_stale)
+                invalid == NamedEqPresets.InvalidName.FULL ->
+                    stringResource(R.string.wm_eq_named_full, NamedEqPresets.MAX_PRESETS)
+                duplicate != null -> stringResource(R.string.wm_eq_in_use, duplicate.name)
+                else -> stringResource(R.string.wm_eq_preset_usage, snapshot.presets.size, NamedEqPresets.MAX_PRESETS) +
+                    "   ·   " + name.length + "/" + NamedEqPresets.MAX_NAME
+            }, color = accent, fontSize = 12.sp, lineHeight = 15.sp,
+        )
+        val rows = if (symbols) listOf("1234567890", "áéíóúü-_.", "+&()/!?#")
+            else listOf("qwertyuiop", "asdfghjklñ", "zxcvbnm")
+        for ((index, row) in rows.withIndex()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (index == 2) {
+                    val shift = stringResource(R.string.wm_eq_shift)
+                    PadKey("⇧", if (caps) accent else ink, surface,
+                        Modifier.weight(1.5f).semantics { contentDescription = shift }, compact = true) { caps = !caps }
+                }
+                for (letter in row) {
+                    val key = if (caps) letter.uppercase() else letter.toString()
+                    PadKey(key, ink, surface, Modifier.weight(1f), compact = true) { append(key) }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            PadKey(if (symbols) "ABC" else "123", accent, surface, Modifier.weight(1f), compact = true) { symbols = !symbols }
+            PadKey(stringResource(R.string.wm_eq_space), ink, surface, Modifier.weight(2.5f), compact = true) { append(" ") }
+            PadKey(stringResource(R.string.wm_eq_back), ink, surface, Modifier.weight(1.3f), compact = true, onClick = close)
+        }
     }
 }

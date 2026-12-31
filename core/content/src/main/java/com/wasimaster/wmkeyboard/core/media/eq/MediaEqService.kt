@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import android.os.Build
 import android.os.IBinder
 import androidx.annotation.RequiresApi
@@ -23,7 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
-enum class MediaEqStatus { OFF, STARTING, WAITING, ATTACHED, GLOBAL_REQUESTED, EFFECT_UNAVAILABLE, START_FAILED }
+enum class MediaEqStatus { OFF, STARTING, WAITING, ATTACHED, GLOBAL_REQUESTED, GLOBAL_FIXED, GLOBAL_FAILED, EFFECT_UNAVAILABLE, START_FAILED }
 
 object MediaEqState {
     private val _status = MutableStateFlow(MediaEqStatus.OFF)
@@ -107,7 +108,7 @@ class MediaEqService : Service() {
         routeGeneration++
         sync()
     } }
-    private val pump = EqPump(MediaEqEngine(::NativeEqEffect)) { result ->
+    private val pump = EqPump(MediaEqEngine(create = ::NativeEqEffect)) { result ->
         scope.launch {
             if (registered && MediaEqState.running) {
                 MediaEqState.connected(result.attachedCount)
@@ -119,7 +120,7 @@ class MediaEqService : Service() {
     private fun sync() {
         val current = sessions ?: return
         if (registered && MediaEqState.running) {
-            pump.submit(EqRequest(current, MediaEqState.bands.value, MediaEqOptions.preamp.value, routeGeneration))
+            pump.submit(EqRequest(current, MediaEqState.bands.value, MediaEqOptions.preamp.value, routeGeneration, MediaEqOptions.route.value))
         }
     }
 
@@ -134,18 +135,28 @@ class MediaEqService : Service() {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.wm_eq_title), NotificationManager.IMPORTANCE_LOW))
             val stop = PendingIntent.getService(this, 0, Intent(this, MediaEqService::class.java).setAction(STOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            startForeground(8301, Notification.Builder(this, CHANNEL)
+            val notification = Notification.Builder(this, CHANNEL)
+                .setOnlyAlertOnce(true)
                 .setSmallIcon(android.R.drawable.ic_media_play)
                 .setContentTitle(getString(R.string.wm_eq_title))
                 .setContentText(getString(R.string.wm_eq_notification))
                 .setOngoing(true)
                 .addAction(Notification.Action.Builder(null, getString(R.string.wm_eq_stop), stop).build())
-                .build())
+            startForeground(8301, notification.build())
             MediaEqState.load(this)
             check(MediaEqReceiver.listen(this))
             registered = true
             EqTrace.event(EqTrace.Event.START)
             MediaEqState.report(MediaEqStatus.WAITING)
+            scope.launch {
+                combine(MediaEqState.status, MediaEqState.playing) { status, playing -> status.panelLabel(playing) }
+                    .distinctUntilChanged()
+                    .collect { label ->
+                        if (registered && MediaEqState.running) runCatching {
+                            nm.notify(8301, notification.setContentText(getString(label)).build())
+                        }
+                    }
+            }
             MediaEqReceiver.sessions.start(targets)
             MediaEqState.refresh = playback::refresh
             playback.start()
@@ -155,7 +166,7 @@ class MediaEqService : Service() {
                 targets.ready()
             }
             scope.launch {
-                combine(MediaEqState.bands, MediaEqOptions.preamp) { _, _ -> Unit }
+                combine(MediaEqState.bands, MediaEqOptions.preamp, MediaEqOptions.route) { _, _, _ -> Unit }
                     .collect { sync() }
             }
         } catch (_: RuntimeException) {

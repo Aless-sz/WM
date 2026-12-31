@@ -5,7 +5,7 @@
     <string name="wm_eq_pulso_lab_name" translatable="false">WM EQ Pulso Lab</string>
     <string name="wm_eq_short" translatable="false">EQ</string>
     <string name="wm_eq_title">Media equalizer</string>
-    <string name="wm_eq_notification">EQ on · media session or global mix depending on device</string>
+    <string name="wm_eq_notification">EQ on</string>
     <string name="wm_eq_android">Requires Android 9 or later.</string>
     <string name="wm_eq_off">Equalizer off.</string>
     <string name="wm_eq_starting">Starting equalizer…</string>
@@ -78,9 +78,9 @@
     <string name="wm_eq_preamp">Input preamp</string>
     <string name="wm_eq_headroom">Automatic compensation %1$d dB · Total input %2$d dB. Lower the input further if you hear distortion.</string>
     <string name="wm_eq_help">How to use %1$s</string>
-    <string name="wm_eq_guide_bands">Slide up or down to adjust gain. Tap a frequency to enter an exact value. You can remove added bands there.</string>
-    <string name="wm_eq_guide_graph">Drag a point sideways to change frequency and vertically to change gain. Tap the selected reading for precise changes. The curve shows your settings, not a measurement.</string>
-    <string name="wm_eq_guide_audio">Frequency (Hz) marks the upper edge of each band, from bass to treble. Gain (dB) boosts or cuts a band. The preamp lowers the input before processing. Automatic compensation offsets the largest boost to reduce distortion. Q describes the width of a filter. This engine has no independent Q control. WM prioritizes the player session. If unavailable, it requests global EQ. Android may bypass the effect on some outputs or apply it to other sounds as well.</string>
+    <string name="wm_eq_guide_bands">Move up or down to change gain. In the editor, tap a frequency to edit it or remove an extra band.</string>
+    <string name="wm_eq_guide_graph">Move sideways for frequency and vertically for gain. This curve illustrates the settings.</string>
+    <string name="wm_eq_guide_audio">Hz marks the upper edge of a band. Gain (dB) boosts or cuts it. WM reduces input by the largest boost. Use the preamp to lower it further. Q controls filter width on other engines and is unavailable here.</string>
     <string name="wm_eq_guide_walk">Demo only · 500 Hz at 0 dB → %1$d Hz at +2 dB</string>
     <string name="wm_eq_replay">Replay</string>
     <string name="wm_eq_ok">OK</string>
@@ -90,4 +90,28 @@
     <string name="wm_eq_import_ok">Added %1$d presets. Existing presets are unchanged.</string>
     <string name="wm_eq_file_error">Could not read or write the file. Use a WM EQ preset file.</string>
     <string name="wm_eq_import_conflict">The library is full or a name conflicts. No presets were added.</string>
+    <string name="wm_eq_route">Audio mode</string>
+    <string name="wm_eq_auto">Auto</string>
+    <string name="wm_eq_direct">Session</string>
+    <string name="wm_eq_mix">Global</string>
+    <string name="wm_eq_route_auto">Prioritizes a player session. Tries the global mix only if needed.</string>
+    <string name="wm_eq_route_direct">Only compatible player sessions. Other sounds stay unchanged.</string>
+    <string name="wm_eq_route_mix">Tries the entire mix, including other sounds. If needed, approximates your curve with fixed Android bands. Some outputs bypass both effects.</string>
+    <string name="wm_eq_fixed">Global requested · fixed bands, approximate curve</string>
+    <string name="wm_eq_global_failed">Global unavailable · try Auto</string>
+    <string name="wm_eq_usage">%1$d of %2$d bands · ±%3$d dB</string>
+    <string name="wm_eq_preamp_zero">Reset to 0 dB</string>
+    <string name="wm_eq_demo">Silent demo · drag to try it</string>
+    <string name="wm_eq_demo_graph">Try graph</string>
+    <string name="wm_eq_demo_bands">Try bands</string>
+    <string name="wm_eq_demo_control">Practice area</string>
+    <string name="wm_eq_learn">How does it work?</string>
+    <string name="wm_eq_space">Space</string>
+    <string name="wm_eq_shift">Change case</string>
+    <string name="wm_eq_backspace">Delete letter</string>
+    <string name="wm_eq_store">Save</string>
+    <string name="wm_eq_replace">Replace</string>
+    <string name="wm_eq_stale">The preset changed. Try again.</string>
+    <string name="wm_eq_preset_usage">%1$d of %2$d saved</string>
+    <string name="wm_eq_in_use">Already saved as “%1$s”</string>
 </resources>

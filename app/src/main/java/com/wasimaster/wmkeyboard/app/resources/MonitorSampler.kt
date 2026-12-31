@@ -128,9 +128,9 @@ internal class MonitorSampler(private val context: Context) {
                     Gauge.MODELS -> ResidentModels.loaded(context).size.toDouble()
                     Gauge.SERVICES -> SharedResources.services(context).size.toDouble()
                     Gauge.EQ -> when (MediaEqState.status.value) {
-                        MediaEqStatus.GLOBAL_REQUESTED -> -3.0
+                        MediaEqStatus.GLOBAL_REQUESTED, MediaEqStatus.GLOBAL_FIXED -> -3.0
                         MediaEqStatus.OFF -> -1.0
-                        MediaEqStatus.EFFECT_UNAVAILABLE, MediaEqStatus.START_FAILED -> -2.0
+                        MediaEqStatus.GLOBAL_FAILED, MediaEqStatus.EFFECT_UNAVAILABLE, MediaEqStatus.START_FAILED -> -2.0
                         else -> MediaEqState.attachedCount.value.toDouble()
                     }
                 }

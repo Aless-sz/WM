@@ -40,6 +40,34 @@ class MediaEqAdvancedTest {
         MediaEqOptions.setLimits(context, MediaEqLimits())
     }
 
+    @Test fun routeChoiceAndPracticeGesturesDoNotStartAudioOrEditTheProfile() {
+        val status = MediaEqState.status.value
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.verticalScroll(rememberScrollState())) {
+                    MediaEqControls(Color.Blue, Color.Black, advanced = true, reduceMotion = true)
+                }
+            }
+        }
+        for ((label, mode) in listOf("Global" to EqRoute.GLOBAL, "Sesión" to EqRoute.SESSION, "Auto" to EqRoute.AUTO)) {
+            compose.onNodeWithText(label).performScrollTo().performClick()
+            assertEquals(mode.name, prefs.getString("audio_route", null))
+            assertEquals(mode, MediaEqOptions.route.value)
+        }
+        compose.onNodeWithContentDescription("Cómo usar Bandas").performScrollTo().performClick()
+        compose.onNodeWithText("Probar gráfico").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Zona de práctica").performScrollTo().performTouchInput {
+            swipe(center, Offset(width * .8f, height * .8f), 300)
+        }
+        compose.onNodeWithText("Probar bandas").performScrollTo().performClick()
+        compose.onNodeWithText("Aceptar").performClick()
+        compose.runOnIdle {
+            assertEquals(status, MediaEqState.status.value)
+            assertEquals(MediaEqProfile.flat, MediaEqState.bands.value)
+            assertEquals(false, MediaEqOptions.graph.value)
+        }
+    }
+
     @Test fun settingsHelpNeverMutatesTheRealProfileOrStartsAudio() {
         val before = MediaEqState.status.value
         val profile = MediaEqProfile.flat + MediaEqBand(500, -2)

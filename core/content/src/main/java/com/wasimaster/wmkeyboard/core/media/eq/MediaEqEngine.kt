@@ -41,27 +41,68 @@ internal class NativeEqEffect(id: Int, count: Int) : EqEffect {
     }
 }
 
+internal enum class EqRoute { AUTO, SESSION, GLOBAL }
+
 /** The generation distinguishes CLOSE + OPEN reusing an ID from duplicate notifications. */
 internal data class EqRequest(
     val sessions: Map<Int, Long>,
     val bands: List<MediaEqBand>,
     val preamp: Float,
     val routeGeneration: Long = 0L,
+    val route: EqRoute = EqRoute.AUTO,
 )
 
 /** Zero is Android's legacy output mix, never an ID supplied by a player. */
 private const val OUTPUT_MIX = 0
 
-internal data class EqResult(val attachedCount: Int, val global: Boolean = false) {
+internal data class EqResult(
+    val attachedCount: Int,
+    val global: Boolean = false,
+    val fixed: Boolean = false,
+    val route: EqRoute = EqRoute.AUTO,
+) {
     val status: MediaEqStatus get() = when {
         attachedCount > 0 -> MediaEqStatus.ATTACHED
+        fixed -> MediaEqStatus.GLOBAL_FIXED
+        route == EqRoute.SESSION -> MediaEqStatus.WAITING
         global -> MediaEqStatus.GLOBAL_REQUESTED
+        route == EqRoute.GLOBAL -> MediaEqStatus.GLOBAL_FAILED
         else -> MediaEqStatus.EFFECT_UNAVAILABLE
     }
 }
 
 /** Confined to a single worker. Native handles never escape to Compose or the main thread. */
-internal class MediaEqEngine(private val create: (Int, Int) -> EqEffect) {
+internal class MediaEqEngine(
+    private val createFixed: () -> EqEffect = ::FixedMixEffect,
+    private val create: (Int, Int) -> EqEffect,
+) {
+    private var route = EqRoute.AUTO
+    private var fixed: EqEffect? = null
+    private var fixedRejected = false
+
+    private fun releaseFixed() {
+        fixed?.let {
+            runCatching { it.release() }
+            EqTrace.event(EqTrace.Event.GLOBAL_RELEASE)
+        }
+        fixed = null
+    }
+
+    private fun tryFixed(next: EqRequest) {
+        if (fixedRejected) return
+        try {
+            val effect = fixed ?: createFixed().also {
+                fixed = it
+                EqTrace.event(EqTrace.Event.FIXED_CREATE)
+            }
+            effect.apply(next.bands, next.preamp)
+        } catch (_: RuntimeException) {
+            releaseFixed()
+            fixedRejected = true
+            EqTrace.event(EqTrace.Event.FIXED_ERROR)
+        }
+    }
+
     private class Slot(val generation: Long, val count: Int, val effect: EqEffect)
     private val slots = mutableMapOf<Int, Slot>()
     private val rejected = mutableMapOf<Int, Pair<Long, Int>>()
@@ -74,6 +115,8 @@ internal class MediaEqEngine(private val create: (Int, Int) -> EqEffect) {
     }
 
     fun release() {
+        releaseFixed()
+        fixedRejected = false
         slots.keys.toList().forEach(::dispose)
         rejected.clear()
     }
@@ -101,27 +144,38 @@ internal class MediaEqEngine(private val create: (Int, Int) -> EqEffect) {
     }
 
     fun reconcile(next: EqRequest): EqResult {
+        if (route != next.route) {
+            route = next.route
+            releaseFixed()
+            fixedRejected = false
+            rejected.clear()
+        }
         if (routeGeneration != next.routeGeneration) {
+            fixedRejected = false
             routeGeneration = next.routeGeneration
             rejected.clear()
         }
+        val sessions = if (route == EqRoute.GLOBAL) emptyMap() else next.sessions
+        if (route == EqRoute.SESSION) dispose(OUTPUT_MIX)
         val count = next.bands.size
         slots.keys.toList().forEach { id ->
             val slot = slots.getValue(id)
-            if (slot.count != count || (id != OUTPUT_MIX && next.sessions[id] != slot.generation)) dispose(id)
+            if (slot.count != count || (id != OUTPUT_MIX && sessions[id] != slot.generation)) dispose(id)
         }
-        rejected.keys.removeAll { it != OUTPUT_MIX && it !in next.sessions }
-        for ((id, generation) in next.sessions) {
+        rejected.keys.removeAll { it != OUTPUT_MIX && it !in sessions }
+        for ((id, generation) in sessions) {
             if (id > 0) apply(id, generation, next)
         }
         if (slots.isNotEmpty() && OUTPUT_MIX !in slots) {
             rejected.remove(OUTPUT_MIX)
             return EqResult(slots.size)
         }
+        if (route == EqRoute.SESSION) return EqResult(0, route = route)
         // Deprecated on Android. Success only acknowledges a request, never the
         // audible route. Do not count it as an identified music session.
-        apply(OUTPUT_MIX, 0L, next)
-        return EqResult(0, global = OUTPUT_MIX in slots)
+        if (fixed == null) apply(OUTPUT_MIX, 0L, next)
+        if (route == EqRoute.GLOBAL && OUTPUT_MIX !in slots) tryFixed(next)
+        return EqResult(0, global = OUTPUT_MIX in slots || fixed != null, fixed = fixed != null, route = route)
     }
 }
 

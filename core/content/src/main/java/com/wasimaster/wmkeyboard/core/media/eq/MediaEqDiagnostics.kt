@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Opt-in, process-only. Never record metadata, app names, session IDs or raw errors. */
 internal object EqTrace {
-    enum class Event { START, STOP, PLAY, IDLE, CREATE, RELEASE, ERROR, GLOBAL_CREATE, GLOBAL_RELEASE, GLOBAL_ERROR }
+    enum class Event { START, STOP, PLAY, IDLE, CREATE, RELEASE, ERROR, GLOBAL_CREATE, GLOBAL_RELEASE, GLOBAL_ERROR, FIXED_CREATE, FIXED_ERROR }
     private val active = MutableStateFlow(false)
     val enabled = active.asStateFlow()
     private val log = MutableStateFlow(emptyList<String>())

@@ -322,7 +322,7 @@ android {
         // (see abiDigits), set per output in androidComponents below.
         versionCode = baseVersionCode
         versionName = providers.gradleProperty("wmkb.versionName").get() +
-            (if (pulsoCode == 561) "-EQ.2" else "")
+            (if (pulsoCode != null && pulsoCode >= 561) "-EQ.${pulsoCode - 559}" else "")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -59,6 +59,17 @@ internal class NamedEqPresets(private val prefs: SharedPreferences) {
         true
     }
 
+    // Confirm against the exact entry shown by the pad. Do not change selection
+    // merely for typing a duplicate name or cancelling the confirmation.
+    fun replaceConfirmed(expected: NamedEqPreset, bands: List<MediaEqBand>): Boolean = synchronized(WRITE_LOCK) {
+        if (!loaded) return@synchronized false
+        val current = readCurrent()
+        if (expected !in current.presets) return@synchronized false
+        val replacement = expected.copy(bands = MediaEqProfile.normalize(bands))
+        write(current.presets.map { if (it == expected) replacement else it }, expected.name)
+        true
+    }
+
     fun select(name: String?): NamedEqPreset? = synchronized(WRITE_LOCK) {
         if (!loaded) return@synchronized null
         val current = readCurrent()
@@ -130,12 +141,15 @@ internal class NamedEqPresets(private val prefs: SharedPreferences) {
 
         private fun nameKey(raw: String): String = normalizeName(normalizeName(raw).lowercase(Locale.ROOT))
 
+        fun matching(raw: String, presets: List<NamedEqPreset>): NamedEqPreset? =
+            presets.firstOrNull { nameKey(it.name) == nameKey(raw) }
+
         fun validateName(raw: String, presets: List<NamedEqPreset>): InvalidName? {
             val name = normalizeName(raw)
             return when {
                 name.isEmpty() -> InvalidName.EMPTY
                 name.length > MAX_NAME -> InvalidName.TOO_LONG
-                presets.any { nameKey(it.name) == nameKey(name) } -> InvalidName.DUPLICATE
+                matching(name, presets) != null -> InvalidName.DUPLICATE
                 presets.size >= MAX_PRESETS -> InvalidName.FULL
                 else -> null
             }
