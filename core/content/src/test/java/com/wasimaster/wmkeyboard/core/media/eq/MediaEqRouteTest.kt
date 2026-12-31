@@ -16,6 +16,19 @@ class MediaEqRouteTest {
         }
     }
 
+    @Test fun globalWithoutSessionSurvivesPlayerChurnAndOutputChanges() {
+        val engine = MediaEqEngine { id, _ -> handle(id.toString()) }
+        val mix = request.copy(route = EqRoute.GLOBAL, sessions = emptyMap())
+        for (step in 0..30) {
+            val sessions = if (step % 2 == 0) emptyMap() else mapOf(step to 1L)
+            val result = engine.reconcile(mix.copy(sessions = sessions, routeGeneration = step / 10L))
+            assertEquals(0, result.attachedCount)
+            assertEquals(MediaEqStatus.GLOBAL_REQUESTED, result.status)
+        }
+        engine.release()
+        assertEquals(listOf("+0", "-0"), events)
+    }
+
     @Test fun switchesNeverStackOrRestartHealthyPlayer() {
         val engine = MediaEqEngine { id, _ -> handle(id.toString()) }
         engine.reconcile(request)

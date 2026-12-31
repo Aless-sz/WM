@@ -324,6 +324,7 @@ class MediaEqPanelTest {
     }
 
     @Test fun leavingThePanelAndRemovingTheTaskKeepTheServiceUntilExplicitStop() {
+        MediaEqOptions.selectRoute(RuntimeEnvironment.getApplication(), EqRoute.AUTO)
         val controller = Robolectric.buildService(MediaEqService::class.java).create()
         val service = controller.get()
         val intent = android.content.Intent(service, MediaEqService::class.java)

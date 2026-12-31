@@ -35,9 +35,24 @@ internal object EqTrace {
         if (on) start = SystemClock.elapsedRealtime()
     }
 
-    @Synchronized fun event(event: Event) {
+    fun event(event: Event) = append(event.name)
+
+    fun failure(event: Event, creating: Boolean, cause: RuntimeException) {
         if (!active.value) return
-        log.value = log.value.takeLast(63) + "+${SystemClock.elapsedRealtime() - start} ms · ${event.name}"
+        val stage = if (creating) "CREATE" else "APPLY"
+        val reason = when (cause) {
+            is SecurityException -> "SECURITY"
+            is UnsupportedOperationException -> "UNSUPPORTED"
+            is IllegalArgumentException -> "ARGUMENT"
+            is IllegalStateException -> "STATE"
+            else -> "RUNTIME"
+        }
+        append("${event.name} · $stage · $reason")
+    }
+
+    @Synchronized private fun append(message: String) {
+        if (!active.value) return
+        log.value = log.value.takeLast(63) + "+${SystemClock.elapsedRealtime() - start} ms · $message"
     }
 }
 
@@ -53,11 +68,15 @@ fun MediaEqDiagnosticsView() {
         if (enabled) {
             val entries by EqTrace.entries.collectAsState()
             Text(stringResource(R.string.eq_diag_summary), style = MaterialTheme.typography.bodySmall)
+            val granted = context.checkSelfPermission(android.Manifest.permission.MODIFY_AUDIO_SETTINGS) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            val permission = stringResource(if (granted) R.string.eq_diag_granted else R.string.eq_diag_missing)
+            Text(permission, style = MaterialTheme.typography.bodySmall)
             if (entries.isNotEmpty()) {
                 Text(entries.takeLast(3).joinToString("\n"), style = MaterialTheme.typography.labelSmall)
                 TextButton(onClick = {
                     val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, entries.joinToString("\n"))
+                        .putExtra(Intent.EXTRA_TEXT, permission + "\n" + entries.joinToString("\n"))
                     runCatching { context.startActivity(Intent.createChooser(intent, null)) }
                 }) { Text(stringResource(R.string.eq_diag_share)) }
             }

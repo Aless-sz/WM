@@ -20,7 +20,9 @@ class MediaEqReceiver : BroadcastReceiver() {
             Triple(
                 intent.getIntExtra(AudioEffect.EXTRA_AUDIO_SESSION, -1),
                 intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME),
-                acceptsEqAnnouncement(intent.getIntExtra(AudioEffect.EXTRA_CONTENT_TYPE, -1)),
+                // OPEN defaults to music only for an omitted extra, never for a malformed value.
+                !intent.hasExtra(AudioEffect.EXTRA_CONTENT_TYPE) ||
+                    acceptsEqAnnouncement(intent.getIntExtra(AudioEffect.EXTRA_CONTENT_TYPE, -1)),
             )
         }.getOrNull() ?: return
         if (player.isNullOrBlank() || player == context.packageName) return

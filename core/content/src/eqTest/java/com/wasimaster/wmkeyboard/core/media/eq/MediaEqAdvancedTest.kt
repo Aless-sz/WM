@@ -1,5 +1,7 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
+import android.content.Intent
+import android.media.audiofx.AudioEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +40,39 @@ class MediaEqAdvancedTest {
         MediaEqState.update(context, MediaEqProfile.flat)
         MediaEqOptions.showGraph(context, false)
         MediaEqOptions.setLimits(context, MediaEqLimits())
+    }
+
+    @Test fun globalByDefaultPreservesAPreviouslyChosenRoute() {
+        assertEquals(EqRoute.GLOBAL, MediaEqOptions.route.value)
+        for (route in EqRoute.entries) {
+            prefs.edit().putString("audio_route", route.name).commit()
+            assertEquals(route, MediaEqOptions.savedRoute(prefs))
+        }
+        prefs.edit().putString("audio_route", "invalid").commit()
+        assertEquals(EqRoute.AUTO, MediaEqOptions.savedRoute(prefs))
+    }
+
+    @Test fun omittedContentMeansMusicButMalformedOrGameContentIsRejected() {
+        val receiver = MediaEqReceiver()
+        val player = "example.player"
+        val id = 134
+        val intent = Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
+            .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, id)
+            .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, player)
+        fun known() = MediaEqReceiver.sessions.belongsTo(id, setOf(player))
+        try {
+            receiver.onReceive(context, intent)
+            assertTrue(known())
+            receiver.onReceive(context, intent.putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_GAME))
+            assertEquals(false, known())
+            receiver.onReceive(context, intent.putExtra(AudioEffect.EXTRA_CONTENT_TYPE, "invalid"))
+            assertEquals(false, known())
+            receiver.onReceive(context, intent.putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MOVIE))
+            assertTrue(known())
+        } finally {
+            receiver.onReceive(context, intent.setAction(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION))
+        }
+        assertEquals(false, known())
     }
 
     @Test fun routeChoiceAndPracticeGesturesDoNotStartAudioOrEditTheProfile() {

@@ -1323,6 +1323,7 @@ androidComponents {
         // way. addStaticManifestFile appends, and a merged manifest overlays,
         // so the entries land on top of src/main's.
         channelManifests.forEach { variant.sources.manifests?.addStaticManifestFile(it) }
+        if (pulsoBuild) variant.sources.manifests?.addStaticManifestFile("src/pulso/AndroidManifest.xml")
 
         // The `languages` flavour is applied here rather than in its own
         // productFlavors block because AGP 9 dropped resourceConfigurations

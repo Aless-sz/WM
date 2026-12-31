@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 /** Shared by Settings, the IME and its floating hosts. Mutations run on the UI thread. */
 object MediaEqOptions {
     private var loaded: SharedPreferences? = null
-    private val _route = MutableStateFlow(EqRoute.AUTO)
+    private val _route = MutableStateFlow(EqRoute.GLOBAL)
     internal val route = _route.asStateFlow()
     private val _limits = MutableStateFlow(MediaEqLimits())
     private val _graph = MutableStateFlow(false)
@@ -23,14 +23,18 @@ object MediaEqOptions {
 
     private fun prefs(context: Context) = context.getSharedPreferences("wm_media_eq", Context.MODE_PRIVATE)
 
+    internal fun savedRoute(prefs: SharedPreferences): EqRoute {
+        val stored = prefs.getString("audio_route", EqRoute.GLOBAL.name)
+        return EqRoute.entries.firstOrNull { it.name == stored } ?: EqRoute.AUTO
+    }
+
     fun load(context: Context) {
         val prefs = prefs(context)
         if (prefs === loaded) return
         val count = prefs.getInt("max_bands", 8).takeIf { it in MediaEqLimits.bandChoices } ?: 8
         val gain = prefs.getInt("max_db", 6).takeIf { it in MediaEqLimits.gainChoices } ?: 6
         _limits.value = MediaEqLimits(count, gain).including(MediaEqProfile.decode(prefs.getString("bands", null)))
-        val stored = prefs.getString("audio_route", null)
-        _route.value = EqRoute.entries.firstOrNull { it.name == stored } ?: EqRoute.AUTO
+        _route.value = savedRoute(prefs)
         _graph.value = prefs.getBoolean("graph", false)
         _preamp.value = prefs.getInt("preamp", 0).coerceIn(-20, 0).toFloat()
         _inB.value = prefs.getBoolean("comparison_b", false)
@@ -39,7 +43,7 @@ object MediaEqOptions {
 
     internal fun selectRoute(context: Context, route: EqRoute) {
         load(context)
-        if (_route.value == route) return
+        if (_route.value == route && prefs(context).getString("audio_route", null) == route.name) return
         _route.value = route
         prefs(context).edit().putString("audio_route", route.name).apply()
     }

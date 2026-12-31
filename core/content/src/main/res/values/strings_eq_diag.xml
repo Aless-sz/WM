@@ -2,4 +2,6 @@
     <string name="eq_diag_title">Local EQ diagnostics</string>
     <string name="eq_diag_summary">Keeps up to 64 playback and effect events in memory, without song titles or identifiers. Switching this off clears the history.</string>
     <string name="eq_diag_share">Share diagnostics</string>
+    <string name="eq_diag_granted">Global audio permission granted</string>
+    <string name="eq_diag_missing">Global audio permission missing</string>
 </resources>

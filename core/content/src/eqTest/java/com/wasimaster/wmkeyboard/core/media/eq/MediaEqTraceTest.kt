@@ -16,6 +16,11 @@ class MediaEqTraceTest {
         assertTrue(EqTrace.entries.value.isEmpty())
         try {
             EqTrace.toggle(true)
+            EqTrace.failure(EqTrace.Event.GLOBAL_ERROR, true, SecurityException("private detail"))
+            EqTrace.failure(EqTrace.Event.FIXED_ERROR, false, IllegalStateException("private detail"))
+            assertTrue(EqTrace.entries.value.first().endsWith("GLOBAL_ERROR · CREATE · SECURITY"))
+            assertTrue(EqTrace.entries.value.last().endsWith("FIXED_ERROR · APPLY · STATE"))
+            assertTrue(EqTrace.entries.value.none { "private" in it })
             repeat(250) { EqTrace.event(EqTrace.Event.CREATE) }
             EqTrace.event(EqTrace.Event.RELEASE)
             val events = EqTrace.entries.value

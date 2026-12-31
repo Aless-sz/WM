@@ -2,4 +2,6 @@
     <string name="eq_diag_title">Diagnóstico local del EQ</string>
     <string name="eq_diag_summary">Guarda en memoria hasta 64 eventos de reproducción y del efecto, sin títulos ni identificadores. Al desactivarlo se borra el historial.</string>
     <string name="eq_diag_share">Compartir diagnóstico</string>
+    <string name="eq_diag_granted">Permiso de audio global concedido</string>
+    <string name="eq_diag_missing">Falta el permiso de audio global</string>
 </resources>

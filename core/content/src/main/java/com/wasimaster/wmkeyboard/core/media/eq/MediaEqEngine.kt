@@ -96,10 +96,10 @@ internal class MediaEqEngine(
                 EqTrace.event(EqTrace.Event.FIXED_CREATE)
             }
             effect.apply(next.bands, next.preamp)
-        } catch (_: RuntimeException) {
+        } catch (failure: RuntimeException) {
+            EqTrace.failure(EqTrace.Event.FIXED_ERROR, fixed == null, failure)
             releaseFixed()
             fixedRejected = true
-            EqTrace.event(EqTrace.Event.FIXED_ERROR)
         }
     }
 
@@ -136,10 +136,11 @@ internal class MediaEqEngine(
                 }
             }
             slot.effect.apply(next.bands, next.preamp)
-        } catch (_: RuntimeException) {
+        } catch (failure: RuntimeException) {
+            val event = if (id == OUTPUT_MIX) EqTrace.Event.GLOBAL_ERROR else EqTrace.Event.ERROR
+            EqTrace.failure(event, id !in slots, failure)
             dispose(id)
             rejected[id] = generation to count
-            EqTrace.event(if (id == OUTPUT_MIX) EqTrace.Event.GLOBAL_ERROR else EqTrace.Event.ERROR)
         }
     }
 

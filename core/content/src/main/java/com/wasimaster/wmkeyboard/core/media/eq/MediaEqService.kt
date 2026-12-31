@@ -93,7 +93,7 @@ object MediaEqState {
     private fun prefs(context: Context) = context.getSharedPreferences("wm_media_eq", Context.MODE_PRIVATE)
 }
 
-/** Session-first playback EQ with a best-effort output mix. No audio capture. */
+/** Playback EQ with selectable player and output mix routes. No audio capture. */
 @RequiresApi(28)
 class MediaEqService : Service() {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
@@ -101,7 +101,7 @@ class MediaEqService : Service() {
     private var sessions: Map<Int, Long>? = null
     private val targets = EqSessionTargets(MediaEqReceiver.sessions) {
         sessions = it
-        sync()
+        if (MediaEqOptions.route.value != EqRoute.GLOBAL) sync()
     }
     private var routeGeneration = 0L
     private val playback by lazy { MediaEqPlayback(this, targets) {
@@ -118,9 +118,15 @@ class MediaEqService : Service() {
     }
 
     private fun sync() {
-        val current = sessions ?: return
+        val route = MediaEqOptions.route.value
+        // Global can start before any player query completes, even with no session ID.
+        val current = when (route) {
+            EqRoute.GLOBAL -> emptyMap()
+            EqRoute.SESSION -> sessions.orEmpty()
+            EqRoute.AUTO -> sessions ?: return
+        }
         if (registered && MediaEqState.running) {
-            pump.submit(EqRequest(current, MediaEqState.bands.value, MediaEqOptions.preamp.value, routeGeneration, MediaEqOptions.route.value))
+            pump.submit(EqRequest(current, MediaEqState.bands.value, MediaEqOptions.preamp.value, routeGeneration, route))
         }
     }
 
