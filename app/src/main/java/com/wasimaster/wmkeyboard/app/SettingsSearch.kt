@@ -1248,6 +1248,7 @@ private fun SearchStrings.appearanceToolbarRows(): List<SettingsSearchEntry> {
         row(R.string.appearance_toolbar_placement_title, R.string.appearance_toolbar_placement_subtitle),
         row(R.string.appearance_toolbar_show_strip_title, R.string.appearance_toolbar_show_strip_subtitle),
         row(R.string.appearance_toolbar_strip_only_words_title, R.string.appearance_toolbar_strip_only_words_subtitle),
+        row(R.string.appearance_strip_words_title, R.string.appearance_strip_words_subtitle),
         row(R.string.appearance_toolbar_bar_toolbox_title, R.string.appearance_toolbar_bar_toolbox_subtitle),
         row(R.string.appearance_toolbar_tools_arrow_title, R.string.appearance_toolbar_tools_arrow_subtitle),
         row(R.string.appearance_toolbar_landscape_column_title, R.string.appearance_toolbar_landscape_column_subtitle),
@@ -1936,6 +1937,7 @@ private fun SearchStrings.clipboardChipsRows(): List<SettingsSearchEntry> {
         row(R.string.clipboard_secret_chip_title, R.string.clipboard_secret_chip_subtitle),
         row(R.string.clipboard_entities_title, R.string.clipboard_entities_subtitle),
         row(R.string.clipboard_entity_icons_title, R.string.clipboard_entity_icons_subtitle),
+        row(R.string.clipboard_entity_icons_keep_chips_title, R.string.clipboard_entity_icons_keep_chips_subtitle),
         row(R.string.clipboard_entity_to_clipboard_title, R.string.clipboard_entity_to_clipboard_subtitle),
         row(R.string.clipboard_fragments_on_strip_title, R.string.clipboard_fragments_on_strip_subtitle),
     )

@@ -245,7 +245,7 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
                     config = config.copy(interval = it)
                 }
                 Text("Posición", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                Note("Al soltarla se desliza al borde más cercano. Estos controles también funcionan si dejas pasar los toques.")
+                Note("Al soltarla se desliza al borde más cercano. Los botones de lado también funcionan si dejas pasar los toques.")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for ((label, x) in listOf("Izquierda" to 0f, "Derecha" to 1f)) {
                         OutlinedButton(onClick = {
@@ -255,17 +255,8 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
                         }) { Text(label) }
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for ((label, delta) in listOf("↑ Subir" to -.04f, "↓ Bajar" to .04f)) {
-                        OutlinedButton(onClick = {
-                            draft.place(top = draft.badge.y + delta)
-                            config = draft.badge
-                            MonitorSession.preview(context, draft, config, enabled && permission)
-                        }) { Text(label) }
-                    }
-                }
                 Toggle("Dejar pasar los toques", config.pass) { config = config.copy(pass = it) }
-                if (config.pass) Note("Se bloquean el arrastre y los toques sobre el indicador. Android puede reducir la opacidad o impedir los toques si hay otras superposiciones.")
+                if (config.pass) Note("Se bloquean el arrastre y los toques sobre el indicador. Desactiva esta opción temporalmente para moverlo hacia arriba o abajo. Android puede reducir la opacidad o impedir los toques si hay otras superposiciones.")
                 if (Build.VERSION.SDK_INT >= 30) {
                     Toggle("Ocultar en pantalla completa", config.immersive) { config = config.copy(immersive = it) }
                     if (config.immersive) Note("Se oculta cuando Android indica que la barra de estado desapareció.")

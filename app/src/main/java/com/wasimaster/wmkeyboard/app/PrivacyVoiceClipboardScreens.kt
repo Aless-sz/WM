@@ -1778,6 +1778,15 @@ internal fun ClipboardChipsSettings(
                 default = SettingsDefaults.clipboard.entityIcons,
             ) { scope.launch { repository.setClipboardEntityIcons(it) } }
         }
+        item(visible = detectEntities && settings.watch { it.clipboard.entityIcons }, level = SettingLevel.ADVANCED) {
+            ToggleSetting(
+                R.string.clipboard_entity_icons_keep_chips_title,
+                stringResource(R.string.clipboard_entity_icons_keep_chips_subtitle),
+                settings.watch { it.clipboard.entityIconsKeepChips },
+                info = stringResource(R.string.clipboard_entity_icons_keep_chips_info),
+                default = SettingsDefaults.clipboard.entityIconsKeepChips,
+            ) { scope.launch { repository.setClipboardEntityIconsKeepChips(it) } }
+        }
         item(visible = detectEntities, level = SettingLevel.ADVANCED) {
             ToggleSetting(
                 R.string.clipboard_entity_to_clipboard_title,

@@ -1393,6 +1393,7 @@ internal object SettingsRowIcons {
         put(R.string.appearance_toolbar_placement_title) { Icons.Outlined.ViewAgenda }
         put(R.string.appearance_toolbar_show_strip_title) { Icons.AutoMirrored.Outlined.ShortText }
         put(R.string.appearance_toolbar_strip_only_words_title) { Icons.Outlined.UnfoldMore }
+        put(R.string.appearance_strip_words_title) { Icons.Outlined.Lightbulb }
         put(R.string.appearance_toolbar_bar_toolbox_title) { Icons.Outlined.GridView }
         put(R.string.appearance_toolbar_tools_arrow_title) { Icons.Outlined.UnfoldMore }
         put(R.string.appearance_toolbar_landscape_column_title) { Icons.Outlined.ViewColumn }
@@ -1582,6 +1583,7 @@ internal object SettingsRowIcons {
         put(R.string.clipboard_open_links_in_app_title) { Icons.AutoMirrored.Outlined.OpenInNew }
         put(R.string.clipboard_entities_title) { Icons.Outlined.Tag }
         put(R.string.clipboard_entity_icons_title) { Icons.Outlined.Category }
+        put(R.string.clipboard_entity_icons_keep_chips_title) { Icons.Outlined.ViewAgenda }
         put(R.string.clipboard_entity_to_clipboard_title) { Icons.Outlined.ContentCopy }
         put(R.string.clipboard_fragments_on_strip_title) { Icons.Outlined.ContentCut }
         put(R.string.clipboard_chip_life_title) { Icons.Outlined.Timer }

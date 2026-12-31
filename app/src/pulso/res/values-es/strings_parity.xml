@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hidden_rows_info">El nivel de ajustes oculta algunas opciones. Si está activado, cada grupo con ajustes ocultos muestra cuántos hay y permite desplegarlos. Si está desactivado, puedes encontrarlos mediante la búsqueda. Está activado de forma predeterminada.</string>
+    <string name="clipboard_entity_icons_info">Cada elemento muestra iconos de los enlaces, números o códigos detectados, con una cifra si hay varios. Toca un icono para elegir uno. Los chips sobre el historial se ocultan salvo que actives «Conservar también los chips sobre el historial». Mantén pulsado un elemento y toca Extraer para acceder a ellos desde el menú.</string>
+    <string name="clipboard_entity_icons_keep_chips_title">Conservar también los chips sobre el historial</string>
+    <string name="clipboard_entity_icons_keep_chips_subtitle">Mostrar los chips y los iconos al mismo tiempo</string>
+    <string name="clipboard_entity_icons_keep_chips_info">Al activarlo, los enlaces, números y códigos detectados siguen apareciendo como chips sobre el historial y cada elemento conserva sus iconos. Al desactivarlo, los iconos reemplazan a los chips. La ✕ sigue plegando los chips. Está desactivado de forma predeterminada.</string>
+    <string name="appearance_strip_words_title">Qué aparece en la barra de sugerencias</string>
+    <string name="appearance_strip_words_subtitle">Visibilidad y otros ajustes en Escritura › Sugerencias</string>
+</resources>

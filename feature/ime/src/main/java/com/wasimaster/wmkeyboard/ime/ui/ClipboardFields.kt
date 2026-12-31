@@ -199,6 +199,7 @@ import com.wasimaster.wmkeyboard.core.settings.ClipSwipePin
 import com.wasimaster.wmkeyboard.core.settings.ClipTimeLabel
 import com.wasimaster.wmkeyboard.core.notes.NoteLinks
 import com.wasimaster.wmkeyboard.core.settings.ClipboardSettings
+import com.wasimaster.wmkeyboard.core.settings.showsEntityChips
 import com.wasimaster.wmkeyboard.core.settings.ClipboardView
 import com.wasimaster.wmkeyboard.core.settings.SensitiveClipHandling
 import com.wasimaster.wmkeyboard.ime.ClipCombineDraft
@@ -758,7 +759,7 @@ internal class ClipboardPanelSession(
      * with [entityIcons], the icons on the cards. Empty with detection off.
      */
     val perClip: Map<Long, List<ClipEntity>> = emptyMap(),
-    /** The cards count their fragments in icons, and the chip strip stands down. */
+    /** The cards count their fragments in icons; the chip strip stands down unless it was kept (#1848). */
     val entityIcons: Boolean = false,
     /** A pinned clip's delete asks first (#636). */
     val confirmPinned: Boolean = false,
@@ -1112,7 +1113,7 @@ internal fun rememberClipboardPanelSession(state: KeyboardUiState): ClipboardPan
     val fileEndings = state.settings.clipboard.fileEndingLinks
     val detect = state.settings.clipboard.detectEntities
     val entityIcons = detect && state.settings.clipboard.entityIcons
-    val allEntities = if (detect && !entityIcons) {
+    val allEntities = if (state.settings.clipboard.showsEntityChips()) {
         clipParts(detects, listOf(clipItems, phoneMasks, fileEndings)) { ClipEntities.entitiesIn(clipItems, phoneMasks, it) }
     } else {
         emptyList()

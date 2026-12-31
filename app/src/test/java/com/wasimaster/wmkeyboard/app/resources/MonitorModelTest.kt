@@ -111,12 +111,17 @@ class MonitorModelTest {
         val draft = BadgeDraft(Gauge.RAM, start, true)
         draft.place(left = 1f)
         assertEquals(start.y, draft.badge.y)
-        draft.place(top = .85f)
+        // Temporarily enable touch handling, move vertically by dragging, then restore pass-through.
+        draft.configure(draft.badge.copy(pass = false))
+        draft.move(1f, .85f)
         draft.configure(start.copy(size = 64))
         assertEquals(start.copy(x = 1f, y = .85f, size = 64), draft.badge)
-        draft.place(top = 1.2f)
+        draft.configure(draft.badge.copy(pass = false))
+        draft.move(1f, 1.2f)
         assertEquals(1f, draft.badge.y)
+        draft.configure(draft.badge.copy(pass = true))
         draft.place(left = 1f)
+        assertTrue(draft.badge.pass)
         assertEquals(draft.badge, Badge.decode(Gauge.RAM, draft.badge.encode()))
     }
 
