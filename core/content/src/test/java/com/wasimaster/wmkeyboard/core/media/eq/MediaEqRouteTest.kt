@@ -16,6 +16,48 @@ class MediaEqRouteTest {
         }
     }
 
+    @Test fun selectedSessionsNeverSpillIntoTheMixOrAnotherApp() {
+        val ledger = MediaEqSessions()
+        var visible = emptyMap<Int, Long>()
+        val targets = EqSessionTargets(ledger) { visible = it }
+        ledger.start(targets)
+        val engine = MediaEqEngine { id, _ -> handle(id.toString()) }
+        val selected = EqAppFilter(true, setOf("music"))
+        fun sync(filter: EqAppFilter = selected) = engine.reconcile(
+            request.copy(route = EqRoute.SESSION, sessions = filter.select(visible, ledger)),
+        )
+        ledger.open(19, "music", true)
+        ledger.open(42, "video", true)
+        ledger.open(90, "game", false)
+        targets.update(setOf("music", "video", "game"), null)
+        repeat(30) { assertEquals(1, sync().attachedCount) }
+        assertEquals(listOf("+19"), events)
+        assertEquals(MediaEqStatus.WAITING, sync(EqAppFilter(true)).status)
+        assertEquals(listOf("+19", "-19"), events)
+        assertEquals(2, sync(EqAppFilter()).attachedCount)
+        sync()
+        ledger.close(19, "music")
+        ledger.open(19, "video", true)
+        targets.update(emptySet(), null)
+        assertEquals(MediaEqStatus.WAITING, sync().status)
+        assertEquals(setOf("video"), ledger.announced.value)
+        targets.update(setOf("unknown"), null)
+        assertEquals(MediaEqStatus.WAITING, sync().status)
+        assertEquals(listOf("+19", "-19", "+19", "+42", "-42", "-19"), events)
+        targets.stop()
+        engine.release()
+    }
+
+    @Test fun selectedHintTakesPriorityWithoutBlockingDiscovery() {
+        val playing = listOf("a", "b").map { it to MediaEqPlaybackSignal.PLAYING }
+        fun pick(apps: Set<String>) = preferredPlayingEqHint(playing, EqAppFilter(true, apps)) {
+            (if (it == "a") 30 else 31) to it
+        }?.first
+        assertEquals("b", pick(setOf("b")))
+        assertEquals("a", pick(emptySet()))
+        assertEquals("a", pick(setOf("notAvailable")))
+    }
+
     @Test fun globalWithoutSessionSurvivesPlayerChurnAndOutputChanges() {
         val engine = MediaEqEngine { id, _ -> handle(id.toString()) }
         val mix = request.copy(route = EqRoute.GLOBAL, sessions = emptyMap())

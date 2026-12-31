@@ -39,11 +39,11 @@ class MediaEqPlaybackTest {
             "other" to MediaEqPlaybackSignal.PLAYING,
         )
         val queried = mutableListOf<String>()
-        val selected = firstPlayingEqSession(players) { player ->
+        val selected = preferredPlayingEqHint(players, null) { player ->
             queried.add(player)
             if (player == "video") null else 73 to player
         }
-        assertEquals(73 to "spotify", selected)
+        assertEquals("spotify" to (73 to "spotify"), selected)
         assertEquals(listOf("video", "spotify"), queried)
     }
 
@@ -53,7 +53,7 @@ class MediaEqPlaybackTest {
             "unknown" to MediaEqPlaybackSignal.UNKNOWN,
             "video" to MediaEqPlaybackSignal.PLAYING,
         )
-        assertNull(firstPlayingEqSession(players) { if (it == "video") null else 42 to it })
+        assertNull(preferredPlayingEqHint(players, null) { if (it == "video") null else 42 to it })
     }
 
     private data class FakeController(val token: String, val wrapper: Int)

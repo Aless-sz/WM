@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
-enum class MediaEqStatus { OFF, STARTING, WAITING, ATTACHED, GLOBAL_REQUESTED, GLOBAL_FIXED, GLOBAL_FAILED, EFFECT_UNAVAILABLE, START_FAILED }
+enum class MediaEqStatus { OFF, STARTING, WAITING, FILTER_WAITING, ATTACHED, GLOBAL_REQUESTED, GLOBAL_FIXED, GLOBAL_FAILED, EFFECT_UNAVAILABLE, START_FAILED }
 
 object MediaEqState {
     private val _status = MutableStateFlow(MediaEqStatus.OFF)
@@ -112,7 +112,11 @@ class MediaEqService : Service() {
         scope.launch {
             if (registered && MediaEqState.running) {
                 MediaEqState.connected(result.attachedCount)
-                MediaEqState.report(result.status)
+                val filtered = MediaEqOptions.route.value == EqRoute.SESSION && MediaEqOptions.apps.value.enabled
+                MediaEqState.report(
+                    if (filtered && result.status == MediaEqStatus.WAITING) MediaEqStatus.FILTER_WAITING
+                    else result.status
+                )
             }
         }
     }
@@ -122,7 +126,7 @@ class MediaEqService : Service() {
         // Global can start before any player query completes, even with no session ID.
         val current = when (route) {
             EqRoute.GLOBAL -> emptyMap()
-            EqRoute.SESSION -> sessions.orEmpty()
+            EqRoute.SESSION -> MediaEqOptions.apps.value.select(sessions.orEmpty(), MediaEqReceiver.sessions)
             EqRoute.AUTO -> sessions ?: return
         }
         if (registered && MediaEqState.running) {
@@ -172,7 +176,9 @@ class MediaEqService : Service() {
                 targets.ready()
             }
             scope.launch {
-                combine(MediaEqState.bands, MediaEqOptions.preamp, MediaEqOptions.route) { _, _, _ -> Unit }
+                combine(
+                    MediaEqState.bands, MediaEqOptions.preamp, MediaEqOptions.route, MediaEqOptions.apps,
+                ) { _, _, _, _ -> Unit }
                     .collect { sync() }
             }
         } catch (_: RuntimeException) {

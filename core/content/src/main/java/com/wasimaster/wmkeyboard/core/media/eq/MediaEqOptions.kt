@@ -11,6 +11,8 @@ object MediaEqOptions {
     private var loaded: SharedPreferences? = null
     private val _route = MutableStateFlow(EqRoute.GLOBAL)
     internal val route = _route.asStateFlow()
+    private val _apps = MutableStateFlow(EqAppFilter())
+    internal val apps = _apps.asStateFlow()
     private val _limits = MutableStateFlow(MediaEqLimits())
     private val _graph = MutableStateFlow(false)
     private val _preamp = MutableStateFlow(0f)
@@ -28,12 +30,28 @@ object MediaEqOptions {
         return EqRoute.entries.firstOrNull { it.name == stored } ?: EqRoute.AUTO
     }
 
+    internal fun savedApps(prefs: SharedPreferences) = EqAppFilter(
+        prefs.getBoolean("restrict_session_apps", false),
+        prefs.getStringSet("session_apps", emptySet()).orEmpty().toSet(),
+    )
+
+    internal fun selectApps(context: Context, filter: EqAppFilter) {
+        load(context)
+        if (filter == _apps.value) return
+        prefs(context).edit()
+            .putBoolean("restrict_session_apps", filter.enabled)
+            .putStringSet("session_apps", filter.packages.toSet()).apply()
+        _apps.value = filter
+        MediaEqState.refresh?.invoke()
+    }
+
     fun load(context: Context) {
         val prefs = prefs(context)
         if (prefs === loaded) return
         val count = prefs.getInt("max_bands", 8).takeIf { it in MediaEqLimits.bandChoices } ?: 8
         val gain = prefs.getInt("max_db", 6).takeIf { it in MediaEqLimits.gainChoices } ?: 6
         _limits.value = MediaEqLimits(count, gain).including(MediaEqProfile.decode(prefs.getString("bands", null)))
+        _apps.value = savedApps(prefs)
         _route.value = savedRoute(prefs)
         _graph.value = prefs.getBoolean("graph", false)
         _preamp.value = prefs.getInt("preamp", 0).coerceIn(-20, 0).toFloat()
@@ -46,6 +64,7 @@ object MediaEqOptions {
         if (_route.value == route && prefs(context).getString("audio_route", null) == route.name) return
         _route.value = route
         prefs(context).edit().putString("audio_route", route.name).apply()
+        if (_apps.value.enabled) MediaEqState.refresh?.invoke()
     }
 
     fun showGraph(context: Context, graph: Boolean) {

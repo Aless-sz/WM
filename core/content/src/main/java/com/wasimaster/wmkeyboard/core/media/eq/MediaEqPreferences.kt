@@ -1,6 +1,15 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
@@ -135,6 +144,69 @@ internal fun EqRouteSettings() {
                 EqRoute.SESSION -> R.string.wm_eq_route_direct
                 EqRoute.GLOBAL -> R.string.wm_eq_route_mix
             }), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            val filter by MediaEqOptions.apps.collectAsState()
+            if (route == EqRoute.SESSION) {
+                EqSessionApps(filter)
+            } else if (filter.enabled) {
+                Text(stringResource(R.string.wm_eq_apps_inactive), Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodySmall, color = colors.primary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EqSessionApps(filter: EqAppFilter) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().toggleable(filter.enabled, role = Role.Switch) {
+            MediaEqOptions.selectApps(context, filter.copy(enabled = it))
+        }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.wm_eq_apps_only), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Switch(checked = filter.enabled, onCheckedChange = null)
+    }
+    if (!filter.enabled) return
+    val announced by MediaEqReceiver.sessions.announced.collectAsState()
+    val choices = remember(announced, filter.packages) { (announced + filter.packages).sorted() }
+    Text(stringResource(R.string.wm_eq_apps_hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    if (filter.packages.isEmpty()) {
+        Text(stringResource(R.string.wm_eq_apps_empty), Modifier.padding(top = 6.dp),
+            style = MaterialTheme.typography.bodySmall, color = colors.primary)
+    }
+    for (pkg in choices) {
+        androidx.compose.runtime.key(pkg) {
+            val selected = pkg in filter.packages
+            val name by produceState(initialValue = pkg, pkg, context) {
+                value = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val pm = context.packageManager
+                        val info = pm.getApplicationInfo(pkg, 0)
+                        pm.getApplicationLabel(info).toString().lineSequence().first().trim().ifBlank { pkg }
+                    }.getOrDefault(pkg)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().toggleable(selected, role = Role.Checkbox) { enabled ->
+                    val next = if (enabled) filter.packages + pkg else filter.packages - pkg
+                    MediaEqOptions.selectApps(context, filter.copy(packages = next))
+                }.padding(vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Checkbox(checked = selected, onCheckedChange = null)
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (name != pkg) Text(pkg, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                    Text(
+                        stringResource(if (pkg in announced) R.string.wm_eq_apps_known else R.string.wm_eq_apps_saved),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (pkg in announced) colors.primary else colors.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

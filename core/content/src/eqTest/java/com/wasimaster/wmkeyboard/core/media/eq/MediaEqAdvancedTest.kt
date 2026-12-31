@@ -3,6 +3,7 @@ package com.wasimaster.wmkeyboard.core.media.eq
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,36 @@ class MediaEqAdvancedTest {
         MediaEqState.update(context, MediaEqProfile.flat)
         MediaEqOptions.showGraph(context, false)
         MediaEqOptions.setLimits(context, MediaEqLimits())
+    }
+
+    @Test fun strictSelectionPersistsAndCanReturnToEmptyWithoutChangingGlobal() {
+        val ledger = MediaEqReceiver.sessions
+        val app = "example.player"
+        MediaEqOptions.selectRoute(context, EqRoute.SESSION)
+        assertEquals(EqAppFilter(), MediaEqOptions.savedApps(prefs))
+        ledger.open(411, app, true)
+        try {
+            compose.setContent {
+                MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) { EqRouteSettings() } }
+            }
+            compose.onNodeWithText("Solo apps elegidas").performScrollTo().performClick()
+            compose.onNodeWithText("Sin apps seleccionadas", substring = true).assertExists()
+            compose.onNodeWithText(app).performScrollTo().performClick()
+            assertEquals(EqAppFilter(true, setOf(app)), MediaEqOptions.savedApps(prefs))
+            compose.runOnIdle { ledger.close(411, app) }
+            compose.onNodeWithText("Guardada · sin sesión").assertExists()
+            compose.onNodeWithText("Global").performScrollTo().performClick()
+            compose.onNodeWithText("Solo apps elegidas").assertDoesNotExist()
+            compose.onNodeWithText("La selección de apps", substring = true).assertExists()
+            assertEquals(EqRoute.GLOBAL, MediaEqOptions.route.value)
+            compose.onNodeWithText("Sesión").performScrollTo().performClick()
+            compose.onNodeWithText(app).performScrollTo().performClick()
+            assertEquals(EqAppFilter(true), MediaEqOptions.savedApps(prefs))
+            compose.onNodeWithText("Solo apps elegidas").performScrollTo().performClick()
+            assertEquals(EqAppFilter(), MediaEqOptions.savedApps(prefs))
+        } finally {
+            ledger.close(411, app)
+        }
     }
 
     @Test fun globalByDefaultPreservesAPreviouslyChosenRoute() {

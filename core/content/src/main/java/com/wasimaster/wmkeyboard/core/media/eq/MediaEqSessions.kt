@@ -1,5 +1,16 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** Only applied to direct sessions. An empty selection must never mean "all". */
+internal data class EqAppFilter(val enabled: Boolean = false, val packages: Set<String> = emptySet()) {
+    fun allows(player: String) = !enabled || player in packages
+
+    fun select(sessions: Map<Int, Long>, ledger: MediaEqSessions): Map<Int, Long> =
+        if (enabled) sessions.filterKeys { ledger.belongsTo(it, packages) } else sessions
+}
+
 /**
  * Main-thread ledger of the player's OPEN/CLOSE events. Lives in RAM for the
  * process lifetime. An effect belongs to the service, never to the keyboard.
@@ -12,6 +23,9 @@ internal class MediaEqSessions {
     }
 
     private val music = mutableMapOf<Int, String>()
+    // Surface only currently announced packages. No installed-app scan or playback history.
+    private val _announced = MutableStateFlow(emptySet<String>())
+    val announced = _announced.asStateFlow()
     private val hints = mutableSetOf<Int>()
     private var output: Output? = null
 
@@ -25,6 +39,7 @@ internal class MediaEqSessions {
         if (music[id] == player) hints.remove(id)
         if (id in music || music.size >= 4) return
         music[id] = player
+        _announced.value = music.values.toSet()
         output?.open(id)
     }
 
@@ -42,6 +57,7 @@ internal class MediaEqSessions {
         if (music[id] != player) return
         hints.remove(id)
         music.remove(id)
+        _announced.value = music.values.toSet()
         output?.close(id)
     }
 

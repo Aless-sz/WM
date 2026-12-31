@@ -148,11 +148,11 @@ internal class MediaEqPlayback(
             if (id > 0 && attrs != null && acceptsEqAttributes(attrs.usage, attrs.contentType))
                 id to controller.packageName else null
         }.getOrNull()
-        val selected = localPlayers.firstNotNullOfOrNull { (controller, signal) ->
-            if (signal == MediaEqPlaybackSignal.PLAYING)
-                explicitSession(controller)?.let { controller.sessionToken to it }
-            else null
-        }
+        // Prefer a selected player's explicit hint when two controllers are active.
+        // The service also filters every announced ID before submitting a direct request.
+        val filter = MediaEqOptions.apps.value.takeIf { MediaEqOptions.route.value == EqRoute.SESSION }
+        val selected = preferredPlayingEqHint(localPlayers, filter, ::explicitSession)
+            ?.let { (controller, info) -> controller.sessionToken to info }
         // A mere pause must not bounce from a valid player effect to the global
         // mix and back. Require the same token and same explicitly supplied ID.
         val previous = lastHint
@@ -209,11 +209,20 @@ internal fun mediaEqIsPlaying(local: List<MediaEqPlaybackSignal>, fallback: () -
     else -> fallback()
 }
 
-internal fun <T> firstPlayingEqSession(
+internal fun <T> preferredPlayingEqHint(
     local: List<Pair<T, MediaEqPlaybackSignal>>,
+    filter: EqAppFilter?,
     readMusicSession: (T) -> Pair<Int, String>?,
-): Pair<Int, String>? = local.firstNotNullOfOrNull { (controller, signal) ->
-    if (signal == MediaEqPlaybackSignal.PLAYING) readMusicSession(controller) else null
+): Pair<T, Pair<Int, String>>? {
+    var first: Pair<T, Pair<Int, String>>? = null
+    for ((controller, signal) in local) {
+        if (signal != MediaEqPlaybackSignal.PLAYING) continue
+        val hint = readMusicSession(controller) ?: continue
+        if (filter?.allows(hint.second) != false) return controller to hint
+        if (first == null) first = controller to hint
+    }
+    // Unselected apps remain discoverable. Only the service applies the session filter.
+    return first
 }
 
 // MediaSessionManager can supply new MediaController wrappers for the same

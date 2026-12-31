@@ -114,4 +114,11 @@
     <string name="wm_eq_stale">The preset changed. Try again.</string>
     <string name="wm_eq_preset_usage">%1$d of %2$d saved</string>
     <string name="wm_eq_in_use">Already saved as “%1$s”</string>
+    <string name="wm_eq_wait_apps">Waiting for a session from a selected app</string>
+    <string name="wm_eq_apps_only">Selected apps only</string>
+    <string name="wm_eq_apps_hint">Play music or a video to see apps that share a session. Select the ones to equalize. This mode never uses the global mix.</string>
+    <string name="wm_eq_apps_empty">With no apps selected, the EQ stays on standby.</string>
+    <string name="wm_eq_apps_known">Session detected</string>
+    <string name="wm_eq_apps_saved">Saved · no session</string>
+    <string name="wm_eq_apps_inactive">Your app selection only applies in Session mode. Here the global mix may affect other apps.</string>
 </resources>

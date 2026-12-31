@@ -110,4 +110,11 @@
     <string name="wm_eq_stale">El preset cambió. Vuelve a intentarlo.</string>
     <string name="wm_eq_preset_usage">%1$d de %2$d guardados</string>
     <string name="wm_eq_in_use">Ya existe «%1$s»</string>
+    <string name="wm_eq_wait_apps">En espera de una sesión de las apps elegidas</string>
+    <string name="wm_eq_apps_only">Solo apps elegidas</string>
+    <string name="wm_eq_apps_hint">Reproduce música o un video para ver las apps que comunican su sesión. Marca las que quieras ecualizar. Este modo nunca usa la mezcla global.</string>
+    <string name="wm_eq_apps_empty">Sin apps seleccionadas, el EQ queda en espera.</string>
+    <string name="wm_eq_apps_known">Sesión detectada</string>
+    <string name="wm_eq_apps_saved">Guardada · sin sesión</string>
+    <string name="wm_eq_apps_inactive">La selección de apps solo se aplica en Sesión. Aquí la mezcla global puede afectar a otras apps.</string>
 </resources>
