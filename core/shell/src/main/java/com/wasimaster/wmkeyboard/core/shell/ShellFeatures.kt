@@ -1,6 +1,10 @@
 package com.wasimaster.wmkeyboard.core.shell
 
 import android.Manifest
+import android.content.SharedPreferences
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageInfo
@@ -42,6 +46,16 @@ object ShellFeatures {
 
     /** The master switch: "Use Shizuku or root for keyboard features". */
     fun isEnabled(context: Context): Boolean = offered && prefs(context).getBoolean(KEY_ENABLED, false)
+
+    fun observeEnabled(context: Context) = callbackFlow<Boolean> {
+        val settings = prefs(context)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == KEY_ENABLED) trySend(isEnabled(context))
+        }
+        settings.registerOnSharedPreferenceChangeListener(listener)
+        trySend(isEnabled(context))
+        awaitClose { settings.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
 
     fun setEnabled(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_ENABLED, on).apply()

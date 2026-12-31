@@ -94,9 +94,9 @@
     <string name="wm_eq_auto">Auto</string>
     <string name="wm_eq_direct">Session</string>
     <string name="wm_eq_mix">Global</string>
-    <string name="wm_eq_route_auto">Prioritizes a player session. Tries the global mix only if needed.</string>
+    <string name="wm_eq_route_auto">Tries a player session first. If it fails, the global mix may also affect games and other apps.</string>
     <string name="wm_eq_route_direct">Only compatible player sessions. Other sounds stay unchanged.</string>
-    <string name="wm_eq_route_mix">Tries the entire mix, including other sounds. If needed, approximates your curve with fixed Android bands. Some outputs bypass both effects.</string>
+    <string name="wm_eq_route_mix">Tries the entire mix, including games and notifications. Falls back to fixed Android bands if necessary. Results depend on the output.</string>
     <string name="wm_eq_fixed">Global requested · fixed bands, approximate curve</string>
     <string name="wm_eq_global_failed">Global unavailable · try Auto</string>
     <string name="wm_eq_usage">%1$d of %2$d bands · ±%3$d dB</string>
@@ -121,4 +121,19 @@
     <string name="wm_eq_apps_known">Session detected</string>
     <string name="wm_eq_apps_saved">Saved · no session</string>
     <string name="wm_eq_apps_inactive">Your app selection only applies in Session mode. Here the global mix may affect other apps.</string>
+    <string name="wm_eq_update_short">Update</string>
+    <string name="wm_eq_update_name">Update “%1$s”</string>
+    <string name="wm_eq_unsaved">Unsaved changes</string>
+    <string name="wm_eq_legacy_restore">Recover previous favorite</string>
+    <string name="wm_eq_adapt">Adapt bands</string>
+    <string name="wm_eq_adapt_title">Bands  ·  %1$d → %2$d</string>
+    <string name="wm_eq_adapt_apply">Apply curve</string>
+    <string name="wm_eq_merge_hint">Fewer bands approximate the curve. The sound may change. The saved preset is preserved.</string>
+    <string name="wm_eq_split_hint">New bands inherit the gain of each range. Choose a count for a preview.</string>
+    <string name="wm_eq_retry">Detect again</string>
+    <string name="wm_eq_probe">Shizuku detection</string>
+    <string name="wm_eq_probe_hint">Checks active media sessions when playback changes. Only selected apps are targeted. Support varies by device.</string>
+    <string name="wm_eq_probe_grant">Enable Shizuku features in Privacy → Permissions and grant WM access in Shizuku. Regular sessions still work.</string>
+    <string name="wm_eq_probe_failed">Unable to read the Android player list. Regular sessions still work.</string>
+    <string name="wm_eq_probe_found">Session detected with Shizuku</string>
 </resources>

@@ -23,6 +23,7 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
         private set
     private var accent = Color.WHITE
     private var readings = emptyList<Reading>()
+    private var valueText = "—"
     private var downX = 0f
     private var downY = 0f
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -41,7 +42,11 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
         badge = config
         accent = color
         readings = values
-        contentDescription = metric.title + " · " + metric.label(values.lastOrNull()?.value)
+        val text = metric.label(values.lastOrNull()?.value)
+        if (text != valueText || contentDescription == null) {
+            valueText = text
+            contentDescription = metric.title + " · " + text
+        }
         if (resize) requestLayout()
         invalidate()
     }
@@ -65,25 +70,34 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
         ink.style = Paint.Style.STROKE
         ink.strokeWidth = .048f * h
         ink.color = color
-        val scale = when (metric.unit) {
-            "%", "°C" -> 100.0
-            else -> readings.maxOfOrNull { abs(it.value ?: 0.0) }?.coerceAtLeast(1.0) ?: 1.0
-        }
         if (value != null && badge.style == DisplayStyle.ARC) {
+            val scale = when (metric.unit) {
+                "%", "°C" -> 100.0
+                else -> readings.maxOfOrNull { abs(it.value ?: 0.0) }?.coerceAtLeast(1.0) ?: 1.0
+            }
             val gap = .055f * h
             bounds.set(gap, gap, w - gap, h - gap)
             val sweep = 360f * (abs(value) / scale).toFloat().coerceAtMost(1f)
+            ink.alpha = 48
+            canvas.drawOval(bounds, ink)
+            ink.color = color
             canvas.drawArc(bounds, -90f, sweep, false, ink)
         } else if (badge.style == DisplayStyle.LINE && readings.size >= 2) {
             path.reset()
-            val points = readings.takeLast(28)
-            val floor = points.minOf { it.value ?: 0.0 }
-            val range = max(1.0, points.maxOf { it.value ?: 0.0 } - floor)
+            val start = (readings.size - 28).coerceAtLeast(0)
+            var floor = Double.POSITIVE_INFINITY
+            var peak = Double.NEGATIVE_INFINITY
+            for (i in start..readings.lastIndex) {
+                val v = readings[i].value ?: continue
+                floor = minOf(floor, v)
+                peak = maxOf(peak, v)
+            }
+            val range = max(1.0, peak - floor)
             var gap = true
-            points.forEachIndexed { i, point ->
-                val v = point.value
+            for (i in start..readings.lastIndex) {
+                val v = readings[i].value
                 if (v == null) gap = true else {
-                    val x = w * (.22f + .56f * i / (points.size - 1))
+                    val x = w * (.22f + .56f * (i - start) / (readings.lastIndex - start))
                     val y = h * (.85f - .14f * ((v - floor) / range).toFloat())
                     if (gap) path.moveTo(x, y) else path.lineTo(x, y)
                     gap = false
@@ -104,7 +118,7 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
         val graph = badge.style == DisplayStyle.LINE
         draw(if (alert) "! ${metric.tag}" else if (metric == Gauge.CORE) "CPU ${badge.core}" else metric.tag, .164f, if (graph) .254f else .31f)
         ink.color = if (alert || textOnly) color else Color.WHITE
-        draw(metric.label(value), .28f, if (graph) .52f else .612f)
+        draw(valueText, .28f, if (graph) .52f else .612f)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

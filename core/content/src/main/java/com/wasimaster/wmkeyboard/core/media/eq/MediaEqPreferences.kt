@@ -36,6 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmkeyboard.content.R
 import kotlin.math.abs
+import com.wasimaster.wmkeyboard.core.shell.ShellFeatures
+import com.wasimaster.wmkeyboard.core.shell.ShellAccess
 
 @Composable
 internal fun EqPreferences(bands: List<MediaEqBand>) {
@@ -113,6 +115,12 @@ internal fun EqPreferences(bands: List<MediaEqBand>) {
     Text(stringResource(R.string.wm_eq_headroom, compensation, compensation + preamp.toInt()), style = caption)
 }
 
+internal fun EqRoute.titleId() = when (this) {
+    EqRoute.AUTO -> R.string.wm_eq_auto
+    EqRoute.SESSION -> R.string.wm_eq_direct
+    EqRoute.GLOBAL -> R.string.wm_eq_mix
+}
+
 @Composable
 internal fun EqRouteSettings() {
     val context = LocalContext.current
@@ -127,15 +135,10 @@ internal fun EqRouteSettings() {
             Text(stringResource(R.string.wm_eq_route), style = MaterialTheme.typography.titleSmall, color = colors.primary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (choice in EqRoute.entries) {
-                    val label = when (choice) {
-                        EqRoute.AUTO -> R.string.wm_eq_auto
-                        EqRoute.SESSION -> R.string.wm_eq_direct
-                        EqRoute.GLOBAL -> R.string.wm_eq_mix
-                    }
                     FilterChip(
                         selected = route == choice,
                         onClick = { MediaEqOptions.selectRoute(context, choice) },
-                        label = { Text(stringResource(label)) },
+                        label = { Text(stringResource(choice.titleId())) },
                     )
                 }
             }
@@ -144,6 +147,11 @@ internal fun EqRouteSettings() {
                 EqRoute.SESSION -> R.string.wm_eq_route_direct
                 EqRoute.GLOBAL -> R.string.wm_eq_route_mix
             }), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            val status by MediaEqState.status.collectAsState()
+            if (status in listOf(MediaEqStatus.GLOBAL_FAILED, MediaEqStatus.EFFECT_UNAVAILABLE,
+                    MediaEqStatus.FILTER_WAITING, MediaEqStatus.WAITING)) {
+                TextButton(onClick = { MediaEqState.retry?.invoke() }) { Text(stringResource(R.string.wm_eq_retry)) }
+            }
             val filter by MediaEqOptions.apps.collectAsState()
             if (route == EqRoute.SESSION) {
                 EqSessionApps(filter)
@@ -170,7 +178,32 @@ private fun EqSessionApps(filter: EqAppFilter) {
     }
     if (!filter.enabled) return
     val announced by MediaEqReceiver.sessions.announced.collectAsState()
-    val choices = remember(announced, filter.packages) { (announced + filter.packages).sorted() }
+    val probe by EqSessionProbe.state.collectAsState()
+    val advanced by MediaEqOptions.advanced.collectAsState()
+    val discovered = if (advanced) probe.players.values.toSet() else emptySet()
+    if (ShellFeatures.offered) {
+        val granted by ShellAccess.shizukuGranted.collectAsState()
+        val master by remember(context) { ShellFeatures.observeEnabled(context) }
+            .collectAsState(initial = ShellFeatures.isEnabled(context))
+        androidx.compose.runtime.LaunchedEffect(context, master, advanced) {
+            if (master && advanced) {
+                ShellAccess.init(context)
+                withContext(Dispatchers.IO) { ShellAccess.refresh() }
+            }
+        }
+        Row(Modifier.fillMaxWidth().toggleable(advanced, role = Role.Switch) {
+            MediaEqOptions.setAdvanced(context, it)
+        }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.wm_eq_probe), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Switch(checked = advanced, onCheckedChange = null)
+        }
+        Text(stringResource(when {
+            advanced && (!master || !granted) -> R.string.wm_eq_probe_grant
+            advanced && probe.failed -> R.string.wm_eq_probe_failed
+            else -> R.string.wm_eq_probe_hint
+        }), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    }
+    val choices = remember(announced, discovered, filter.packages) { (announced + discovered + filter.packages).sorted() }
     Text(stringResource(R.string.wm_eq_apps_hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     if (filter.packages.isEmpty()) {
         Text(stringResource(R.string.wm_eq_apps_empty), Modifier.padding(top = 6.dp),
@@ -201,9 +234,13 @@ private fun EqSessionApps(filter: EqAppFilter) {
                     Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (name != pkg) Text(pkg, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     Text(
-                        stringResource(if (pkg in announced) R.string.wm_eq_apps_known else R.string.wm_eq_apps_saved),
+                        stringResource(when (pkg) {
+                            in announced -> R.string.wm_eq_apps_known
+                            in discovered -> R.string.wm_eq_probe_found
+                            else -> R.string.wm_eq_apps_saved
+                        }),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (pkg in announced) colors.primary else colors.onSurfaceVariant,
+                        color = if (pkg in announced || pkg in discovered) colors.primary else colors.onSurfaceVariant,
                     )
                 }
             }

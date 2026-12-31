@@ -61,6 +61,8 @@ internal class MediaEqSessions {
         output?.close(id)
     }
 
+    fun hasSession(id: Int): Boolean = id in music
+
     fun belongsTo(id: Int, players: Set<String>): Boolean = music[id] in players
 
     fun start(next: Output) {

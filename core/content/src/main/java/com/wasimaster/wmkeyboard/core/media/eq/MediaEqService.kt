@@ -36,6 +36,7 @@ object MediaEqState {
     internal fun connected(count: Int) { _attachedCount.value = count }
     internal val playing = MutableStateFlow(false)
     internal val favorite = MutableStateFlow<List<MediaEqBand>?>(null)
+    internal var retry: (() -> Unit)? = null
     internal var refresh: (() -> Unit)? = null
     private var loaded = false
 
@@ -104,7 +105,9 @@ class MediaEqService : Service() {
         if (MediaEqOptions.route.value != EqRoute.GLOBAL) sync()
     }
     private var routeGeneration = 0L
-    private val playback by lazy { MediaEqPlayback(this, targets) {
+    private val probe = EqSessionProbe(this) { sync() }
+    private val playback by lazy { MediaEqPlayback(this, targets, probe::signal) {
+        probe.signal()
         routeGeneration++
         sync()
     } }
@@ -126,7 +129,11 @@ class MediaEqService : Service() {
         // Global can start before any player query completes, even with no session ID.
         val current = when (route) {
             EqRoute.GLOBAL -> emptyMap()
-            EqRoute.SESSION -> MediaEqOptions.apps.value.select(sessions.orEmpty(), MediaEqReceiver.sessions)
+            EqRoute.SESSION -> {
+                val filter = MediaEqOptions.apps.value
+                val ledger = MediaEqReceiver.sessions
+                probe.supplement(filter.select(sessions.orEmpty(), ledger), ledger, filter)
+            }
             EqRoute.AUTO -> sessions ?: return
         }
         if (registered && MediaEqState.running) {
@@ -169,7 +176,14 @@ class MediaEqService : Service() {
             }
             MediaEqReceiver.sessions.start(targets)
             MediaEqState.refresh = playback::refresh
+            MediaEqState.retry = {
+                routeGeneration++
+                probe.signal()
+                playback.refresh()
+                sync()
+            }
             playback.start()
+            probe.start(scope)
             scope.launch {
                 // A slow or unavailable media service must not prevent audio setup.
                 delay(500)
@@ -193,6 +207,8 @@ class MediaEqService : Service() {
         scope.cancel()
         targets.stop()
         MediaEqState.refresh = null
+        MediaEqState.retry = null
+        probe.stop()
         playback.stop()
         pump.stop()
         MediaEqState.connected(0)

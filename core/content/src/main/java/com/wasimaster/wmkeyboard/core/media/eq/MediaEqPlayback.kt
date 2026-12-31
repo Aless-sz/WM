@@ -34,6 +34,7 @@ internal fun acceptsEqAttributes(usage: Int, content: Int): Boolean =
 internal class MediaEqPlayback(
     private val context: Context,
     private val targets: EqSessionTargets,
+    private val audioChanged: () -> Unit,
     private val routeChanged: () -> Unit,
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -60,7 +61,14 @@ internal class MediaEqPlayback(
         detach = { controller -> runCatching { controller.unregisterCallback(callback) }; Unit },
     )
     private val audioChanges = object : AudioManager.AudioPlaybackCallback() {
-        override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>?) = refresh()
+        override fun onPlaybackConfigChanged(configs: MutableList<android.media.AudioPlaybackConfiguration>?) {
+            if (!running) return
+            audioChanged()
+            if (MediaEqOptions.route.value != EqRoute.GLOBAL) refresh()
+            else MediaEqState.playing.value = configs.orEmpty().any {
+                it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA
+            }
+        }
     }
 
     // Only connection/disconnection of output devices invalidates a rejection.
@@ -115,6 +123,15 @@ internal class MediaEqPlayback(
     private data class Reading(val playing: Boolean, val players: Set<String>, val hint: Pair<Int, String>?)
 
     private fun read(): Reading {
+        // Global has no use for controller extras or track/metadata changes.
+        if (MediaEqOptions.route.value == EqRoute.GLOBAL) {
+            if (observing) runCatching { manager?.removeOnActiveSessionsChangedListener(sessionListener) }
+            observing = false
+            watchedControllers.update(emptyList())
+            lastHint = null
+            lastPlayingToken = null
+            return Reading(runCatching { audio?.isMusicActive == true }.getOrDefault(false), emptySet(), null)
+        }
         if (!observing) observing = runCatching {
             manager?.addOnActiveSessionsChangedListener(sessionListener, listener, main)
         }.isSuccess

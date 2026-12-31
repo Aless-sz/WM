@@ -2,6 +2,10 @@ package com.wasimaster.wmkeyboard.core.media.eq
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -31,7 +35,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmkeyboard.content.R
 
-/** Creation, overwrite confirmation and file transfer stay in Settings. */
+/** The keyboard and Settings share drafts and overwrite checks. */
 @Composable
 internal fun NamedEqPresetSettings(
     bands: List<MediaEqBand>, textColor: Color, presetFiles: @Composable (Boolean) -> Unit,
@@ -44,34 +48,53 @@ internal fun NamedEqPresetSettings(
     val selected = library.selected
     var picking by rememberSaveable { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
-    var pendingUpdate by remember { mutableStateOf<NamedEqPreset?>(null) }
+    val inB by MediaEqOptions.inB.collectAsState()
+    val favorite by MediaEqState.favorite.collectAsState()
+    var pendingUpdate by remember { mutableStateOf<EqDraft?>(null) }
+    var stale by remember { mutableStateOf(false) }
+    fun draft() = EqDraft(bands, selected, inB)
 
-    Text(stringResource(R.string.wm_eq_named_presets), color = textColor, style = MaterialTheme.typography.titleSmall)
-    Text(stringResource(R.string.wm_eq_preset_usage, library.presets.size, NamedEqPresets.MAX_PRESETS),
-        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-    if (selected != null) {
-        Text(stringResource(R.string.wm_eq_named_selected, selected.name), color = textColor)
-    }
-    TextButton(enabled = library.presets.isNotEmpty(), onClick = { picking = true }) {
-        Text(stringResource(R.string.wm_eq_named_choose))
-    }
-    TextButton(enabled = library.presets.size < NamedEqPresets.MAX_PRESETS, onClick = { creating = true }) {
-        Text(stringResource(R.string.wm_eq_named_save_new))
-    }
-    if (library.presets.size == NamedEqPresets.MAX_PRESETS) {
-        Text(stringResource(R.string.wm_eq_named_full, NamedEqPresets.MAX_PRESETS), color = textColor)
-    }
-    if (selected != null && selected.bands != bands) {
-        TextButton(onClick = {
-            store.snapshot.value.selected?.let { MediaEqState.update(context, it.bands) }
-        }) {
-            Text(stringResource(R.string.wm_eq_named_restore))
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(stringResource(R.string.wm_eq_named_presets), color = textColor, style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.wm_eq_preset_usage, library.presets.size, NamedEqPresets.MAX_PRESETS),
+                    color = colors.primary, style = MaterialTheme.typography.labelMedium)
+            }
+            if (selected != null) {
+                Text(stringResource(R.string.wm_eq_named_selected, selected.name), color = textColor)
+                if (selected.bands != bands) {
+                    Text(stringResource(R.string.wm_eq_unsaved), color = colors.primary,
+                        style = MaterialTheme.typography.labelMedium)
+                    FilledTonalButton(onClick = { stale = false; pendingUpdate = draft() }) {
+                        Text(stringResource(R.string.wm_eq_named_update))
+                    }
+                    TextButton(onClick = {
+                        store.snapshot.value.selected?.let { MediaEqState.update(context, it.bands) }
+                    }) { Text(stringResource(R.string.wm_eq_named_restore)) }
+                }
+            }
+            if (stale) Text(stringResource(R.string.wm_eq_stale), color = colors.error)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(enabled = library.presets.isNotEmpty(), onClick = { picking = true }) {
+                    Text(stringResource(R.string.wm_eq_named_choose))
+                }
+                OutlinedButton(enabled = library.presets.size < NamedEqPresets.MAX_PRESETS, onClick = { creating = true }) {
+                    Text(stringResource(R.string.wm_eq_named_save_new))
+                }
+            }
+            if (library.presets.size == NamedEqPresets.MAX_PRESETS) {
+                Text(stringResource(R.string.wm_eq_named_full, NamedEqPresets.MAX_PRESETS), color = textColor)
+            }
+            favorite?.takeUnless { old -> library.presets.any { it.bands == old } }?.let { old ->
+                TextButton(onClick = { store.select(null); MediaEqState.update(context, old) }) {
+                    Text(stringResource(R.string.wm_eq_legacy_restore))
+                }
+            }
+            presetFiles(library.presets.isNotEmpty())
         }
-        TextButton(onClick = { pendingUpdate = selected }) {
-            Text(stringResource(R.string.wm_eq_named_update))
-        }
     }
-    presetFiles(library.presets.isNotEmpty())
     if (picking) {
         AlertDialog(
             onDismissRequest = { picking = false },
@@ -141,14 +164,15 @@ internal fun NamedEqPresetSettings(
             },
         )
     }
-    pendingUpdate?.let { expected ->
+    pendingUpdate?.let { source ->
+        val expected = checkNotNull(source.selected)
         AlertDialog(
             onDismissRequest = { pendingUpdate = null },
             title = { Text(stringResource(R.string.wm_eq_named_update)) },
             text = { Text(stringResource(R.string.wm_eq_named_confirm, expected.name)) },
             confirmButton = {
                 TextButton(onClick = {
-                    store.updateSelected(expected, MediaEqState.bands.value)
+                    stale = !source.confirm(store, expected)
                     pendingUpdate = null
                 }) { Text(stringResource(R.string.wm_eq_apply)) }
             },

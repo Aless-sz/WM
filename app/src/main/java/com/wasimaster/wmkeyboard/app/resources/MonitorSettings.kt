@@ -162,7 +162,9 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
     // can otherwise recompose only its own content until the next sensor tick.
     val previewStyle = config
     val showPreview = enabled && permission
-    SideEffect { MonitorSession.preview(context, draft, previewStyle, showPreview) }
+    LaunchedEffect(draft, previewStyle, showPreview) {
+        MonitorSession.preview(context, draft, previewStyle, showPreview)
+    }
     val cancel = {
         MonitorSession.cancel(context, draft)
         close()
@@ -240,6 +242,26 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
                 TextButton(onClick = { pick = true }) { Text(if (config.tint == null) "Color del tema · Cambiar" else "Cambiar color") }
                 Choice("Actualizar cada", monitorRates, config.interval, { if (it == 500L) "0,5 s" else "${it / 1000} s" }) {
                     config = config.copy(interval = it)
+                }
+                Text("Posición", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Note("Ajusta la burbuja incluso con los toques desactivados. Cancelar recupera su posición inicial.")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for ((label, x) in listOf("Izquierda" to 0f, "Centro" to .5f, "Derecha" to 1f)) {
+                        OutlinedButton(onClick = {
+                            draft.place(left = x)
+                            config = draft.badge
+                            MonitorSession.preview(context, draft, config, enabled && permission)
+                        }) { Text(label) }
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for ((label, delta) in listOf("↑ Subir" to -.04f, "↓ Bajar" to .04f)) {
+                        OutlinedButton(onClick = {
+                            draft.place(top = draft.badge.y + delta)
+                            config = draft.badge
+                            MonitorSession.preview(context, draft, config, enabled && permission)
+                        }) { Text(label) }
+                    }
                 }
                 Toggle("Anclar al borde al soltar", config.dock) { config = config.copy(dock = it) }
                 Toggle("Dejar pasar los toques", config.pass) { config = config.copy(pass = it) }

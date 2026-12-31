@@ -11,6 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -129,5 +132,77 @@ class MediaEqCrossPanelTest {
         show(Panel.KEYBOARD)
         compose.onNodeWithText("3 dB").assertExists()
         compose.runOnIdle { assertEquals(changed, MediaEqState.bands.value) }
+    }
+
+    @Test fun updateInCompactKeyboardAndAdaptInSettings() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = context.getSharedPreferences("wm_media_eq", Context.MODE_PRIVATE)
+        prefs.edit().clear().putString("favorite", MediaEqProfile.encode(MediaEqProfile.flat))
+            .putString("named_presets_v1", "[]").commit()
+        MediaEqState.update(context, MediaEqProfile.flat)
+        MediaEqState.favorite.value = MediaEqProfile.flat
+        val store = NamedEqPresets.open(context).also { it.load("Mi sonido") }
+        store.saveNew("Zvx", MediaEqProfile.flat)
+        val keyboard = mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme {
+                if (keyboard.value) Box(Modifier.size(285.dp, 229.dp)) {
+                    MediaEqKeyboard(Color.Blue, Color.Black, Color.White, false, false)
+                } else Box(Modifier.verticalScroll(rememberScrollState())) {
+                    MediaEqControls(Color.Blue, Color.Black, advanced = true)
+                }
+            }
+        }
+        fun tap(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        compose.onNodeWithText("Mi sonido").assertDoesNotExist()
+        tap("Global ▾")
+        tap("Sesión")
+        tap("Solo apps elegidas")
+        tap("Detección con Shizuku")
+        compose.onNodeWithText("En Privacidad", substring = true).assertExists()
+        tap("Volver")
+        compose.onNodeWithText("Sesión ▾").assertExists()
+        tap("Graves")
+        tap("Actualizar")
+        tap("Volver")
+        assertEquals(MediaEqProfile.flat, store.snapshot.value.selected?.bands)
+        tap("Guardar preset")
+        tap("Actualizar «Zvx»")
+        tap("Reemplazar")
+        val saved = store.snapshot.value.presets.single()
+        assertEquals(MediaEqProfile.preset(MediaEqPreset.BASS), saved.bands)
+        tap("Adaptar bandas")
+        tap("10")
+        tap("Volver")
+        assertEquals(saved.bands, MediaEqState.bands.value)
+        compose.runOnIdle { keyboard.value = false }
+        tap("Adaptar bandas")
+        compose.onNode(hasText("10") and hasAnyAncestor(isDialog())).performClick()
+        tap("Aplicar curva")
+        compose.onNodeWithText("Cambios sin guardar").assertExists()
+        assertEquals(10, MediaEqState.bands.value.size)
+        assertEquals(saved, store.snapshot.value.selected)
+        tap("Restaurar ajustes guardados")
+        assertEquals(saved.bands, MediaEqState.bands.value)
+    }
+
+    @Test fun compareSwapsSelectionAndRejectsStaleUpdates() {
+        val context = RuntimeEnvironment.getApplication()
+        context.getSharedPreferences("wm_media_eq", Context.MODE_PRIVATE).edit().clear().commit()
+        MediaEqState.update(context, MediaEqProfile.flat)
+        val store = NamedEqPresets.open(context).also { it.load("Mi sonido") }
+        store.saveNew("A", MediaEqProfile.flat)
+        val first = checkNotNull(store.snapshot.value.selected)
+        val draft = EqDraft(first.bands, first, false)
+        MediaEqOptions.compare(context, true)
+        assertEquals(null, store.snapshot.value.selected)
+        store.saveNew("B", MediaEqProfile.flat)
+        assertEquals(false, draft.confirm(store, first))
+        MediaEqOptions.compare(context, false)
+        assertEquals(first, store.snapshot.value.selected)
+        MediaEqState.update(context, MediaEqProfile.preset(MediaEqPreset.SOFT))
+        assertEquals(false, draft.confirm(store, first))
+        MediaEqOptions.compare(context, true)
+        assertEquals("B", store.snapshot.value.selectedName)
     }
 }

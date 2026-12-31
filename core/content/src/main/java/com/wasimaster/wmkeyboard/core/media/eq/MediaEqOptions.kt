@@ -14,6 +14,15 @@ object MediaEqOptions {
     private val _apps = MutableStateFlow(EqAppFilter())
     internal val apps = _apps.asStateFlow()
     private val _limits = MutableStateFlow(MediaEqLimits())
+    private val _advanced = MutableStateFlow(false)
+    internal val advanced = _advanced.asStateFlow()
+
+    internal fun setAdvanced(context: Context, on: Boolean) {
+        load(context)
+        prefs(context).edit().putBoolean("session_probe", on).apply()
+        _advanced.value = on
+    }
+
     private val _graph = MutableStateFlow(false)
     private val _preamp = MutableStateFlow(0f)
     private val _inB = MutableStateFlow(false)
@@ -52,6 +61,7 @@ object MediaEqOptions {
         val gain = prefs.getInt("max_db", 6).takeIf { it in MediaEqLimits.gainChoices } ?: 6
         _limits.value = MediaEqLimits(count, gain).including(MediaEqProfile.decode(prefs.getString("bands", null)))
         _apps.value = savedApps(prefs)
+        _advanced.value = prefs.getBoolean("session_probe", false)
         _route.value = savedRoute(prefs)
         _graph.value = prefs.getBoolean("graph", false)
         _preamp.value = prefs.getInt("preamp", 0).coerceIn(-20, 0).toFloat()
@@ -64,7 +74,7 @@ object MediaEqOptions {
         if (_route.value == route && prefs(context).getString("audio_route", null) == route.name) return
         _route.value = route
         prefs(context).edit().putString("audio_route", route.name).apply()
-        if (_apps.value.enabled) MediaEqState.refresh?.invoke()
+        MediaEqState.refresh?.invoke()
     }
 
     fun showGraph(context: Context, graph: Boolean) {
@@ -103,9 +113,10 @@ object MediaEqOptions {
         val prefs = prefs(context)
         val current = MediaEqState.bands.value
         val other = prefs.getString("other_curve", null)?.let(MediaEqProfile::decode) ?: current
-        prefs.edit().putString("other_curve", MediaEqProfile.encode(current))
+        val edit = prefs.edit().putString("other_curve", MediaEqProfile.encode(current))
             .putBoolean("comparison_b", useB)
-            .putString("bands", MediaEqProfile.encode(other)).apply()
+            .putString("bands", MediaEqProfile.encode(other))
+        NamedEqPresets.open(context).swapComparison(edit)
         _inB.value = useB
         MediaEqState.update(context, other)
     }

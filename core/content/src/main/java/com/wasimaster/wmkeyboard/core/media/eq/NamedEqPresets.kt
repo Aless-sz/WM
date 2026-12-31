@@ -19,6 +19,20 @@ internal data class NamedEqPresetsSnapshot(
     val selected: NamedEqPreset? get() = presets.firstOrNull { it.name == selectedName }
 }
 
+/** Capture exactly what the user saw before a second editor can change it. */
+internal data class EqDraft(
+    val curve: List<MediaEqBand>,
+    val selected: NamedEqPreset?,
+    val sideB: Boolean,
+) {
+    fun current(store: NamedEqPresets) = curve == MediaEqState.bands.value &&
+        sideB == MediaEqOptions.inB.value && selected == store.snapshot.value.selected
+
+    fun confirm(store: NamedEqPresets, target: NamedEqPreset): Boolean =
+        current(store) && if (target == selected) store.updateSelected(target, curve)
+        else store.replaceConfirmed(target, curve)
+}
+
 /** The keyboard's original favorite is intentionally a separate, single quick slot. */
 internal class NamedEqPresets(private val prefs: SharedPreferences) {
     private val _snapshot = MutableStateFlow(NamedEqPresetsSnapshot())
@@ -80,6 +94,15 @@ internal class NamedEqPresets(private val prefs: SharedPreferences) {
             _snapshot.value = current.copy(selectedName = next?.name)
         }
         next
+    }
+
+    // Change the curve and its named selection together, including on process restart.
+    fun swapComparison(edit: SharedPreferences.Editor) = synchronized(WRITE_LOCK) {
+        val current = readCurrent()
+        val other = prefs.getString("other_named_preset", null)
+            ?.takeIf { name -> current.presets.any { it.name == name } }
+        edit.putString("other_named_preset", current.selectedName).putString(SELECTED, other).apply()
+        _snapshot.value = current.copy(selectedName = other)
     }
 
     /** One transaction. A conflicting name or insufficient room leaves every preset untouched. */

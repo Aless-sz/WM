@@ -58,7 +58,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wasimaster.wmkeyboard.content.R
 
-private data class Editor(val original: MediaEqBand?, val saving: List<MediaEqBand>? = null)
+private data class Editor(
+    val original: MediaEqBand?,
+    val saving: EqDraft? = null,
+    val updateSelected: Boolean = false,
+    val adapt: Boolean = false,
+    val routes: Boolean = false,
+)
 
 @Composable
 fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, graph: Boolean) {
@@ -67,13 +73,13 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
     val bands by MediaEqState.bands.collectAsState()
     val status by MediaEqState.status.collectAsState()
     val playing by MediaEqState.playing.collectAsState()
-    val favorite by MediaEqState.favorite.collectAsState()
     val limits by MediaEqOptions.limits.collectAsState()
     val inB by MediaEqOptions.inB.collectAsState()
     val library = remember(context) { NamedEqPresets.open(context) }
     val legacyName = stringResource(R.string.wm_eq_mine)
     LaunchedEffect(library) { library.load(legacyName) }
     val savedPresets by library.snapshot.collectAsState()
+    fun draft() = EqDraft(bands, savedPresets.selected, inB)
     var selectedHz by remember { mutableStateOf(160) }
     var editor by remember { mutableStateOf<Editor?>(null) }
     fun update(next: List<MediaEqBand>) = MediaEqState.update(context, next)
@@ -86,8 +92,17 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
         modifier = Modifier.fillMaxSize(),
         label = "eqBandEditor",
     ) { edit ->
-        if (edit?.saving != null) {
-            PresetPad(library, edit.saving, accent, ink, surface) { editor = null }
+        if (edit?.routes == true) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
+                PadKey(stringResource(R.string.wm_eq_back), accent, surface) { editor = null }
+                EqRouteSettings()
+            }
+        } else if (edit?.saving != null) {
+            if (edit.adapt) {
+                EqBandAdapter(library, edit.saving, accent, ink, surface) { editor = null }
+            } else {
+                PresetPad(library, edit.saving, edit.updateSelected, accent, ink, surface) { editor = null }
+            }
         } else if (edit != null) {
             BandPad(edit.original, bands, accent, ink, surface, onCancel = { editor = null }) commit@{ band ->
                 val current = MediaEqState.bands.value
@@ -110,16 +125,28 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).height(panelHeight),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(
-                        stringResource(status.panelLabel(playing)),
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        color = ink,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                    )
+                    val route by MediaEqOptions.route.collectAsState()
+                    val mode = stringResource(R.string.wm_eq_route)
+                    Row(Modifier.clickable(role = Role.Button, onClickLabel = mode) {
+                        editor = Editor(null, routes = true)
+                    }.padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(stringResource(route.titleId()) + " ▾", color = accent, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text(
+                            stringResource(status.panelLabel(playing)),
+                            modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
+                            color = ink, fontSize = 12.sp, lineHeight = 16.sp,
+                        )
+                    }
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         savedPresets.selected?.let { entry ->
+                            if (entry.bands != bands) {
+                                PadKey(stringResource(R.string.wm_eq_update_short), surface, accent) {
+                                    editor = Editor(null, draft(), updateSelected = true)
+                                }
+                            }
                             PadKey("♪ " + entry.name, if (entry.bands == bands) accent else ink, surface) {
                                 library.select(entry.name)?.let { update(it.bands) }
                             }
@@ -140,12 +167,10 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                             PadKey("+ " + stringResource(R.string.wm_eq_insert), accent, surface) { editor = Editor(null) }
                         }
                         PadKey(stringResource(R.string.wm_eq_save_preset), accent, surface) {
-                            editor = Editor(null, MediaEqState.bands.value)
+                            editor = Editor(null, draft())
                         }
-                        favorite?.takeUnless { old ->
-                            savedPresets.presets.any { it.name == legacyName && it.bands == old }
-                        }?.let { saved ->
-                            PadKey(stringResource(R.string.wm_eq_mine), accent, surface) { update(saved) }
+                        PadKey(stringResource(R.string.wm_eq_adapt), accent, surface) {
+                            editor = Editor(null, draft(), adapt = true)
                         }
                         PadKey(if (inB) "B → A" else "A → B", accent, surface) {
                             MediaEqOptions.compare(context, !inB)
@@ -233,7 +258,8 @@ private fun BandPad(
     surface: Color, onCancel: () -> Unit, commit: (MediaEqBand?) -> Unit,
 ) {
     var hz by remember(original) { mutableStateOf(original?.hz?.toString().orEmpty()) }
-    var db by remember(original) { mutableStateOf(original?.db ?: 0) }
+    var manualDb by remember(original) { mutableStateOf(original?.db) }
+    val db = manualDb ?: bands.gainAt(hz.toIntOrNull())
     val changedElsewhere = original != null && original !in bands
     val limits by MediaEqOptions.limits.collectAsState()
     val error = MediaEqProfile.validate(hz, db.toString(), bands, original?.hz, limits)
@@ -241,9 +267,9 @@ private fun BandPad(
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(hz.ifEmpty { "—" } + " Hz", color = ink, fontSize = 18.sp)
-            PadKey("−", accent, surface, enabled = db > -limits.maxDb) { db-- }
+            PadKey("−", accent, surface, enabled = db > -limits.maxDb) { manualDb = db - 1 }
             Text(stringResource(R.string.wm_eq_db, db), color = ink)
-            PadKey("+", accent, surface, enabled = db < limits.maxDb) { db++ }
+            PadKey("+", accent, surface, enabled = db < limits.maxDb) { manualDb = db + 1 }
         }
         if (changedElsewhere || error != null) {
             val message = if (changedElsewhere) stringResource(R.string.wm_eq_band_changed) else checkNotNull(error).message(limits)
@@ -290,14 +316,14 @@ internal fun PadKey(
 /** Local entry also works inside a non-focusable overlay. Never send keys to the host IME client. */
 @Composable
 private fun PresetPad(
-    library: NamedEqPresets, curve: List<MediaEqBand>, accent: Color, ink: Color,
+    library: NamedEqPresets, draft: EqDraft, updateSelected: Boolean, accent: Color, ink: Color,
     surface: Color, close: () -> Unit,
 ) {
     val snapshot by library.snapshot.collectAsState()
     var name by remember { mutableStateOf("") }
     var caps by remember { mutableStateOf(true) }
     var symbols by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf<NamedEqPreset?>(null) }
+    var pending by remember { mutableStateOf(draft.selected.takeIf { updateSelected }) }
     var stale by remember { mutableStateOf(false) }
     val invalid = NamedEqPresets.validateName(name, snapshot.presets)
     val duplicate = NamedEqPresets.matching(name, snapshot.presets)
@@ -314,12 +340,17 @@ private fun PresetPad(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
+        if (!draft.current(library)) {
+            Text(stringResource(R.string.wm_eq_stale), color = ink)
+            PadKey(stringResource(R.string.wm_eq_back), ink, surface, onClick = close)
+            return@Column
+        }
         if (expected != null) {
             Text(stringResource(R.string.wm_eq_named_confirm, expected.name), color = ink)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PadKey(stringResource(R.string.wm_eq_back), ink, surface) { pending = null }
+                PadKey(stringResource(R.string.wm_eq_back), ink, surface) { if (updateSelected) close() else pending = null }
                 PadKey(stringResource(R.string.wm_eq_replace), accent, surface) {
-                    if (library.replaceConfirmed(expected, curve)) close()
+                    if (draft.confirm(library, expected)) close()
                     else {
                         pending = null
                         stale = true
@@ -327,6 +358,11 @@ private fun PresetPad(
                 }
             }
             return@Column
+        }
+        if (name.isEmpty() && draft.selected != null && draft.selected.bands != draft.curve) {
+            PadKey(stringResource(R.string.wm_eq_update_name, draft.selected.name), accent, surface) {
+                pending = draft.selected
+            }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -342,7 +378,7 @@ private fun PresetPad(
             PadKey(stringResource(if (duplicate == null) R.string.wm_eq_store else R.string.wm_eq_replace),
                 surface, accent, Modifier.padding(start = 5.dp), enabled = invalid == null || duplicate != null, compact = true) {
                 if (duplicate != null) pending = duplicate
-                else if (library.saveNew(name, curve)) close()
+                else if (draft.current(library) && library.saveNew(name, draft.curve)) close()
                 else stale = true
             }
         }

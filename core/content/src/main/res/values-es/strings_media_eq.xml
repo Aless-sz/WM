@@ -90,9 +90,9 @@
     <string name="wm_eq_auto">Auto</string>
     <string name="wm_eq_direct">Sesión</string>
     <string name="wm_eq_mix">Global</string>
-    <string name="wm_eq_route_auto">Prioriza la sesión del reproductor. Si falta, intenta usar la mezcla global.</string>
+    <string name="wm_eq_route_auto">Primero intenta usar la sesión del reproductor. Si falla, puede afectar también a juegos y otras apps al usar la mezcla global.</string>
     <string name="wm_eq_route_direct">Solo usa sesiones compatibles del reproductor. Deja los demás sonidos sin cambios.</string>
-    <string name="wm_eq_route_mix">Intenta ajustar toda la mezcla, incluidos otros sonidos. Si hace falta, aproxima la curva con bandas fijas de Android. Algunas salidas omiten ambos efectos.</string>
+    <string name="wm_eq_route_mix">Intenta ajustar toda la mezcla, incluidos juegos y notificaciones. Si el motor principal falla, intenta usar las bandas fijas de Android. El resultado depende de la salida.</string>
     <string name="wm_eq_fixed">Global solicitado · curva aproximada con bandas fijas</string>
     <string name="wm_eq_global_failed">Global no disponible · prueba Auto</string>
     <string name="wm_eq_usage">%1$d de %2$d bandas · ±%3$d dB</string>
@@ -117,4 +117,19 @@
     <string name="wm_eq_apps_known">Sesión detectada</string>
     <string name="wm_eq_apps_saved">Guardada · sin sesión</string>
     <string name="wm_eq_apps_inactive">La selección de apps solo se aplica en Sesión. Aquí la mezcla global puede afectar a otras apps.</string>
+    <string name="wm_eq_update_short">Actualizar</string>
+    <string name="wm_eq_update_name">Actualizar «%1$s»</string>
+    <string name="wm_eq_unsaved">Cambios sin guardar</string>
+    <string name="wm_eq_legacy_restore">Recuperar favorito anterior</string>
+    <string name="wm_eq_adapt">Adaptar bandas</string>
+    <string name="wm_eq_adapt_title">Bandas  ·  %1$d → %2$d</string>
+    <string name="wm_eq_adapt_apply">Aplicar curva</string>
+    <string name="wm_eq_merge_hint">Menos bandas aproximan la curva. Puede cambiar el sonido. El preset guardado se conserva.</string>
+    <string name="wm_eq_split_hint">Las bandas nuevas heredan la ganancia de cada tramo. Elige una cantidad para ver la propuesta.</string>
+    <string name="wm_eq_retry">Volver a detectar</string>
+    <string name="wm_eq_probe">Detección con Shizuku</string>
+    <string name="wm_eq_probe_hint">Busca sesiones multimedia activas al cambiar la reproducción. Solo se aplican a las apps que marques. Depende del dispositivo.</string>
+    <string name="wm_eq_probe_grant">En Privacidad → Permisos, activa las funciones de Shizuku y autoriza a WM en Shizuku. Las sesiones normales siguen disponibles.</string>
+    <string name="wm_eq_probe_failed">No se pudo consultar la lista de Android. Las sesiones normales siguen disponibles.</string>
+    <string name="wm_eq_probe_found">Sesión detectada con Shizuku</string>
 </resources>

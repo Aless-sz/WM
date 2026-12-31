@@ -114,6 +114,10 @@ internal class BadgeDraft(val metric: Gauge, initial: Badge, var enabled: Boolea
         badge = badge.moved(x, y)
     }
 
+    fun place(left: Float? = null, top: Float? = null) {
+        badge = badge.copy(x = left ?: badge.x, y = top ?: badge.y).normalized()
+    }
+
     fun reset() {
         badge = Badge.defaultFor(metric)
         enabled = false

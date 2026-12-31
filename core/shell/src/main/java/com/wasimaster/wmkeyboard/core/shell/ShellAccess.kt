@@ -182,6 +182,29 @@ object ShellAccess {
         }
     }
 
+    // No su fallback. Filter in the user service, before crossing Binder. Never
+    // forward tags, track names, playback history, device IDs, or other dump sections.
+    internal val playbackRows = """
+        sed -n '
+        /^ *players: *$/,/^ *ducked players piids: */ {
+          /^ *players: *$/s/.*/BEGIN/p
+          /^ *ducked players piids: */ {
+            s/.*/END/p
+            q
+          }
+          s/^ *AudioPlaybackConfiguration piid:[0-9]* .* u\/pid:\([0-9]*\)\/[0-9]* state:\([a-zA-Z]*\) attr:AudioAttributes: usage=\([A-Z_]*\) content=\([A-Z_]*\) .* sessionId:\([0-9]*\) mutedState:\([a-zA-Z]*\).*/\1 \2 \3 \4 \5 \6/p
+        }' | head -n 66
+    """.trimIndent()
+
+    suspend fun activePlaybackRows(context: Context): String? = withContext(Dispatchers.IO) {
+        if (!ShellFeatures.isEnabled(context) || !_granted.value) return@withContext null
+        runCatching {
+            val binder = userService(context) ?: return@runCatching null
+            if (!ShellFeatures.isEnabled(context) || !_granted.value) return@runCatching null
+            parse(binder.exec("dumpsys -t 2 audio | $playbackRows"))?.takeIf { it.ok }?.output
+        }.getOrNull()
+    }
+
     private suspend fun execRoot(command: String): ShellResult? = withTimeoutOrNull(ROOT_TIMEOUT_MS) {
         runCatching { parse(ShellUserService.runCommand(listOf("su", "-c", command))) }.getOrNull()
     }

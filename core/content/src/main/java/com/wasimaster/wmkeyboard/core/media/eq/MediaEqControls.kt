@@ -101,7 +101,6 @@ fun MediaEqControls(
     val bands by MediaEqState.bands.collectAsState()
     val limits by MediaEqOptions.limits.collectAsState()
     val playing by MediaEqState.playing.collectAsState()
-    val favorite by MediaEqState.favorite.collectAsState()
     val status by MediaEqState.status.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (Build.VERSION.SDK_INT < 28) {
@@ -132,13 +131,6 @@ fun MediaEqControls(
                         MediaEqPreset.BASS -> R.string.wm_eq_bass
                         MediaEqPreset.SOFT -> R.string.wm_eq_soft
                     })) },
-                )
-            }
-            if (!advanced && favorite != null) {
-                FilterChip(
-                    selected = favorite == bands,
-                    onClick = { favorite?.let { MediaEqState.update(context, it) } },
-                    label = { Text(stringResource(R.string.wm_eq_mine)) },
                 )
             }
         }
@@ -234,6 +226,20 @@ private fun SettingsBandEditor(
             Text(stringResource(R.string.wm_eq_add), color = if (hasRoom) accent else textColor.copy(alpha = .42f))
         }
     }
+    var adapting by remember { mutableStateOf<EqDraft?>(null) }
+    val store = remember(context) { NamedEqPresets.open(context) }
+    TextButton(onClick = {
+        adapting = EqDraft(bands, store.snapshot.value.selected, MediaEqOptions.inB.value)
+    }) { Text(stringResource(R.string.wm_eq_adapt)) }
+    adapting?.let { source ->
+        AlertDialog(
+            onDismissRequest = { adapting = null },
+            text = {
+                EqBandAdapter(store, source, accent, textColor, surface) { adapting = null }
+            },
+            confirmButton = {},
+        )
+    }
     if (adding || editing != null) {
         EqBandEditor(editing, bands, textColor, dismiss) commit@{ replacement ->
             val current = MediaEqState.bands.value
@@ -259,7 +265,8 @@ private fun EqBandEditor(
     commit: (MediaEqBand?) -> Unit,
 ) {
     var hz by rememberSaveable(band?.hz) { mutableStateOf(band?.hz?.toString().orEmpty()) }
-    var db by rememberSaveable(band?.hz) { mutableStateOf(band?.db?.toString() ?: "0") }
+    var manualDb by rememberSaveable(band?.hz) { mutableStateOf(band?.db?.toString()) }
+    val db = manualDb ?: bands.gainAt(hz.toIntOrNull()).toString()
     val changedElsewhere = band != null && band !in bands
     val limits by MediaEqOptions.limits.collectAsState()
     var editFrequency by rememberSaveable(band?.hz) { mutableStateOf(band?.quick != true) }
@@ -303,7 +310,7 @@ private fun EqBandEditor(
                 }
                 OutlinedTextField(
                     value = db,
-                    onValueChange = { db = it.take(4) },
+                    onValueChange = { manualDb = it.take(4) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text(stringResource(R.string.wm_eq_gain)) },

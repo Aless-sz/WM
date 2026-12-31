@@ -102,4 +102,18 @@ class MonitorModelTest {
         assertEquals("Activo · 1", Gauge.EQ.label(1.0))
         assertEquals("Apagado", Gauge.EQ.label(-1.0))
     }
+
+    @Test fun positionShortcutsKeepOtherAxisAndSurviveStaleStyle() {
+        val start = Badge.defaultFor(Gauge.RAM).copy(pass = true, dock = true)
+        val draft = BadgeDraft(Gauge.RAM, start, true)
+        draft.place(left = .5f)
+        assertEquals(start.y, draft.badge.y)
+        draft.place(top = .85f)
+        draft.configure(start.copy(size = 64))
+        assertEquals(start.copy(x = .5f, y = .85f, size = 64), draft.badge)
+        draft.place(top = 1.2f)
+        assertEquals(1f, draft.badge.y)
+        draft.place(left = 1f)
+        assertEquals(draft.badge, Badge.decode(Gauge.RAM, draft.badge.encode()))
+    }
 }
