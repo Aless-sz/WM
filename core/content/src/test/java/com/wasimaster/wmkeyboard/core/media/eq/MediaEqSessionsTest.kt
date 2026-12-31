@@ -104,9 +104,10 @@ class MediaEqSessionsTest {
 
     @Test fun boundsAndCapacityAreExplicit() {
         val base = MediaEqProfile.flat
-        assertNull(MediaEqProfile.validate("40", "-6", base))
+        assertNull(MediaEqProfile.validate("20", "-6", base))
+        assertNull(MediaEqProfile.validate("31", "-6", base))
         assertNull(MediaEqProfile.validate("16000", "6", base))
-        for (hz in listOf("39", "16001", "0", "abc")) {
+        for (hz in listOf("19", "16001", "0", "abc")) {
             assertEquals(MediaEqProfile.InvalidBand.FREQUENCY, MediaEqProfile.validate(hz, "0", base))
         }
         assertEquals(MediaEqProfile.InvalidBand.GAIN, MediaEqProfile.validate("500", "7", base))
@@ -117,9 +118,10 @@ class MediaEqSessionsTest {
     }
 
     @Test fun graphScaleAndGainFollowTheSliders() {
-        assertEquals(0f, MediaEqProfile.position(40), 0.0001f)
+        assertEquals(0f, MediaEqProfile.position(20), 0.0001f)
         assertEquals(1f, MediaEqProfile.position(16000), 0.0001f)
-        assertEquals(0.5f, MediaEqProfile.position(800), 0.0001f)
+        assertEquals(566, MediaEqProfile.frequency(0.5f))
+        assertEquals(0.5f, MediaEqProfile.position(566), 0.0001f)
         assertEquals(3, MediaEqProfile.dragGain(0, -0.25f))
         assertEquals(6, MediaEqProfile.dragGain(2, -0.8f))
         assertEquals(-6, MediaEqProfile.dragGain(-3, 0.8f))

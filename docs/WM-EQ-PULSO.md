@@ -386,3 +386,7 @@ Base `6ee215549c`. Código `3e32a497afe1ef87d8bd61a598e5e63b10793270`, rama `qa/
 
 - Solicitud de Aless: permitir bandas desde 20 Hz (incluida 31 Hz), manteniendo el máximo de 16.000 Hz, los límites de ganancia, los tres puntos originales y los presets. Se sincronizan validación, normalización, escala gráfica y textos ES/EN. No cambia el motor, selección de apps, Shizuku, paquete, ni firma.
 - Añadida regresión de validación 19/20/31/16.001 Hz y persistencia de bandas bajas; actualizada la cobertura de arrastre y normalización. Pendientes ejecución de pruebas del commit, integración en una candidata posterior con mayor versionCode, y comprobación física: DynamicsProcessing usa cortes superiores de banda, no centros de filtros paramétricos; el efecto real depende del dispositivo. No distribuir una segunda APK firmada con código 564.
+
+### Candidata 565: solo ampliación del rango
+
+El run 53005656242 compiló las pruebas pero falló en dos aserciones de MediaEqSessionsTest que todavía exigían el mínimo de 40 Hz y el punto medio de 800 Hz. Se actualizan las aserciones al contrato de 20 Hz y se conserva la prueba de rechazo por debajo del mínimo. Nueva candidata ARM64 565 (EQ.6), con notas y prueba de transición 564→565; no incluye el trabajo de detección Shizuku previsto para otra candidata. Pendientes CI, firma privada y validación física. No tocar Main, ES ni iOS.
