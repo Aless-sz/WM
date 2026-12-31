@@ -381,3 +381,8 @@ Base `6ee215549c`. Código `3e32a497afe1ef87d8bd61a598e5e63b10793270`, rama `qa/
 1. Actualizar sobre 563 sin desinstalar. Comprobar modo previo, temas y presets. Activar Sesión y Solo apps elegidas, reproducir Spotify y marcarlo. Si no comunica una sesión, registrar ese resultado por separado.
 2. Con Spotify y PUBG reproduciendo a la vez, bajar temporalmente la preamplificación a −10 dB a volumen moderado. Debe disminuir la música mientras los sonidos del juego mantienen su nivel. Desmarcar Spotify y comprobar que el EQ espera y se recupera la música original. Volver a marcarlo y restaurar la preamplificación previa.
 3. Repetir tras pausa, reapertura, cambios de pista y salida por altavoz, cable y Bluetooth. Verificar aparte YouTube y Morphe en Global y Sesión. Registrar si aparece sesión y si cambia el sonido por separado. Falta medir consumo, latencia y microcortes.
+
+### Ajuste puntual de rango (31 dic)
+
+- Solicitud de Aless: permitir bandas desde 20 Hz (incluida 31 Hz), manteniendo el máximo de 16.000 Hz, los límites de ganancia, los tres puntos originales y los presets. Se sincronizan validación, normalización, escala gráfica y textos ES/EN. No cambia el motor, selección de apps, Shizuku, paquete, ni firma.
+- Añadida regresión de validación 19/20/31/16.001 Hz y persistencia de bandas bajas; actualizada la cobertura de arrastre y normalización. Pendientes ejecución de pruebas del commit, integración en una candidata posterior con mayor versionCode, y comprobación física: DynamicsProcessing usa cortes superiores de banda, no centros de filtros paramétricos; el efecto real depende del dispositivo. No distribuir una segunda APK firmada con código 564.

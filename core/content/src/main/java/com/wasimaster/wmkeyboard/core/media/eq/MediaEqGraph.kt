@@ -68,7 +68,7 @@ internal fun ColumnScope.BandGraph(
     }
     val fill = remember(accent) { Brush.verticalGradient(listOf(accent.copy(alpha = .32f), Color.Transparent)) }
     val grid = remember {
-        val hz = intArrayOf(40, 100, 500, 1000, 5000, 16000)
+        val hz = intArrayOf(MediaEqProfile.MIN_HZ, 100, 500, 1000, 5000, MediaEqProfile.MAX_HZ)
         FloatArray(hz.size) { MediaEqProfile.position(hz[it]) }
     }
     val limits by MediaEqOptions.limits.collectAsState()

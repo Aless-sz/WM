@@ -20,7 +20,7 @@
     <string name="wm_eq_mids">Medios</string>
     <string name="wm_eq_highs">Agudos</string>
     <string name="wm_eq_db">%1$d dB</string>
-    <string name="wm_eq_custom">40 a 16.000 Hz · Hasta %1$d bandas · ±%2$d dB</string>
+    <string name="wm_eq_custom">20 a 16.000 Hz · Hasta %1$d bandas · ±%2$d dB</string>
     <string name="wm_eq_hz">Frecuencia (Hz)</string>
     <string name="wm_eq_gain">Ganancia (dB)</string>
     <string name="wm_eq_add">Agregar banda</string>
@@ -30,7 +30,7 @@
     <string name="wm_eq_band_changed">Esta banda cambió. Cierra y vuelve a abrir el editor.</string>
     <string name="wm_eq_frequency_example">Ejemplo: %1$d Hz</string>
     <string name="wm_eq_empty">Falta la frecuencia.</string>
-    <string name="wm_eq_invalid_hz">Usa de 40 a 16.000 Hz.</string>
+    <string name="wm_eq_invalid_hz">Usa de 20 a 16.000 Hz.</string>
     <string name="wm_eq_invalid_db">Usa de −%1$d a +%1$d dB.</string>
     <string name="wm_eq_duplicate">Esta frecuencia ya existe.</string>
     <string name="wm_eq_full">Ya hay cinco bandas adicionales.</string>

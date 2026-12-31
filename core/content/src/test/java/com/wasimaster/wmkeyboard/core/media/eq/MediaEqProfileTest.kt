@@ -12,14 +12,27 @@ class MediaEqProfileTest {
 
     @Test fun profileIsBoundedUniqueAndSorted() {
         val normalized = MediaEqProfile.normalize(
-            listOf(MediaEqBand(160, 100), MediaEqBand(160, -100), MediaEqBand(22, 6)) +
+            listOf(MediaEqBand(160, 100), MediaEqBand(160, -100), MediaEqBand(19, 6)) +
                 (100..129).map { MediaEqBand(it, 90) },
         )
         assertEquals(20, normalized.size)
         assertEquals(normalized.sortedBy { it.hz }, normalized)
-        assertTrue(normalized.all { it.db in -20..20 && it.hz in 40..16_000 })
+        assertTrue(normalized.all { it.db in -20..20 && it.hz in 20..16_000 })
         assertEquals(-20, normalized.first { it.hz == 160 }.db)
         assertEquals(normalized, MediaEqProfile.decode(MediaEqProfile.encode(normalized)))
+    }
+
+    @Test fun lowFrequencyBandsValidateAndSurvivePresetStorage() {
+        val profile = MediaEqProfile.flat + listOf(MediaEqBand(20, -3), MediaEqBand(31, -4))
+        assertEquals(null, MediaEqProfile.validate("20", "-3", MediaEqProfile.flat))
+        assertEquals(null, MediaEqProfile.validate("31", "-4", MediaEqProfile.flat))
+        assertEquals(MediaEqProfile.InvalidBand.FREQUENCY,
+            MediaEqProfile.validate("19", "0", MediaEqProfile.flat))
+        assertEquals(MediaEqProfile.InvalidBand.FREQUENCY,
+            MediaEqProfile.validate("16001", "0", MediaEqProfile.flat))
+        val restored = MediaEqProfile.decode(MediaEqProfile.encode(profile))
+        assertEquals(MediaEqProfile.normalize(profile), restored)
+        assertEquals(listOf(20, 31), restored.filter { !it.quick }.map { it.hz })
     }
 
     @Test fun boostReducesInputRatherThanClipping() {
@@ -60,7 +73,7 @@ class MediaEqProfileTest {
         })
         val random = kotlin.random.Random(43)
         repeat(500) {
-            val next = (40..16000).let { range ->
+            val next = (20..16000).let { range ->
                 List(8) { range.first + random.nextInt(range.last - range.first) }.distinct().sorted()
             }
             if (next.size == 8) {
@@ -87,7 +100,7 @@ class MediaEqProfileTest {
             MediaEqProfile.position(hz) - MediaEqProfile.position(source.hz), -.25f)
         assertEquals(source.copy(hz = 1798, db = 3), dragTo(1800))
         assertEquals(source.copy(hz = 10000, db = 3), dragTo(10000))
-        assertEquals(source.copy(hz = 40, db = -6), MediaEqProfile.dragged(source, others, -2f, 2f))
+        assertEquals(source.copy(hz = 20, db = -6), MediaEqProfile.dragged(source, others, -2f, 2f))
         assertEquals(source.copy(hz = 16000, db = 6), MediaEqProfile.dragged(source, others, 2f, -2f))
         assertEquals(others.sortedBy { it.hz },
             MediaEqProfile.normalize(others + dragTo(10000)).filterNot { it.hz == 10000 })

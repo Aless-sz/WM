@@ -40,7 +40,7 @@ data class MediaEqLimits(val maxBands: Int = 8, val maxDb: Int = 6) {
 
 object MediaEqProfile {
     const val MAX_CUSTOM = 17
-    const val MIN_HZ = 40
+    const val MIN_HZ = 20
     const val MAX_HZ = 16000
     const val MAX_DB = 20
     private val logRange = ln(MAX_HZ.toDouble() / MIN_HZ)
