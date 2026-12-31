@@ -167,4 +167,27 @@ class MonitorSessionTest {
         touch(MotionEvent.ACTION_UP, 300f)
         assertEquals(1, releases)
     }
+
+    @Test fun historyUsesTapsOnlyAndNeverInterceptsPassThrough() {
+        val badge = MonitorBadge(context, ram)
+        var taps = 0
+        badge.setOnClickListener { taps++ }
+        badge.move = { _, _, _ -> }
+        fun touch(action: Int, x: Float = 0f) {
+            val event = MotionEvent.obtain(0, 0, action, x, 0f, 0)
+            try { badge.onTouchEvent(event) } finally { event.recycle() }
+        }
+        touch(MotionEvent.ACTION_DOWN)
+        touch(MotionEvent.ACTION_UP)
+        assertEquals(1, taps)
+        touch(MotionEvent.ACTION_DOWN)
+        touch(MotionEvent.ACTION_MOVE, 300f)
+        touch(MotionEvent.ACTION_UP, 300f)
+        touch(MotionEvent.ACTION_DOWN)
+        touch(MotionEvent.ACTION_CANCEL)
+        badge.render(start.copy(pass = true), 0, emptyList())
+        touch(MotionEvent.ACTION_DOWN)
+        touch(MotionEvent.ACTION_UP)
+        assertEquals(1, taps)
+    }
 }

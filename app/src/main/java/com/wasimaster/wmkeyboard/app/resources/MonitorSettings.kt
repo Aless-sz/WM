@@ -79,6 +79,7 @@ internal fun MonitorSettings(back: () -> Unit) {
     }
     BackHandler(enabled = selected == null && !reset, onBack = back)
     SettingsGroup(TITLE, info = "Toca un indicador para ajustar su diseño y activarlo. Arrástralo en pantalla para moverlo. " +
+        "Toca una burbuja numérica para abrir o cerrar su historial. " +
         "Todas las lecturas se pausan con la pantalla apagada. Al detener el último indicador se detiene el servicio. " +
         "El guion indica que falta una medición, por ejemplo cuando Android restringe el sensor.") {
         item { WmRow("Volver a Recursos", icon = Icons.Outlined.Speed, onClick = back) }
@@ -264,7 +265,7 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
                     }
                 }
                 Toggle("Dejar pasar los toques", config.pass) { config = config.copy(pass = it) }
-                if (config.pass) Note("Se bloquea el arrastre. Android puede reducir la opacidad o impedir los toques si hay otras superposiciones.")
+                if (config.pass) Note("Se bloquean el arrastre y los toques sobre el indicador. Android puede reducir la opacidad o impedir los toques si hay otras superposiciones.")
                 if (Build.VERSION.SDK_INT >= 30) {
                     Toggle("Ocultar en pantalla completa", config.immersive) { config = config.copy(immersive = it) }
                     if (config.immersive) Note("Se oculta cuando Android indica que la barra de estado desapareció.")

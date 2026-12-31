@@ -1,5 +1,7 @@
 package com.wasimaster.wmkeyboard.app.resources
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.view.animation.DecelerateInterpolator
 import android.app.KeyguardManager
@@ -300,6 +302,58 @@ internal class MonitorService : Service() {
         private val maxY get() = (resources.displayMetrics.heightPixels - params.height).coerceAtLeast(1)
         private var slide: ValueAnimator? = null
 
+        private var revealAnimator: ValueAnimator? = null
+        private var expanded = false
+
+        private fun collapse() {
+            revealAnimator?.apply { removeAllListeners(); cancel() }
+            revealAnimator = null
+            expanded = false
+            if (badge.historyOnLeft) params.x += params.width - badge.badgeWidth
+            badge.historyOnLeft = false
+            badge.reveal = 0f
+            params.width = badge.badgeWidth
+        }
+
+        private fun toggleHistory() {
+            if (!added || hidden || dragging || badge.badge.pass || slide?.isRunning == true) return
+            if (params.width == badge.badgeWidth) {
+                val left = params.x
+                val right = maxX - left
+                val room = minOf(badge.badgeHeight * 2, maxOf(left, right))
+                if (room < badge.badgeHeight) return
+                badge.historyOnLeft = left > right
+                if (badge.historyOnLeft) params.x -= room
+                params.width += room
+                layout()
+            }
+            expanded = !expanded
+            revealAnimator?.apply { removeAllListeners(); cancel() }
+            val end = if (expanded) 1f else 0f
+            if (Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled()) {
+                if (expanded) badge.reveal = end else {
+                    collapse()
+                    layout()
+                }
+                return
+            }
+            revealAnimator = ValueAnimator.ofFloat(badge.reveal, end).apply {
+                duration = if (expanded) 300L else 200L
+                interpolator = DecelerateInterpolator()
+                addUpdateListener { badge.reveal = it.animatedValue as Float }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        revealAnimator = null
+                        if (!expanded && added) {
+                            collapse()
+                            layout()
+                        }
+                    }
+                })
+            }
+            revealAnimator?.start()
+        }
+
         private fun stopSlide() {
             slide?.cancel()
             slide = null
@@ -327,10 +381,14 @@ internal class MonitorService : Service() {
         }
 
         init {
+            if (metric != Gauge.EQ && metric != Gauge.GLOBAL_FPS) {
+                badge.setOnClickListener { toggleHistory() }
+            }
             badge.holdDock = { held ->
                 slide?.let { if (held) it.pause() else if (it.isPaused) it.resume() }
             }
             badge.move = { dx, dy, done ->
+                if (!dragging) collapse()
                 stopSlide()
                 params.x = (params.x + dx.roundToInt()).coerceIn(0, maxX)
                 params.y = (params.y + dy.roundToInt()).coerceIn(0, maxY)
@@ -363,6 +421,7 @@ internal class MonitorService : Service() {
         }
         fun update(config: Badge, force: Boolean = false) {
             val same = config == badge.badge
+            if (!dragging && (!same || force)) collapse()
             val wasX = params.x
             val movedSide = config.x != badge.badge.x
             if (config.core != badge.badge.core) sampled = false
@@ -381,6 +440,7 @@ internal class MonitorService : Service() {
             badge.render(badge.badge, MonitorSession.accent.value, points)
         }
         fun remove() {
+            collapse()
             stopSlide()
             if (added) runCatching { manager.removeViewImmediate(badge) }
             added = false

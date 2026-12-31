@@ -8,7 +8,7 @@
 
 - En Sesión → Solo apps elegidas puedes probar la detección opcional con Shizuku. Puedes volver a detectar sin reiniciar el EQ. Global evita consultar los datos de los reproductores. Una sesión detectada no garantiza que la salida procese el audio.
 
-- Toca el modo encima de las bandas para abrir sus ajustes. En Recursos puedes colocar cada burbuja desde su editor y ver los cambios antes de guardar. Al soltarla se desliza suavemente al borde más cercano.
+- Toca el modo encima de las bandas para abrir sus ajustes. En Recursos puedes colocar cada burbuja desde su editor y ver los cambios antes de guardar. Al soltarla se desliza suavemente al borde más cercano. Toca una burbuja numérica para desplegar su historial y otra vez para cerrarlo.
 
 ### Historial de WM Keyboard EQ
 

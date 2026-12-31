@@ -24,6 +24,12 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
     private var accent = Color.WHITE
     private var readings = emptyList<Reading>()
     private var valueText = "—"
+    var historyOnLeft = false
+    var reveal = 0f
+        set(value) {
+            field = value
+            invalidate()
+        }
     private var downX = 0f
     private var downY = 0f
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -57,13 +63,25 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
     }
 
     override fun onDraw(canvas: Canvas) {
-        val w = width.toFloat()
+        val w = minOf(width, badgeWidth).toFloat()
         val h = height.toFloat()
         val value = readings.lastOrNull()?.value
         val alert = metric.temperature && badge.warning > 0 && value != null && value >= badge.warning
         val color = if (alert) Color.rgb(255, 135, 114) else badge.tint ?: accent
         val textOnly = badge.shape == BadgeShape.TEXT
         ink.clearShadowLayer()
+        val extra = width - w
+        canvas.save()
+        if (extra > 0 && reveal > 0f) {
+            canvas.save()
+            if (!historyOnLeft) canvas.translate(w, 0f)
+            val edge = extra * reveal
+            if (historyOnLeft) canvas.clipRect(extra - edge, 0f, extra, h)
+            else canvas.clipRect(0f, 0f, edge, h)
+            drawHistory(canvas, extra, h, color)
+            canvas.restore()
+        }
+        if (historyOnLeft) canvas.translate(extra, 0f)
         ink.style = Paint.Style.FILL
         ink.color = Color.rgb(19, 20, 25)
         val radius = if (badge.shape == BadgeShape.RECT) .21f * h else .5f * h
@@ -120,6 +138,61 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
         draw(if (alert) "! ${metric.tag}" else if (metric == Gauge.CORE) "CPU ${badge.core}" else metric.tag, .164f, if (graph) .254f else .31f)
         ink.color = if (alert || textOnly) color else Color.WHITE
         draw(valueText, .28f, if (graph) .52f else .612f)
+        canvas.restore()
+    }
+
+    // The outer window resizes only on open and after closing. Frames clip the cached samples.
+    private fun drawHistory(canvas: Canvas, w: Float, h: Float, color: Int) {
+        ink.style = Paint.Style.FILL
+        ink.color = Color.rgb(25, 27, 35)
+        canvas.drawRoundRect(.04f * h, .04f * h, w - .04f * h, .96f * h, .24f * h, .24f * h, ink)
+        val margin = .17f * h
+        val span = w - 2 * margin
+        ink.strokeWidth = max(1f, .009f * h)
+        ink.color = color
+        ink.alpha = 44
+        for (i in 0..8) {
+            val x = margin + span * i / 8
+            canvas.drawLine(x, margin, x, h - margin, ink)
+        }
+        for (i in 0..4) {
+            val y = margin + (h - 2 * margin) * i / 4
+            canvas.drawLine(margin, y, w - margin, y, ink)
+        }
+        ink.color = color
+        val end = readings.lastIndex
+        val start = (end - 39).coerceAtLeast(0)
+        var low = Double.POSITIVE_INFINITY
+        var high = Double.NEGATIVE_INFINITY
+        for (i in start..end) {
+            val v = readings[i].value ?: continue
+            low = minOf(low, v)
+            high = maxOf(high, v)
+        }
+        if (low > high) {
+            ink.textSize = h * .32f
+            canvas.drawText("—", w / 2, h / 2 - (ink.ascent() + ink.descent()) / 2, ink)
+            return
+        }
+        val scale = max(if (metric == Gauge.POWER || metric == Gauge.LATENCY) .1 else 1.0, high - low)
+        val center = low + (high - low) * .5
+        var gap = true
+        path.reset()
+        for (i in start..end) {
+            val v = readings[i].value
+            if (v == null) {
+                gap = true
+                continue
+            }
+            val x = w - margin - span * (end - i) / maxOf(1, end - start)
+            val y = h * .5f - ((v - center) / scale).toFloat() * (h - 2 * margin)
+            if (gap) path.moveTo(x, y) else path.lineTo(x, y)
+            if (i == end || gap && readings[i + 1].value == null) canvas.drawCircle(x, y, h * .042f, ink)
+            gap = false
+        }
+        ink.style = Paint.Style.STROKE
+        ink.strokeWidth = h * .031f
+        canvas.drawPath(path, ink)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -135,7 +208,10 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
                 val dx = event.rawX - downX
                 val dy = event.rawY - downY
                 if (!dragging && max(abs(dx), abs(dy)) <= touchSlop) {
-                    if (event.actionMasked == MotionEvent.ACTION_UP) holdDock?.invoke(false)
+                    if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        holdDock?.invoke(false)
+                        if (isClickable && !badge.pass) performClick()
+                    }
                     return true
                 }
                 dragging = event.actionMasked != MotionEvent.ACTION_UP
