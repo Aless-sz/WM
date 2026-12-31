@@ -11,7 +11,7 @@ internal enum class Gauge(val tag: String, val title: String, val unit: String, 
     BAT("BATERÍA", "Nivel de batería", "%"),
     RAM("RAM", "RAM del teléfono", "%", "Memoria total menos la disponible según Android."),
     AMP("BAT", "Corriente de batería", "mA", "Positiva al cargar y negativa al descargar, según el sensor."),
-    POWER("≈ BAT", "Potencia estimada", "W", "Magnitud de la corriente de batería por el voltaje informado. Es una estimación del teléfono completo."),
+    POWER("≈ BAT", "Potencia estimada", "W", "Magnitud de la corriente de batería por el voltaje informado. Estima el flujo de energía de la batería, que puede diferir del consumo del teléfono al cargar."),
     HZ("PANEL", "Frecuencia de pantalla", "Hz", "Frecuencia que informa la pantalla. No indica los FPS de una aplicación."),
     CPU("CPU", "Uso total de CPU", "%", "Android puede restringir los contadores del sistema."),
     CORE("CPU", "Uso por núcleo", "%", "Selecciona el núcleo. Los núcleos desconectados o restringidos aparecen sin datos."),
@@ -33,8 +33,22 @@ internal enum class Gauge(val tag: String, val title: String, val unit: String, 
 
     val phone get() = ordinal < PSS.ordinal
     val temperature get() = unit == "°C"
+    // A missing source is not a zero. WM process CPU can exceed 100% on multiple cores.
+    fun valid(value: Double?): Double? = value?.takeIf { v ->
+        v.isFinite() && when (this) {
+            BAT, RAM, CPU, CORE, JANK -> v in 0.0..100.0
+            HZ, PSS, NATIVE, GRAPHICS -> v > 0
+            GLOBAL_FPS -> false
+            BAT_TEMP -> v in -100.0..150.0
+            CPU_TEMP, GPU_TEMP -> v in 1.0..150.0
+            AMP -> true
+            EQ -> v >= -3.0 && v == v.toInt().toDouble()
+            else -> v >= 0
+        }
+    }
+
     fun label(value: Double?): String {
-        if (value == null) return "—"
+        if (value == null || valid(value) == null) return "—"
         if (this == EQ) return when (value.toInt()) {
             -3 -> "Global ?"
             -2 -> "Error"
@@ -188,8 +202,8 @@ internal fun monitorCsv(history: Map<Gauge, List<Reading>>) = buildString {
 }
 
 // 800 ms for a full slide at 1x animation scale. Zero means immediate.
-internal fun dockDuration(distancePx: Int, density: Float, motion: Boolean): Long {
-    if (!motion || density <= 0f || distancePx <= density) return 0L
-    val fraction = (distancePx / density / 140f).coerceIn(0f, 1f)
+internal fun dockDuration(distancePx: Int, travelWidthPx: Int, motion: Boolean): Long {
+    if (!motion || travelWidthPx <= 0 || distancePx <= 1) return 0L
+    val fraction = (2f * distancePx / travelWidthPx).coerceIn(0f, 1f)
     return (320 + 480 * kotlin.math.sqrt(fraction)).roundToInt().toLong()
 }

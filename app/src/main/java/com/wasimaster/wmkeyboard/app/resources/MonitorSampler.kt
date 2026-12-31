@@ -62,6 +62,7 @@ internal class MonitorSampler(private val context: Context) {
         val now = SystemClock.elapsedRealtime()
         val battery by lazy {
             context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                ?.takeIf { it.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true) }
         }
         fun extra(key: String) = battery?.getIntExtra(key, Int.MIN_VALUE)?.takeUnless { it == Int.MIN_VALUE }
         val amps by lazy { context.getSystemService(BatteryManager::class.java)
@@ -71,6 +72,7 @@ internal class MonitorSampler(private val context: Context) {
                 lines.takeWhile { it.startsWith("cpu") }.associate { it.substringBefore(' ') to cpuCounters(it) }
             }
         }
+        val processMs by lazy { ResourceProbe.processCpuMs() }
         val memory by lazy { SharedResources.memory() }
         val totals by lazy { KeyboardCounters.read() }
         return due.mapValues { (metric, config) ->
@@ -89,7 +91,7 @@ internal class MonitorSampler(private val context: Context) {
                     Gauge.RAM -> {
                         val info = ActivityManager.MemoryInfo()
                         context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
-                        if (info.totalMem > 0) 100.0 * (info.totalMem - info.availMem) / info.totalMem else null
+                        if (info.totalMem > 0 && info.availMem in 0L..info.totalMem) 100.0 * (info.totalMem - info.availMem) / info.totalMem else null
                     }
                     Gauge.CPU_TEMP, Gauge.GPU_TEMP -> zones[metric]?.mapNotNull { file ->
                         runCatching { thermalCelsius(file.readText()) }.getOrNull()
@@ -107,11 +109,11 @@ internal class MonitorSampler(private val context: Context) {
                     Gauge.GRAPHICS -> memory.graphicsKb.takeIf { it > 0 }?.div(1024.0)
                     Gauge.PROCESS -> {
                         val last = cpu
-                        val ms = ResourceProbe.processCpuMs()
+                        val ms = processMs
                         cpu = now to ms
                         if (last != null && now > last.first) 100.0 * (ms - last.second) / (now - last.first) else null
                     }
-                    Gauge.TIME -> ResourceProbe.processCpuMs() / 1000.0
+                    Gauge.TIME -> processMs / 1000.0
                     Gauge.FPS, Gauge.JANK, Gauge.LATENCY -> {
                         val last = frames.put(metric, now to totals)
                         val old = last?.second
@@ -131,10 +133,11 @@ internal class MonitorSampler(private val context: Context) {
                         MediaEqStatus.GLOBAL_REQUESTED, MediaEqStatus.GLOBAL_FIXED -> -3.0
                         MediaEqStatus.OFF -> -1.0
                         MediaEqStatus.GLOBAL_FAILED, MediaEqStatus.EFFECT_UNAVAILABLE, MediaEqStatus.START_FAILED -> -2.0
-                        else -> MediaEqState.attachedCount.value.toDouble()
+                        MediaEqStatus.ATTACHED -> MediaEqState.attachedCount.value.toDouble()
+                        else -> 0.0
                     }
                 }
-            }.getOrNull()?.takeIf { it.isFinite() }
+            }.getOrNull()?.let(metric::valid)
         }
     }
 }

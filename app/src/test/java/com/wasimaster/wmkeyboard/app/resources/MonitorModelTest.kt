@@ -120,13 +120,34 @@ class MonitorModelTest {
         assertEquals(draft.badge, Badge.decode(Gauge.RAM, draft.badge.encode()))
     }
 
-    @Test fun dockingRespectsMotionAndScalesWithDistanceInDp() {
-        assertEquals(0L, dockDuration(500, 2f, false))
-        assertEquals(0L, dockDuration(2, 2f, true))
-        assertEquals(dockDuration(80, 1f, true), dockDuration(240, 3f, true))
-        assertTrue(dockDuration(40, 2f, true) < dockDuration(400, 2f, true))
-        assertEquals(800L, dockDuration(4000, 1f, true))
-        assertEquals(800L, dockDuration(420, 3f, true))
-        assertEquals(560L, dockDuration(105, 3f, true))
+    @Test fun dockingUsesHalfTheAvailableWidthInEitherOrientation() {
+        assertEquals(0L, dockDuration(500, 1000, false))
+        assertEquals(0L, dockDuration(1, 1000, true))
+        assertEquals(dockDuration(80, 500, true), dockDuration(240, 1500, true))
+        assertTrue(dockDuration(40, 1000, true) < dockDuration(400, 1000, true))
+        assertEquals(800L, dockDuration(500, 1000, true))
+        assertEquals(800L, dockDuration(1200, 2400, true))
+        assertEquals(560L, dockDuration(125, 1000, true))
+    }
+
+    @Test fun rejectMissingAndInvalidDataWithoutClampingValidValues() {
+        for (metric in Gauge.entries) {
+            assertNull(metric.valid(null))
+            assertNull(metric.valid(Double.NaN))
+            assertNull(metric.valid(Double.POSITIVE_INFINITY))
+        }
+        for (metric in listOf(Gauge.CPU, Gauge.CORE, Gauge.BAT, Gauge.RAM, Gauge.JANK)) {
+            assertNull(metric.valid(101.0))
+            assertNull(metric.valid(-1.0))
+            assertEquals(0.0, metric.valid(0.0))
+        }
+        assertEquals(217.5, Gauge.PROCESS.valid(217.5))
+        assertEquals(-200.0, Gauge.AMP.valid(-200.0))
+        assertNull(Gauge.GLOBAL_FPS.valid(144.0))
+        assertNull(Gauge.HZ.valid(0.0))
+        assertEquals(0.0, Gauge.FPS.valid(0.0))
+        assertEquals("—", Gauge.NATIVE.label(0.0))
+        assertEquals("—", Gauge.PSS.label(-1.0))
+        assertEquals("—", Gauge.LATENCY.label(-1.0))
     }
 }

@@ -295,6 +295,7 @@ internal class MonitorService : Service() {
         val box = Rect()
         val applied = LayoutParams()
         private var dragging = false
+        private var sampled = false
         private val maxX get() = (resources.displayMetrics.widthPixels - params.width).coerceAtLeast(1)
         private val maxY get() = (resources.displayMetrics.heightPixels - params.height).coerceAtLeast(1)
         private var slide: ValueAnimator? = null
@@ -308,7 +309,7 @@ internal class MonitorService : Service() {
             val target = params.x
             val motion = added && !hidden &&
                 (Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled())
-            val ms = dockDuration(kotlin.math.abs(target - from), resources.displayMetrics.density, motion)
+            val ms = dockDuration(kotlin.math.abs(target - from), maxX, motion)
             if (ms == 0L) return
             params.x = from
             slide = ValueAnimator.ofInt(from, target).apply {
@@ -364,7 +365,9 @@ internal class MonitorService : Service() {
             val same = config == badge.badge
             val wasX = params.x
             val movedSide = config.x != badge.badge.x
-            badge.render(config, MonitorSession.accent.value, MonitorSession.history.value[metric].orEmpty())
+            if (config.core != badge.badge.core) sampled = false
+            val history = if (sampled) MonitorSession.history.value[metric].orEmpty() else emptyList()
+            badge.render(config, MonitorSession.accent.value, history)
             if ((same && added && !force) || dragging) return
             stopSlide()
             params.width = badge.badgeWidth
@@ -373,7 +376,10 @@ internal class MonitorService : Service() {
             params.y = (config.y * maxY).roundToInt()
             if (added && movedSide && !force) settle(wasX)
         }
-        fun draw(points: List<Reading>) = badge.render(badge.badge, MonitorSession.accent.value, points)
+        fun draw(points: List<Reading>) {
+            sampled = true
+            badge.render(badge.badge, MonitorSession.accent.value, points)
+        }
         fun remove() {
             stopSlide()
             if (added) runCatching { manager.removeViewImmediate(badge) }

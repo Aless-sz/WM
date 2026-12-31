@@ -198,7 +198,7 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
                     }
                     listOf(.82, .96, .87, 1.0).mapIndexed { i, n -> Reading(i.toLong(), n * v) }
                 }
-                val useDemo = points.isEmpty()
+                val useDemo = points.isEmpty() && (!enabled || !permission)
                 val sample = if (useDemo) demo else points
                 Box(Modifier.fillMaxWidth().heightIn(min = 92.dp), contentAlignment = Alignment.Center) {
                     AndroidView(factory = { MonitorBadge(it, g) }, modifier = Modifier.wrapContentSize(),
@@ -210,7 +210,7 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
                             }
                         })
                 }
-                Note((if (useDemo) "Ejemplo" else if (!enabled || !permission) "Última lectura" else "Vista previa") +
+                Note((if (useDemo) "Ejemplo" else if (points.isEmpty()) "Midiendo…" else if (!enabled || !permission) "Última lectura" else "Vista previa") +
                     " · Arrastra hacia arriba o abajo para cambiar el tamaño.")
                 if (enabled && permission) Note("Los cambios se ven en pantalla. Arrastra el indicador flotante para moverlo. Cancelar restaura también su posición.")
                 if (g.temperature) {
