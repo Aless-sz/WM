@@ -569,3 +569,11 @@ Aless pide por ahora registrar estos acuerdos. La 569 permanece sin cambios de c
 - Continúan pendientes la GPU sin lectura y el desglose de RAM vía Shizuku. Diagnosticar antes de cambiar la medición y conservar la alternativa pública de Android.
 - Atrás debe recorrer la navegación anterior dentro de las herramientas del teclado, manteniendo el menú si se entró por Apps. Desde un acceso directo, regresar a las teclas. Aless descartó explícitamente cerrar la herramienta al tocar el campo de escritura o mover el cursor.
 - Priorizar estabilidad, consumo, compatibilidad y una interfaz limpia. Conservar paquete y firma permanente de Pulso. Antes de generar otra APK, revisar el estado de la rama, la bitácora y la paridad de ajustes. No tocar Main, ES oficial ni iOS. Registrar pruebas reales y pendientes en GitHub.
+
+### 570 · Precisión al adaptar el número de bandas
+
+Objetivo de Aless para el paso de 5 a 8 bandas y otros recuentos. Conservar lo mejor posible la respuesta original en todo el espectro. Los pasos de 0,1 dB del editor por sí solos no garantizan que el sonido se conserve.
+
+Propuesta pendiente de implementación y prueba. Conservar la curva de referencia sin redondeos intermedios. Si el motor permite añadir filtros neutros sin modificar los existentes, evaluar esa opción primero. Si se redistribuyen las frecuencias, estimar las ganancias sobre un eje logarítmico y ajustar el conjunto según la respuesta combinada de los filtros cuando se conozca. Aplicar los límites y la resolución del motor al final y comprobar el resultado efectivo. Evitar acumular errores al alternar el número de bandas sin editar.
+
+Probar 5 → 8 → 5 con curvas planas, graves, picos y recortes estrechos. Comparar el error medio absoluto y máximo en dB sobre una malla logarítmica, incluyendo los centros originales. Distinguir curva calculada, valores admitidos por Android y resultado físico. No sobrescribir el preset original sin confirmación.
