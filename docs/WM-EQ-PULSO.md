@@ -521,3 +521,9 @@ Pendiente de implementación. Registrar el origen al entrar desde `TOOLBOX` para
 Aless pide mantener GitHub como referencia en cada entrega de Pulso. Al retomar, leer este archivo y `docs/WM-EQ-SETTINGS-PARITY.md`, comprobar el último commit y los runs posteriores de `qa/pulso-arm64`. Trabajar en esa rama sin modificar las demás ediciones. Antes de actualizar la referencia, verificar que no se haya movido. Al cerrar una etapa, dejar el código, los cambios en pruebas o compilación, los resultados, los pendientes y las rutas de descarga verificadas en GitHub. Registrar aquí cada entrega y cualquier interrupción relevante.
 
 El flujo `.github/workflows/pulso-source-verification.yml` identifica las versiones de Gradle, las propiedades de Pulso y los filtros de pruebas. Una compilación de Actions sin firma es una entrada de verificación, no el archivo que se instala. Solo el entorno autorizado para la firma permanente puede producir la actualización. Nunca subir al repositorio o a los registros la clave privada, la contraseña o sus copias. Para entregar el APK desde Releases, verificar el paquete, la arquitectura y el certificado, y cotejar la descarga contra el SHA-256 local firmado. Si falta la firma, detener la entrega y dejar constancia.
+
+#### 569 · Temperatura de GPU sin lectura en REDMAGIC 11 Pro · pendiente
+
+Captura del 1 ene 2027 a las 06:42. En Recursos, «Temperatura GPU» está activada. La burbuja muestra «—» y la fila indica «Sin datos · Sensor restringido o sin actividad». En la misma pantalla, la CPU marca 40 °C y la batería 37 °C. El mensaje no permite determinar la causa.
+
+Pendiente de comprobar en el teléfono en reposo y durante un juego. Comparar con Monitor al mismo tiempo y verificar qué sensor de GPU puede leer WM. Mantener «—» si no hay una lectura válida. No sustituirla por la temperatura de CPU o batería. Solo se registra la incidencia.
