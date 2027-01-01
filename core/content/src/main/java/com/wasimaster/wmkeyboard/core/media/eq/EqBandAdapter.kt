@@ -26,9 +26,15 @@ internal fun List<MediaEqBand>.gainAt(hz: Int?): Float =
 internal fun adaptBands(source: List<MediaEqBand>, count: Int): List<MediaEqBand> {
     require(count in 3..20)
     val bands = MediaEqProfile.normalize(source).toMutableList()
+    if (count == bands.size) return bands
+    // Older reductions could collapse the entire bass range into a midrange
+    // cutoff. Split that interval without changing its level on the next resize.
+    if (bands.first().hz > MediaEqProfile.quickFrequencies.first()) {
+        bands.add(0, MediaEqBand(31, bands.first().db, quick = false))
+    }
     if (count < bands.size) return reduceBands(bands, count)
     while (bands.size < count) {
-        val (low, high) = (listOf(MediaEqProfile.MIN_HZ) + bands.map { it.hz } + MediaEqProfile.MAX_HZ)
+        val (low, high) = (bands.map { it.hz } + MediaEqProfile.MAX_HZ)
             .zipWithNext().filter { (a, b) -> b - a > 1 }.maxBy { (a, b) -> b.toDouble() / a }
         val hz = sqrt(low.toDouble() * high).roundToInt().coerceIn(low + 1, high - 1)
         bands.add(MediaEqBand(hz, bands.gainAt(hz), quick = false))
@@ -44,6 +50,9 @@ private fun reduceBands(bands: List<MediaEqBand>, count: Int): List<MediaEqBand>
     val cost = Array(count + 1) { DoubleArray(n + 1) { Double.POSITIVE_INFINITY } }
     val cut = Array(count + 1) { IntArray(n + 1) }
     val level = Array(count + 1) { FloatArray(n + 1) }
+    // Prefer evenly spaced edges when multiple partitions sound identical.
+    val low = ln(bands.first().hz.toDouble())
+    val span = ln(bands.last().hz.toDouble()) - low
     val weight = DoubleArray(n) { i ->
         val start = if (i == 0) MediaEqProfile.MIN_HZ - 0.5 else bands[i - 1].hz.toDouble()
         val end = if (i == n - 1) MediaEqProfile.MAX_HZ else bands[i].hz
@@ -62,7 +71,11 @@ private fun reduceBands(bands: List<MediaEqBand>, count: Int): List<MediaEqBand>
             val gain = (10 * sum / w).roundToInt() / 10.0
             val error = (squares - 2 * gain * sum + gain * gain * w).coerceAtLeast(0.0)
             for (k in 1..minOf(count, start + 1)) {
-                val next = cost[k - 1][start] + error
+                // Never merge away the leftmost control. The rightmost edge
+                // is already kept by construction.
+                if (k == 1 && end != 1) continue
+                val distance = ln(bands[end - 1].hz.toDouble()) - low - span * (k - 1) / (count - 1)
+                val next = cost[k - 1][start] + error + 1e-9 * distance * distance
                 if (next < cost[k][end]) {
                     cost[k][end] = next
                     cut[k][end] = start

@@ -137,4 +137,5 @@
     <string name="wm_eq_named_delete_label">Eliminar %1$s</string>
     <string name="wm_eq_named_delete_confirm">¿Eliminar «%1$s»? Se conservará el sonido actual.</string>
     <string name="wm_eq_named_cancel">Cancelar</string>
+    <string name="wm_eq_zero_band">Poner %1$d Hz a 0 dB</string>
 </resources>

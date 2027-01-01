@@ -125,7 +125,8 @@ class MediaEqProfileTest {
         val profile = (moved + extras).sortedBy { it.hz }
         assertEquals(profile, MediaEqProfile.decode(MediaEqProfile.encode(profile)))
         val bass = MediaEqProfile.withPreset(profile, MediaEqPreset.BASS)
-        assertEquals(extras, bass.filterNot { it.quick })
+        assertEquals(extras.map { it.hz }, bass.filterNot { it.quick }.map { it.hz })
+        assertEquals(listOf(3f, 0f, 0f, -1f, -1f), bass.filterNot { it.quick }.map { it.db })
         assertEquals(listOf(260, 1900, 8100), bass.filter { it.quick }.map { it.hz })
         assertEquals(listOf(3f, 0f, -1f), bass.filter { it.quick }.map { it.db })
         assertEquals(MediaEqProfile.InvalidBand.FULL, MediaEqProfile.validate("600", "0", bass))

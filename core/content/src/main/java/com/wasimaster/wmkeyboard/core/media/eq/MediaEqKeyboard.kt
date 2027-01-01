@@ -315,15 +315,21 @@ internal fun ColumnScope.VerticalBands(
     val limits by MediaEqOptions.limits.collectAsState()
     val maxDb = limits.maxDb
     val cellWidth = if (motion) animateDpAsState(width, tween(165), label = "eqWidth").value else width
-    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+    val strip = androidx.compose.runtime.key(bands.size) { rememberScrollState() }
+    Row(Modifier.weight(1f).horizontalScroll(strip)) {
         for (band in bands) androidx.compose.runtime.key(band.hz) {
             val hz = "${band.hz} Hz"
             Column(Modifier.width(cellWidth).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                val gesture = rememberEqGainGesture(band)
                 Text(stringResource(R.string.wm_eq_db, band.db),
+                    modifier = Modifier.clickable(enabled = band.db != 0f, role = Role.Button,
+                        onClickLabel = stringResource(R.string.wm_eq_zero_band, band.hz)) {
+                        gesture.preview(0f)
+                        gesture.finish()
+                    }.padding(horizontal = 5.dp, vertical = 3.dp),
                     color = if (band.db == 0f) ink else accent, fontSize = 13.sp, lineHeight = 17.sp)
                 // Give the slider real vertical bounds, including touch and accessibility.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    val gesture = rememberEqGainGesture(band)
                     Slider(
                         value = displayedGain(band, gesture, motion),
                         onValueChange = gesture::preview,

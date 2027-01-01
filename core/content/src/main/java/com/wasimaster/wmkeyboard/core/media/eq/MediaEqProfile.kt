@@ -19,6 +19,14 @@ data class MediaEqBand(
 internal fun Float.tenth(limit: Int = MediaEqProfile.MAX_DB): Float =
     if (isFinite()) (coerceIn(-limit.toFloat(), limit.toFloat()) * 10).roundToInt() / 10f else 0f
 
+// Snap only continuous touch edits. The release zone is wider so small
+// movements at lift-off do not knock the control out of the center.
+internal fun touchGain(raw: Float, previous: Float, maxDb: Int): Float {
+    val radius = maxOf(.35f, maxDb * .05f)
+    val threshold = if (previous == 0f) radius * 1.6f else radius
+    return if (abs(raw) <= threshold) 0f else raw.tenth(maxDb)
+}
+
 private val gainPattern = Regex("""[+-]?[0-9]{1,3}(?:[.,][0-9])?""")
 internal fun String.readGain(): Float? =
     takeIf { gainPattern.matches(it) }?.replace(',', '.')?.toFloatOrNull()
@@ -77,16 +85,25 @@ object MediaEqProfile {
         else -> null
     }
 
-    internal fun matches(bands: List<MediaEqBand>, preset: MediaEqPreset): Boolean {
-        var i = 0
-        for (band in bands) if (band.quick && preset.gains.getOrNull(i++)?.toFloat() != band.db) return false
-        return i == preset.gains.size
+    // The three controls mark upper edges. Apply their ranges to every split,
+    // including frequencies below the first and above the last control.
+    private inline fun visitPreset(
+        bands: List<MediaEqBand>, preset: MediaEqPreset, visit: (MediaEqBand, Float) -> Unit,
+    ) {
+        var index = 0
+        for (band in bands) {
+            visit(band, preset.gains[index].toFloat())
+            if (band.quick && index < preset.gains.lastIndex) index++
+        }
     }
 
-    fun withPreset(bands: List<MediaEqBand>, preset: MediaEqPreset): List<MediaEqBand> {
-        var index = 0
-        return normalize(bands).map { if (it.quick) it.copy(db = preset.gains[index++].toFloat()) else it }
+    internal fun matches(bands: List<MediaEqBand>, preset: MediaEqPreset): Boolean {
+        visitPreset(bands, preset) { band, db -> if (band.db != db) return false }
+        return bands.isNotEmpty()
     }
+
+    fun withPreset(bands: List<MediaEqBand>, preset: MediaEqPreset): List<MediaEqBand> =
+        buildList { visitPreset(normalize(bands), preset) { band, db -> add(band.copy(db = db)) } }
 
     fun position(hz: Int): Float =
         ln(hz.coerceIn(MIN_HZ, MAX_HZ).toFloat() / MIN_HZ) / logRange.toFloat()

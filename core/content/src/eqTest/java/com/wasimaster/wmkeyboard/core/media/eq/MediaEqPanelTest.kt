@@ -159,6 +159,46 @@ class MediaEqPanelTest {
         compose.runOnIdle { assertEquals(3, MediaEqState.bands.value.size) }
     }
 
+    @Test fun tapGainResetsOnlyThatBandThenFlatResetsTheWholeProfile() {
+        val context = RuntimeEnvironment.getApplication()
+        val initial = MediaEqProfile.normalize(MediaEqProfile.flat + MediaEqBand(31, 2) + MediaEqBand(500, -4))
+        MediaEqState.update(context, initial)
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.size(360.dp, 280.dp)) {
+                    MediaEqKeyboard(Color.Cyan, Color.White, Color.DarkGray, false, false)
+                }
+            }
+        }
+        val label = context.getString(com.wasimaster.wmkeyboard.content.R.string.wm_eq_db, 2f)
+        compose.onNodeWithText(label).performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(initial.map { if (it.hz == 31) it.copy(db = 0f) else it }, MediaEqState.bands.value)
+        }
+        compose.onNodeWithText("Presets ▾").performClick()
+        compose.onNodeWithText("Plano").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(initial.map { it.copy(db = 0f) }, MediaEqState.bands.value)
+        }
+    }
+
+    @Test fun centerTicksOncePerEntryAndDoesNotChatter() {
+        var ticks = 0
+        var saves = 0
+        val gesture = EqGainGesture(160, true, onZero = { ticks++ }) { saves++ }
+        gesture.preview(3f)
+        gesture.preview(.25f)
+        gesture.preview(-.4f)
+        gesture.preview(.3f)
+        assertEquals(0f, MediaEqState.bands.value.first().db, 0f)
+        assertEquals(1, ticks)
+        gesture.preview(-3f)
+        gesture.preview(-.2f)
+        gesture.finish()
+        assertEquals(2, ticks)
+        assertEquals(1, saves)
+    }
+
     @Test fun dragGraphPointAndVerticalSlider() {
         val graph = mutableStateOf(true)
         compose.setContent {

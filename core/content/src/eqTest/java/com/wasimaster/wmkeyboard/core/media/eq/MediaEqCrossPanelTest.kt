@@ -63,7 +63,8 @@ class MediaEqCrossPanelTest {
         compose.runOnIdle {
             val current = MediaEqState.bands.value
             assertEquals(1f, current.single { it.hz == 320 }.db, 0f)
-            assertEquals(4f, current.single { it.hz == 160 }.db, 0f)
+            assertEquals(1f, current.single { it.hz == 160 }.db, 0f)
+            assertEquals(moved, library.snapshot.value.presets.single { it.name == "Curva" }.bands)
             advanced.value = true
         }
         compose.onNodeWithText("Restaurar ajustes guardados").performScrollTo().performClick()

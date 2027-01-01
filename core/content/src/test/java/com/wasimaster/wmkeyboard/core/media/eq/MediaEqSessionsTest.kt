@@ -98,7 +98,7 @@ class MediaEqSessionsTest {
         assertNull(MediaEqProfile.validate("500", "-2", added, 500))
         val edited = added.map { if (it.hz == 500) it.copy(db = -2f) else it }
         val loaded = MediaEqProfile.decode(MediaEqProfile.encode(MediaEqProfile.withPreset(edited, MediaEqPreset.SOFT)))
-        assertEquals(MediaEqBand(500, -2), loaded.single { it.hz == 500 })
+        assertEquals(MediaEqBand(500, 0), loaded.single { it.hz == 500 })
         assertEquals(MediaEqProfile.preset(MediaEqPreset.SOFT), loaded.filterNot { it.hz == 500 })
     }
 

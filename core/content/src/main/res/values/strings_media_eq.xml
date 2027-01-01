@@ -141,4 +141,5 @@
     <string name="wm_eq_named_delete_label">Delete %1$s</string>
     <string name="wm_eq_named_delete_confirm">Delete “%1$s”? Your current sound will stay the same.</string>
     <string name="wm_eq_named_cancel">Cancel</string>
+    <string name="wm_eq_zero_band">Reset %1$d Hz to 0 dB</string>
 </resources>

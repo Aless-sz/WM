@@ -623,3 +623,14 @@ Estos resultados describen el modelo por tramos antes del procesamiento de Andro
 #### Pendiente en REDMAGIC 11 Pro
 
 Instalar encima de 569 sin desinstalar. Revisar los presets existentes antes de guardar cambios. Probar el lápiz, el alta de una novena banda y el retorno a Apps. Activar indicadores, bloquear durante dos horas y comprobar si reaparecen al desbloquear sin abrir Recursos. Las pruebas simuladas de recuperación llaman a `recover()` y no garantizan que el fabricante reinicie el servicio. Al revisar el código se identificó un caso límite pendiente de reproducir. Si Detener llega a un proceso nuevo con el contexto de sesión aún nulo, la selección puede permanecer guardada aunque el servicio se detiene con `START_NOT_STICKY`. Comprobar también Ocultar, Detener y la retirada del permiso de superposición. Pendientes la lectura física de GPU y RAM con Shizuku, la respuesta acústica real y la fluidez en el dispositivo.
+
+### 571 · Corrección de bandas y ayuda en cero · 1 de enero de 2027
+
+Aless informó que Plano dejaba ganancias en bandas adicionales, que la primera frecuencia podía saltar de 31 a 1.000 Hz y que era difícil centrar el deslizador. Se reprodujeron los dos primeros fallos con el modelo de la 570. En una curva de 31, 63, 125, 250, 1000, 2000, 4000 y 16000 Hz, Plano se mostraba activo aun con +4 dB en 31 Hz. Con todas a cero, reducir a 5 comenzaba en 250 Hz y reducir a 4 comenzaba en 1000 Hz.
+
+- Plano, Graves y Suave ahora aplican los rangos de los tres controles rápidos a todas las bandas. La detección del preset compara la curva completa. No se cambia la biblioteca de presets ni se modifica el preamplificador.
+- Al reducir se mantiene el primer corte de graves y se favorece una separación logarítmica entre soluciones de igual error. Si una curva anterior empieza por encima de 160 Hz, el próximo cambio de cantidad añade 31 Hz con la misma ganancia inicial. Se mantiene la referencia sin acumular redondeos. La fila vuelve al inicio al cambiar el número de controles.
+- La zona táctil de 0 dB equivale al 5 % del límite positivo con mínimo de 0,35 dB. Para salir se necesita 1,6 veces esa distancia. Al entrar se solicita una pulsación háptica de Android. Tocar la ganancia sobre una barra restablece solo esa banda. El editor y los botones de ajuste fino del gráfico permiten ±0,1 dB.
+- Pasaron 33 pruebas JUnit sobre las clases de lanzamiento de core/content, con 1.800 perfiles enteros de compatibilidad. La curva de ejemplo comienza en 31 Hz con 4, 5 y 10 bandas. Reducir sigue siendo una aproximación. Conservar la primera banda puede costar detalle en otras frecuencias. No son mediciones de audio real.
+
+Pendientes en este punto de control los ensayos de interfaz, la firma y la verificación de la APK 571. En el REDMAGIC comprobar la intensidad de la vibración, el arrastre y la lectura de presets al instalar sobre la 570.

@@ -1,5 +1,7 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,7 +59,8 @@ internal fun ColumnScope.BandGraph(
     update: (List<MediaEqBand>) -> Unit, motion: Boolean, edit: (MediaEqBand) -> Unit,
 ) {
     val context = LocalContext.current
-    val active = bands.firstOrNull { it.hz == selected } ?: bands.first { it.quick }
+    val view = LocalView.current
+    val active = bands.firstOrNull { it.hz == selected } ?: bands.first()
     val labels = rememberTextMeasurer()
     val curve = remember { Path() }
     val fill = remember(accent) { Brush.verticalGradient(listOf(accent.copy(alpha = .32f), Color.Transparent)) }
@@ -113,7 +116,7 @@ internal fun ColumnScope.BandGraph(
         Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)
             .semantics { contentDescription = help }
             // Keying this detector by Hz would cancel a drag on its first horizontal move.
-            .pointerInput(context, maxDb) {
+            .pointerInput(context, view, maxDb) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val bounds = size
@@ -138,6 +141,7 @@ internal fun ColumnScope.BandGraph(
                     // Ignore a little lateral finger wobble during vertical-only adjustments.
                     val threshold = 3.dp.toPx()
                     var horizontal = false
+                    var vertical = false
                     dragging = true
                     try {
                         while (true) {
@@ -145,8 +149,11 @@ internal fun ColumnScope.BandGraph(
                             if (event.isConsumed || bounds != size) break
                             val delta = event.position - down.position
                             if (abs(delta.x) >= threshold) horizontal = true
+                            if (abs(delta.y) >= 1.dp.toPx()) vertical = true
+                            val raw = original.db - 2f * maxDb * delta.y / h
+                            val db = if (vertical) touchGain(raw, previous.db, maxDb) else original.db
                             val moved = MediaEqProfile.dragged(original, others,
-                                if (horizontal) delta.x / w else 0f, delta.y / h, maxDb)
+                                if (horizontal) delta.x / w else 0f, 0f, maxDb).copy(db = db)
                             if (moved != previous) {
                                 // All stationary points already have the right order.
                                 val index = others.indexOfFirst { it.hz > moved.hz }
@@ -154,6 +161,9 @@ internal fun ColumnScope.BandGraph(
                                 next.addAll(others)
                                 next.add(if (index < 0) others.size else index, moved)
                                 if (!MediaEqState.previewMove(expected, next)) break
+                                if (previous.db != 0f && moved.db == 0f) {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                }
                                 previous = moved
                                 expected = next
                                 edited = true
@@ -217,7 +227,8 @@ internal fun ColumnScope.BandGraph(
         drawCircle(accent, 8.dp.toPx(), center)
         drawCircle(surface, 3.dp.toPx(), center)
     }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val frequencies = androidx.compose.runtime.key(bands.size) { rememberScrollState() }
+    Row(Modifier.horizontalScroll(frequencies), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (band in bands) {
             val custom = !band.quick
             val chosen = band.hz == active.hz

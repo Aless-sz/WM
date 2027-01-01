@@ -1,6 +1,8 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
 import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,7 +54,12 @@ import kotlin.math.roundToInt
 
 /** Keep continuous edits live. Commit only the final value, including when
  * the user leaves the panel before the slider can dispatch its finish event. */
-internal class EqGainGesture(private val hz: Int, private val quick: Boolean, private val save: () -> Unit) {
+internal class EqGainGesture(
+    private val hz: Int,
+    private val quick: Boolean,
+    private val onZero: () -> Unit = {},
+    private val save: () -> Unit,
+) {
     private var pending = false
     var dragging by mutableStateOf(false)
         private set
@@ -63,14 +70,16 @@ internal class EqGainGesture(private val hz: Int, private val quick: Boolean, pr
         if (expected != null && current != expected) return
         val i = current.indexOfFirst { it.hz == hz && it.quick == quick }
         val maxDb = MediaEqOptions.limits.value.maxDb
-        val db = gain.tenth(maxDb)
-        if (i < 0 || current[i].db == db) return
+        if (i < 0) return
+        val db = touchGain(gain, current[i].db, maxDb)
+        if (current[i].db == db) return
         val next = current.toMutableList()
         next[i] = current[i].copy(db = db)
         if (MediaEqState.previewMove(current, next)) {
             pending = true
             dragging = true
             expected = next
+            if (db == 0f) onZero()
         }
     }
 
@@ -99,8 +108,11 @@ internal fun displayedGain(band: MediaEqBand, gesture: EqGainGesture, motion: Bo
 @Composable
 internal fun rememberEqGainGesture(band: MediaEqBand): EqGainGesture {
     val context = LocalContext.current
-    val gesture = remember(context, band.hz, band.quick) {
-        EqGainGesture(band.hz, band.quick) { MediaEqState.persist(context) }
+    val view = LocalView.current
+    val gesture = remember(context, view, band.hz, band.quick) {
+        EqGainGesture(band.hz, band.quick, onZero = {
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }) { MediaEqState.persist(context) }
     }
     DisposableEffect(gesture) { onDispose { gesture.finish() } }
     return gesture
