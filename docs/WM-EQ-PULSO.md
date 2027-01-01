@@ -527,3 +527,9 @@ El flujo `.github/workflows/pulso-source-verification.yml` identifica las versio
 Captura del 1 ene 2027 a las 06:42. En Recursos, «Temperatura GPU» está activada. La burbuja muestra «—» y la fila indica «Sin datos · Sensor restringido o sin actividad». En la misma pantalla, la CPU marca 40 °C y la batería 37 °C. El mensaje no permite determinar la causa.
 
 Pendiente de comprobar en el teléfono en reposo y durante un juego. Comparar con Monitor al mismo tiempo y verificar qué sensor de GPU puede leer WM. Mantener «—» si no hay una lectura válida. No sustituirla por la temperatura de CPU o batería. Solo se registra la incidencia.
+
+#### 569 · Comparar RAM en REDMAGIC 11 Pro · primera lectura física
+
+Captura del 1 ene 2027 a las 06:44. La lectura pública de WM muestra 66,20 % (9,85 GiB), 5,03 GiB disponibles, 14,88 GiB accesibles y 14,90 GiB de capacidad anunciada (aproximadamente 16 GB decimales). No hay aviso de memoria baja. La burbuja de 66 % coincide con el redondeo del panel. La GPU sigue mostrando «—».
+
+Se ve el botón «Comparar con Shizuku», sin resultado del desglose en la captura. Queda pendiente contrastar ese resultado con Ajustes y el motor REDMAGIC bajo una carga similar. La coincidencia entre el panel y la burbuja solo confirma el redondeo en esta muestra.
