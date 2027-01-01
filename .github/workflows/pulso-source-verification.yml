@@ -12,6 +12,8 @@ on:
       - "release-notes/**"
       - 'core/content/**'
       - 'core/settings/**'
+      - 'core/language/**'
+      - 'core/voice/**'
       - 'feature/ime/**'
       - 'gradle/**'
 permissions:
@@ -90,7 +92,7 @@ jobs:
         id: app_suite
         env:
           JAVA_TOOL_OPTIONS: "-Drobolectric.dependency.dir=${{ runner.temp }}/pulso-robolectric"
-        # These four suites do not call the Rust text engine or host Python.
+        # These five suites do not call the Rust text engine or host Python.
         # The project declares the host unit-test task for the debug variant.
         run: |
           ./gradlew --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs=-Xmx6500m -Pkotlin.compiler.execution.strategy=in-process :app:testIntlDebugUnitTest -x :core:language:buildHostEngine -x :core:plugins:buildHostPython -Pwmkb.skipBenchmarks=true -Pwmkb.versionCode=56 -Pwmkb.pulsoCode=568 -Pwmkb.pulso=true -Pwmkb.pulsoUnsigned=true -Pwmkb.pulsoTestMaven="$RUNNER_TEMP/pulso-robolectric/m2" --tests 'com.wasimaster.wmkeyboard.app.resources.MonitorModelTest' --tests 'com.wasimaster.wmkeyboard.app.resources.MonitorSessionTest' --tests 'com.wasimaster.wmkeyboard.app.updates.PulsoReleasesTest' --tests 'com.wasimaster.wmkeyboard.app.SettingsDeepLinkTest' --tests 'com.wasimaster.wmkeyboard.core.voice.VoiceCasingTest'
