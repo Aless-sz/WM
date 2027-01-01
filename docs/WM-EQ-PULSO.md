@@ -572,8 +572,8 @@ Aless pide por ahora registrar estos acuerdos. La 569 permanece sin cambios de c
 
 ### 570 · Precisión al adaptar el número de bandas
 
-Objetivo de Aless para el paso de 5 a 8 bandas y otros recuentos. Conservar lo mejor posible la respuesta original en todo el espectro. Los pasos de 0,1 dB del editor por sí solos no garantizan que el sonido se conserve.
+Aplicar la adaptación a cualquier combinación de cantidades de bandas admitidas por WM, tanto al aumentar como al reducir. El paso de 5 a 8 es solo un ejemplo. Conservar lo mejor posible la respuesta original en todo el espectro. Los pasos de 0,1 dB del editor por sí solos no garantizan que el sonido se conserve.
 
 Propuesta pendiente de implementación y prueba. Conservar la curva de referencia sin redondeos intermedios. Si el motor permite añadir filtros neutros sin modificar los existentes, evaluar esa opción primero. Si se redistribuyen las frecuencias, estimar las ganancias sobre un eje logarítmico y ajustar el conjunto según la respuesta combinada de los filtros cuando se conozca. Aplicar los límites y la resolución del motor al final y comprobar el resultado efectivo. Evitar acumular errores al alternar el número de bandas sin editar.
 
-Probar 5 → 8 → 5 con curvas planas, graves, picos y recortes estrechos. Comparar el error medio absoluto y máximo en dB sobre una malla logarítmica, incluyendo los centros originales. Distinguir curva calculada, valores admitidos por Android y resultado físico. No sobrescribir el preset original sin confirmación.
+Probar todas las parejas de cantidades admitidas en ambos sentidos, incluidos mínimo y máximo, y recorridos de ida y vuelta como 5 → 8 → 5 con curvas planas, graves, picos y recortes estrechos. Comparar el error medio absoluto y máximo en dB sobre una malla logarítmica, incluyendo los centros originales. Distinguir curva calculada, valores admitidos por Android y resultado físico. No sobrescribir el preset original sin confirmación.
