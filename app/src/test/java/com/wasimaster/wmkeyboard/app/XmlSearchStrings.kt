@@ -4,6 +4,13 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
+/** A merged resource can be exposed by multiple R classes under its identical name. */
+internal fun MutableMap<Int, String>.recordSearchResource(id: Int, name: String) {
+    val clash = get(id)
+    require(clash == null || clash == name) { "id $id is both $clash and $name" }
+    put(id, name)
+}
+
 /**
  * [SearchStrings] read from the `values/strings*.xml` files on disk, so a plain
  * JVM test can build the real search index — every row, every keyword — without
@@ -25,8 +32,7 @@ internal class XmlSearchStrings(
                 val cls = r.declaredClasses.firstOrNull { it.simpleName == inner } ?: continue
                 for (field in cls.fields) {
                     val id = field.getInt(null)
-                    val clash = put(id, field.name)
-                    require(clash == null) { "id $id is both $clash and ${field.name}" }
+                    recordSearchResource(id, field.name)
                 }
             }
         }
@@ -80,7 +86,15 @@ internal class XmlSearchStrings(
     }
 
     companion object {
-        /** The strings the settings app's index reads: its own, and the two library modules it names. */
+        // Pulso's Intl flavour intentionally overrides a common-library string.
+        // The generated app R includes the name only when that overlay is merged.
+        internal fun hasPulsoOverlay(): Boolean =
+            com.wasimaster.wmkeyboard.BuildConfig.VERSION_NAME.contains("-EQ.") &&
+                com.wasimaster.wmkeyboard.R.string::class.java.fields.any {
+                    it.name == "common_special_access_install_updates_body"
+                }
+
+        /** The strings the settings app's index reads, in resource precedence order. */
         fun forApp(): XmlSearchStrings = XmlSearchStrings(
             rClasses = listOf(
                 com.wasimaster.wmkeyboard.R::class.java,
@@ -97,7 +111,7 @@ internal class XmlSearchStrings(
                 File("../feature/ime/src/main/res/values"),
                 File("../core/tools/src/main/res/values"),
                 File("../core/settings/src/main/res/values"),
-            ),
+            ) + if (hasPulsoOverlay()) listOf(File("src/pulso/res/values")) else emptyList(),
         )
     }
 }
