@@ -269,6 +269,42 @@ class SettingsDeepLinkTest {
     private val index by lazy { settingsSearchIndex(XmlSearchStrings.forApp()) }
 
     @Test
+    fun `identical merged resource aliases are supported but different names still collide`() {
+        val names = mutableMapOf<Int, String>()
+        names.recordSearchResource(7, "same_resource")
+        names.recordSearchResource(7, "same_resource")
+        assertEquals(mapOf(7 to "same_resource"), names)
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            names.recordSearchResource(7, "different_resource")
+        }
+        assertEquals(mapOf(7 to "same_resource"), names)
+    }
+
+    @Test
+    fun `settings index uses the matching default or Pulso resource text`() {
+        val strings = XmlSearchStrings.forApp()
+        val body = requireNotNull(strings.getByName("common_special_access_install_updates_body"))
+        val expected = if (XmlSearchStrings.hasPulsoOverlay()) {
+            "To update WM Keyboard EQ here"
+        } else {
+            "To install a new version"
+        }
+        assertTrue(body, body.startsWith(expected))
+    }
+
+    @Test
+    fun `the recovered clipboard and suggestion access rows are searchable on their actual screens`() {
+        val clipboard = SettingsDeepLink.resolve(
+            SettingsDeepLink.Target("clipboard/chips", "clipboard_entity_icons_keep_chips_title"),
+        ) { index }
+        assertEquals("clipboard/chips#clipboard_entity_icons_keep_chips_title", clipboard?.key)
+        val suggestions = SettingsDeepLink.resolve(
+            SettingsDeepLink.Target("appearance/toolbar", "appearance_strip_words_title"),
+        ) { index }
+        assertEquals("appearance/toolbar#appearance_strip_words_title", suggestions?.key)
+    }
+
+    @Test
     fun `a row link finds the screen holding it`() {
         val entry = SettingsDeepLink.resolve(
             SettingsDeepLink.Target(route = "", setting = "typing_autocorrect_title"),
