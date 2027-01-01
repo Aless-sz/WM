@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   release:
-    if: github.repository == 'Aless-sz/WM' && github.event.before == '2417a445e07a4aa484e193571f185296591e09c5' && github.run_attempt == 1
+    if: github.repository == 'Aless-sz/WM' && github.event.before == '030fd605bfa05a445aa0d600bbf5bd0877cb2861' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
@@ -47,7 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create wm-eq-568 --target c9d6729eb0e9d0f75edf628a982b715efc323f44 --title 'WM Keyboard EQ 568 · ARM64' --notes-file notes.md --latest=true "$APK" SHA256SUMS
+          gh release create wm-eq-568 --target "$GITHUB_SHA" --title 'WM Keyboard EQ 568 · ARM64' --notes-file notes.md --latest=true "$APK" SHA256SUMS
           mkdir check
           gh release download wm-eq-568 -D check -p "$APK" -p SHA256SUMS
           cmp SHA256SUMS check/SHA256SUMS
