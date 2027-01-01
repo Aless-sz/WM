@@ -533,3 +533,9 @@ Pendiente de comprobar en el teléfono en reposo y durante un juego. Comparar co
 Captura del 1 ene 2027 a las 06:44. La lectura pública de WM muestra 66,20 % (9,85 GiB), 5,03 GiB disponibles, 14,88 GiB accesibles y 14,90 GiB de capacidad anunciada (aproximadamente 16 GB decimales). No hay aviso de memoria baja. La burbuja de 66 % coincide con el redondeo del panel. La GPU sigue mostrando «—».
 
 Se ve el botón «Comparar con Shizuku», sin resultado del desglose en la captura. Queda pendiente contrastar ese resultado con Ajustes y el motor REDMAGIC bajo una carga similar. La coincidencia entre el panel y la burbuja solo confirma el redondeo en esta muestra.
+
+#### 569 · Comparar con Shizuku en REDMAGIC 11 Pro · desglose sin verificar
+
+En la captura de las 06:45 del 1 ene 2027, tras tocar «Comparar con Shizuku», WM informa «No se pudo verificar el desglose de Android. La burbuja conserva su medición habitual». El panel muestra la lectura pública de 66,17 % (9,84 GiB), 5,03 GiB disponibles y 14,88 GiB accesibles. La burbuja sigue en 66 %. Falta una lectura avanzada válida para contrastar con REDMAGIC.
+
+Pendiente de diagnóstico. La captura no permite identificar si falló el acceso al servicio, la ejecución del comando, el filtro de formato o la validación de los totales. Distinguir esas etapas en la próxima revisión sin registrar nombres de procesos ni volcados completos. Mantener la lectura pública si falla el desglose. La GPU sigue sin lectura, sin evidencia de una causa común.
