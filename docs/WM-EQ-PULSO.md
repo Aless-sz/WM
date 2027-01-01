@@ -539,3 +539,11 @@ Se ve el botón «Comparar con Shizuku», sin resultado del desglose en la captu
 En la captura de las 06:45 del 1 ene 2027, tras tocar «Comparar con Shizuku», WM informa «No se pudo verificar el desglose de Android. La burbuja conserva su medición habitual». El panel muestra la lectura pública de 66,17 % (9,84 GiB), 5,03 GiB disponibles y 14,88 GiB accesibles. La burbuja sigue en 66 %. Falta una lectura avanzada válida para contrastar con REDMAGIC.
 
 Pendiente de diagnóstico. La captura no permite identificar si falló el acceso al servicio, la ejecución del comando, el filtro de formato o la validación de los totales. Distinguir esas etapas en la próxima revisión sin registrar nombres de procesos ni volcados completos. Mantener la lectura pública si falla el desglose. La GPU sigue sin lectura, sin evidencia de una causa común.
+
+#### Propuesta · Ajustes rápidos de cada indicador desde el teclado
+
+Referencia del 1 ene 2027 a las 06:47. En la 569, `KeyboardIndicators.Panel` asigna a toda la tarjeta la acción de encender o apagar. Aless propone poder configurar las burbujas desde este panel. Pendiente de diseño e implementación.
+
+- Propuesta de interacción para evitar más botones en la cuadrícula. Tocar el nombre abre los ajustes rápidos dentro del teclado. El interruptor conserva la acción de activar o desactivar. Dar a las dos acciones zonas táctiles y etiquetas accesibles independientes.
+- Priorizar tamaño, transparencia, paleta, visualización (valor, gráfico o arco cuando corresponda) e intervalo de actualización. Conservar el engranaje para los ajustes completos y las acciones generales de visibilidad y detención.
+- Reutilizar la configuración de Recursos. Previsualizar los cambios en la burbuja activa, respetar la posición tras arrastrarla y mantener los indicadores ocultos o apagados en ese estado. Al volver, regresar a la misma posición de la lista de indicadores. Comprobar Aplicar y Cancelar, orientación horizontal y sincronización con Recursos.
