@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-/** Remember appearance, not authority to start after reboot or process death. */
+/** Only recover committed indicators on a system restart of the existing foreground service. */
 internal object MonitorSession {
     // All mutations are on the main thread. Only the service consumes tentative settings.
     val active = MutableStateFlow(emptyMap<Gauge, Badge>())
@@ -57,6 +57,30 @@ internal object MonitorSession {
     private var savedCoreHistory: List<Reading>? = null
     private fun prefs(context: Context) = context.getSharedPreferences("wm_indicators", Context.MODE_PRIVATE)
     fun load(context: Context, metric: Gauge) = Badge.decode(metric, prefs(context).getString(metric.name, null))
+
+    private const val RUNNING = "running_indicators"
+    private var app: Context? = null
+
+    private fun checkpoint(context: Context) {
+        app = context.applicationContext
+        val selection = active.value.keys.mapTo(mutableSetOf()) { it.name }
+        prefs(context).edit().putStringSet(RUNNING, selection).apply()
+    }
+
+    // Called only on a sticky service restart. Never launch on boot or app startup.
+    internal fun recover(context: Context) {
+        if (shown.value.isNotEmpty() || hidden.value.isNotEmpty()) return
+        if (!Settings.canDrawOverlays(context)) {
+            prefs(context).edit().remove(RUNNING).apply()
+            return
+        }
+        val saved = prefs(context).getStringSet(RUNNING, null).orEmpty()
+        val restored = Gauge.entries.filter { it != Gauge.GLOBAL_FPS && it.name in saved }
+            .associateWith { load(context, it) }
+        app = context.applicationContext
+        active.value = restored
+        shown.value = restored
+    }
 
     fun begin(draft: BadgeDraft) {
         discard(draft.metric)
@@ -122,6 +146,7 @@ internal object MonitorSession {
         if (!Settings.canDrawOverlays(context)) return failed()
         selection.forEach { discard(it) }
         active.value = selection.associateWith { load(context, it) }
+        checkpoint(context)
         hidden.value = emptySet()
         refresh(context)
         if (error.value != null) hidden.value = selection
@@ -132,6 +157,7 @@ internal object MonitorSession {
         restoreCoreHistory()
         active.value = emptyMap()
         shown.value = emptyMap()
+        app?.let { prefs(it).edit().remove(RUNNING).apply() }
     }
 
     fun stopAll() {
@@ -159,6 +185,7 @@ internal object MonitorSession {
             hidden.value = emptySet()
             active.value += metric to normalized
         }
+        checkpoint(context)
         refresh(context)
     }
 
@@ -232,11 +259,12 @@ internal class MonitorService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) MonitorSession.stopAll()
-        if (intent == null || MonitorSession.shown.value.isEmpty()) {
+        if (intent == null) MonitorSession.recover(this)
+        if (MonitorSession.shown.value.isEmpty()) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (started) return START_NOT_STICKY
+        if (started) return START_STICKY
         try {
             if (Build.VERSION.SDK_INT >= 26) {
                 getSystemService(NotificationManager::class.java)?.createNotificationChannel(
@@ -261,8 +289,9 @@ internal class MonitorService : Service() {
         } catch (_: RuntimeException) {
             MonitorSession.failed()
             stopSelf(startId)
+            return START_NOT_STICKY
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun observe() {

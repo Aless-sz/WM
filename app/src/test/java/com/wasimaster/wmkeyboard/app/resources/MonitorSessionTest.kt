@@ -35,6 +35,32 @@ class MonitorSessionTest {
         ShadowSettings.setCanDrawOverlays(false)
     }
 
+    @Test fun stickyRestartRecoversOnlyCommittedBadgesAfterLongLock() {
+        val saved = start.copy(x = .8f, y = .6f, size = 80)
+        session.save(context, ram, saved, true)
+        session.save(context, cpu, Badge.defaultFor(cpu), false)
+        shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.HOURS)
+        session.active.value = emptyMap()
+        session.shown.value = emptyMap()
+        session.recover(context)
+        assertEquals(mapOf(ram to session.load(context, ram)), session.shown.value)
+        assertEquals(80, session.shown.value[ram]?.size)
+        session.hideAll()
+        session.hidden.value = emptySet()
+        session.recover(context)
+        assertTrue(session.shown.value.isEmpty())
+        session.save(context, ram, saved, true)
+        session.stopAll()
+        session.recover(context)
+        assertTrue(session.shown.value.isEmpty())
+        session.save(context, ram, saved, true)
+        session.active.value = emptyMap()
+        session.shown.value = emptyMap()
+        ShadowSettings.setCanDrawOverlays(false)
+        session.recover(context)
+        assertTrue(session.shown.value.isEmpty())
+    }
+
     @Test fun ramAndAvailableShareTheSameReadingAndExpireTogether() {
         val service = checkNotNull(context.getSystemService(android.app.ActivityManager::class.java))
         val info = android.app.ActivityManager.MemoryInfo().apply {
