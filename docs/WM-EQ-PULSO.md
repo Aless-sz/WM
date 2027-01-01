@@ -590,3 +590,7 @@ Aless autorizó implementar los acuerdos. Integrados el acordeón y el lápiz de
 ### 570 · Segunda integración
 
 Se añade control directo de cantidad en el acordeón y en Configuración, sin impedir altas manuales al alcanzar el límite antiguo. Separa la interpolación visual de la ganancia aplicada. El código de navegación real compilado superó las cinco pruebas JUnit. Dos pruebas del filtro de RAM compiladas con Gradle y ejecutadas con JUnit pasaron en Linux. No se dispuso de todas las dependencias del entorno de pruebas de IME sin conexión, por lo que se incluyen ambas tareas completas en Actions. Se incorpora un caso del actualizador 569 → 570. Verificar esta revisión antes de entregar.
+
+### 570 · Recuperación del 1 de enero de 2027
+
+La ejecución 53160226071 se detuvo al exigir que Agregar banda se bloqueara con ocho bandas. El editor ya permite altas hasta veinte. Se amplía la prueba de interfaz para añadir una novena banda a 777 Hz, verificar su ganancia y comprobar el bloqueo al llegar a veinte. Se conserva la verificación de frecuencia duplicada. En la ronda local anterior pasaron 126 pruebas de app, incluidas la recuperación simulada del servicio y la selección de 570 desde 569. La tarea Gradle del módulo shell no resolvió collection-jvm 1.4.2 sin conexión. Sus dos pruebas compiladas pasaron mediante JUnit.

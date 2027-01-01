@@ -327,8 +327,18 @@ class MediaEqPanelTest {
             val context = RuntimeEnvironment.getApplication()
             MediaEqState.update(context, MediaEqState.bands.value + listOf(60, 90, 250, 3500).map { MediaEqBand(it, 0) })
         }
+        // Eight used to be the default ceiling. The count now follows manual additions.
+        compose.onNode(addButton).performScrollTo().assertIsEnabled().performClick()
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("777")
+        compose.onNode(dialogAdd).assertIsEnabled().performClick()
+        compose.runOnIdle {
+            val current = MediaEqState.bands.value
+            assertEquals(9, current.size)
+            assertEquals(current.gainAt(778), current.single { it.hz == 777 }.db, 0f)
+            MediaEqState.resize(RuntimeEnvironment.getApplication(), 20)
+        }
         compose.onNode(addButton).performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("Ya hay cinco bandas adicionales.").assertExists()
+        compose.onNodeWithText("Ya se usan las 20 bandas.").assertExists()
     }
 
     @Test fun leavingThePanelAndRemovingTheTaskKeepTheServiceUntilExplicitStop() {
