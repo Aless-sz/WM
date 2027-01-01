@@ -197,6 +197,7 @@ fun ColorPickerDialog(
     showReset: Boolean,
     onPick: (Long) -> Unit,
     onReset: () -> Unit,
+    singlePalette: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     val initialColor = pickerColorOf(initial)
@@ -246,7 +247,7 @@ fun ColorPickerDialog(
     val wallpaperTones = remember(context, configuration) { deviceWallpaperPalette(context)?.tones }
     val opensOnPalette = LocalColorPickerOpensOnPalette.current
     var paletteChosen by rememberSaveable { mutableStateOf(opensOnPalette) }
-    val onPalette = paletteChosen && wallpaperTones != null
+    val onPalette = !singlePalette && paletteChosen && wallpaperTones != null
 
     val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val sideBySide = landscape && onWheel
@@ -256,7 +257,7 @@ fun ColorPickerDialog(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, modifier = Modifier.weight(1f))
-                if (!onPalette) {
+                if (!singlePalette && !onPalette) {
                     IconButton(onClick = { onWheel = !onWheel }) {
                         Icon(
                             imageVector = if (onWheel) Icons.Outlined.Tune else Icons.Outlined.Palette,
@@ -272,7 +273,10 @@ fun ColorPickerDialog(
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 ComparePreview(initialColor, current, onRevert = { setFrom(initialColor) })
                 Spacer(Modifier.height(12.dp))
-                if (wallpaperTones != null) {
+                if (singlePalette && wallpaperTones != null) {
+                    WallpaperShades(wallpaperTones, current, onPick = ::setOpaque, matchCurrent = true)
+                    Spacer(Modifier.height(8.dp))
+                } else if (wallpaperTones != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
                             selected = onPalette,
@@ -330,7 +334,7 @@ fun ColorPickerDialog(
                     )
                     HexField(currentHex, current.toArgb(), supportsAlpha, opacity) { setFrom(it) }
                 }
-                if (!onPalette) {
+                if (!onPalette && (!singlePalette || wallpaperTones == null)) {
                     Spacer(Modifier.height(12.dp))
                     Text(
                         stringResource(R.string.theme_color_presets_label),
@@ -363,7 +367,12 @@ fun ColorPickerDialog(
  * until one of them is touched.
  */
 @Composable
-private fun WallpaperShades(tones: WallpaperTones, current: Color, onPick: (Color) -> Unit) {
+private fun WallpaperShades(
+    tones: WallpaperTones,
+    current: Color,
+    onPick: (Color) -> Unit,
+    matchCurrent: Boolean = false,
+) {
     val start = remember(tones) { tones.nearestShade(current.argbLong()) }
     var palette by rememberSaveable { mutableIntStateOf(start.first) }
     var tone by rememberSaveable { mutableIntStateOf(start.second) }
@@ -385,7 +394,7 @@ private fun WallpaperShades(tones: WallpaperTones, current: Color, onPick: (Colo
     ) {
         tones.palettes.forEachIndexed { index, shades ->
             val color = pickerColorOf(WallpaperTones.shade(shades, tone))
-            val selected = index == palette
+            val selected = index == palette && (!matchCurrent || color.toArgb() == current.toArgb())
             val name = names[index]
             Box(
                 modifier = Modifier

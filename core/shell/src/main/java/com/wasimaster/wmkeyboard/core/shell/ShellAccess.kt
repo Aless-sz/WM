@@ -205,6 +205,24 @@ object ShellAccess {
         }.getOrNull()
     }
 
+    // One explicit comparison only. No root fallback. Filter out process names, IDs,
+    // status text and all but the five aggregate KiB counts before crossing Binder.
+    internal val ramSummary = """
+        sed -nE '
+          s/^ *Total RAM: +([0-9,]+)K( .*)?$/\1/p
+          s/^ *Free RAM: +([0-9,]+)K +\( *([0-9,]+)K cached pss \+ +([0-9,]+)K cached kernel \+ +([0-9,]+)K free\) *$/\1 \2 \3 \4/p
+        ' | head -n 3
+    """.trimIndent()
+
+    suspend fun readRamSummary(context: Context): String? = withContext(Dispatchers.IO) {
+        if (!ShellFeatures.isEnabled(context) || !_granted.value) return@withContext null
+        runCatching {
+            val binder = userService(context) ?: return@runCatching null
+            if (!ShellFeatures.isEnabled(context) || !_granted.value) return@runCatching null
+            parse(binder.exec("dumpsys -t 3 meminfo 2>/dev/null | $ramSummary"))?.takeIf { it.ok }?.output
+        }.getOrNull()
+    }
+
     private suspend fun execRoot(command: String): ShellResult? = withTimeoutOrNull(ROOT_TIMEOUT_MS) {
         runCatching { parse(ShellUserService.runCommand(listOf("su", "-c", command))) }.getOrNull()
     }

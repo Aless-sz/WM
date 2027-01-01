@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 internal enum class Gauge(val tag: String, val title: String, val unit: String, val hint: String = "") {
     BAT_TEMP("BAT", "Temperatura de batería", "°C"),
     BAT("BATERÍA", "Nivel de batería", "%"),
-    RAM("RAM", "RAM del teléfono", "%", "Memoria total menos la disponible según Android."),
+    RAM("RAM", "RAM del teléfono", "%", "Porcentaje de la RAM accesible que Android no indica como disponible. La memoria en caché puede contarse de otra forma en Ajustes."),
     AMP("BAT", "Corriente de batería", "mA", "Positiva al cargar y negativa al descargar, según el sensor."),
     POWER("≈ BAT", "Potencia estimada", "W", "Magnitud de la corriente de batería por el voltaje informado. Estima el flujo de energía de la batería, que puede diferir del consumo del teléfono al cargar."),
     HZ("PANEL", "Frecuencia de pantalla", "Hz", "Frecuencia que informa la pantalla. No indica los FPS de una aplicación."),
@@ -29,9 +29,11 @@ internal enum class Gauge(val tag: String, val title: String, val unit: String, 
     SERVICES("WM SERV", "Servicios activos", ""),
     MODELS("WM IA", "Modelos cargados", ""),
     EQ("WM EQ", "EQ y sesiones de audio", "", "Muestra las sesiones directas. «Global ?» indica que Android recibió la solicitud global, sin confirmar el resultado audible."),
+    // Append to preserve the default positions of every existing gauge.
+    AVAILABLE("DISP.", "RAM disponible", "GiB", "Estimación de Android. Incluye memoria recuperable y puede superar la RAM libre."),
     ;
 
-    val phone get() = ordinal < PSS.ordinal
+    val phone get() = ordinal < PSS.ordinal || this == AVAILABLE
     val temperature get() = unit == "°C"
     // A missing source is not a zero. WM process CPU can exceed 100% on multiple cores.
     fun valid(value: Double?): Double? = value?.takeIf { v ->
@@ -56,7 +58,7 @@ internal enum class Gauge(val tag: String, val title: String, val unit: String, 
             0 -> "En espera"
             else -> "Activo · ${value.toInt()}"
         }
-        val number = if ((this == POWER || this == LATENCY) && abs(value) < 100)
+        val number = if ((this == POWER || this == LATENCY || this == AVAILABLE) && abs(value) < 100)
             String.format(Locale.getDefault(), "%.1f", value) else value.roundToInt().toString()
         return number + unit
     }
@@ -101,7 +103,7 @@ internal data class Badge(
 
     companion object {
         fun defaultFor(g: Gauge) = Badge(
-            y = .07f + .085f * (g.ordinal % 11),
+            y = if (g == Gauge.AVAILABLE) .96f else .07f + .085f * (g.ordinal % 11),
             x = if (g.phone) 0f else 1f,
         )
 

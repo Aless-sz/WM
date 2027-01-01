@@ -35,6 +35,27 @@ class MonitorSessionTest {
         ShadowSettings.setCanDrawOverlays(false)
     }
 
+    @Test fun ramAndAvailableShareTheSameReadingAndExpireTogether() {
+        val service = checkNotNull(context.getSystemService(android.app.ActivityManager::class.java))
+        val info = android.app.ActivityManager.MemoryInfo().apply {
+            totalMem = 15L shl 30
+            availMem = 6L shl 30
+        }
+        shadowOf(service).setMemoryInfo(info)
+        val sampler = MonitorSampler(context)
+        val due = mapOf(Gauge.RAM to Badge(), Gauge.AVAILABLE to Badge())
+        val first = sampler.sample(due)
+        assertEquals(60.0, first[Gauge.RAM])
+        assertEquals(6.0, first[Gauge.AVAILABLE])
+        info.availMem = 3L shl 30
+        shadowOf(service).setMemoryInfo(info)
+        assertEquals(first, sampler.sample(due))
+        shadowOf(Looper.getMainLooper()).idleFor(500, TimeUnit.MILLISECONDS)
+        val next = sampler.sample(due)
+        assertEquals(80.0, next[Gauge.RAM])
+        assertEquals(3.0, next[Gauge.AVAILABLE])
+    }
+
     @Test fun liveChangesAndSaveKeepTheLastDragEvenWithOldEditorCoordinates() {
         session.save(context, ram, start, true)
         session.save(context, cpu, Badge.defaultFor(cpu), true)

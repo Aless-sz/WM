@@ -1,0 +1,52 @@
+package com.wasimaster.wmkeyboard.app.resources
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class PhoneRamTest {
+    @Test fun calculateAgainstAccessibleTotalEvenIfRetailAmountIsHigher() {
+        val gib = 1L shl 30
+        val sample = PhoneRam(15 * gib, 6 * gib, false, 16 * gib)
+        assertEquals(60.0, sample.usedPercent)
+        assertEquals(6.0, sample.availableGiB)
+        assertEquals("60%", Gauge.RAM.label(sample.usedPercent))
+        assertEquals(Gauge.AVAILABLE, Gauge.valueOf("AVAILABLE"))
+        assertTrue(Gauge.AVAILABLE.phone)
+        assertFalse(Gauge.PSS.phone)
+    }
+
+    @Test fun noPercentOrAvailableValueFromInvalidSnapshots() {
+        for ((total, available) in listOf(0L to 0L, 10L to 11L, 10L to -1L)) {
+            val sample = PhoneRam(total, available, false, null)
+            assertNull(sample.usedPercent)
+            assertNull(sample.availableGiB)
+        }
+        assertEquals(100.0, PhoneRam(100, 0, true, null).usedPercent)
+        assertEquals(0.0, PhoneRam(100, 100, false, null).usedPercent)
+    }
+
+    @Test fun cacheComponentsAreDeductedOnce() {
+        val parsed = checkNotNull(RamBreakdown.parse("16,000,000\n10,100,000 5,000,000 2,100,000 3,000,000\n"))
+        assertEquals(36.875, parsed.activePercent, 1e-9)
+        assertEquals(5000000L, parsed.cachedProcessesKiB)
+        assertEquals(2100000L, parsed.cachedKernelKiB)
+        assertEquals(3000000L, parsed.freeKiB)
+        assertEquals(100.0, RamBreakdown.parse("100\n0 0 0 0")?.activePercent)
+    }
+
+    @Test fun availableAndCacheAdjustedReadingsCanDifferWithoutAnyFixedOffset() {
+        // Illustrative totals in the proportions of the two settings screens.
+        // They do not imply a particular OEM formula or a measured kernel cache.
+        val sample = PhoneRam(16000000, 7040000, false, null)
+        val details = checkNotNull(RamBreakdown.parse("16000000\n8700000 3700000 100000 4900000"))
+        assertEquals(56.0, sample.usedPercent)
+        assertEquals(45.625, details.activePercent, 1e-9)
+    }
+
+    @Test fun malformedOrMixedSystemReportsHaveNoEstimate() {
+        for (input in listOf(null, "", "denied", "0\n0 0 0 0", "1\n2 0 2 0", "16\n10 5 2 2",
+            "16\n10 5 2 3\n16", "16\n10 5 2", "1,6\n10 5 2 3", "16\n10 -1 8 3", "9".repeat(200))) {
+            assertNull(RamBreakdown.parse(input))
+        }
+    }
+}

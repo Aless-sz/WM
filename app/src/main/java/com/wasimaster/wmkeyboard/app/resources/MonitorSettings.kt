@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wasimaster.wmkeyboard.app.ColorPickerDialog
 import com.wasimaster.wmkeyboard.app.SettingsGroup
+import com.wasimaster.wmkeyboard.app.Swatch
 import com.wasimaster.wmkeyboard.app.WmRow
 import com.wasimaster.wmkeyboard.core.icons.symbols.outlined.Speed
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,8 @@ private const val TITLE = "Indicadores flotantes"
 @Composable
 internal fun MonitorEntry(onOpen: () -> Unit) {
     val active by MonitorSession.active.collectAsStateWithLifecycle()
+    var compare by remember { mutableStateOf(false) }
+    if (compare) PhoneRamDialog { compare = false }
     SettingsGroup {
         item {
             WmRow(
@@ -47,6 +50,10 @@ internal fun MonitorEntry(onOpen: () -> Unit) {
                 subtitle = if (active.isEmpty()) "Teléfono y WM · Desactivados" else "En pantalla · ${active.size}",
                 onClick = onOpen,
             )
+        }
+        item {
+            WmRow("Comparar RAM", subtitle = "Memoria del teléfono y lectura de la burbuja",
+                onClick = { compare = true })
         }
     }
 }
@@ -240,7 +247,11 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
                 Choice("Tamaño", sizes.keys.toList(), config.size, { sizes.getValue(it) }) { config = config.copy(size = it) }
                 Range("Personalizado · ${config.size} dp", config.size, 36..112) { config = config.copy(size = it) }
                 Range("Transparencia · ${100 - config.opacity} %", 100 - config.opacity, 0..80) { config = config.copy(opacity = 100 - it) }
-                TextButton(onClick = { pick = true }) { Text(if (config.tint == null) "Color del tema · Cambiar" else "Cambiar color") }
+                TextButton(onClick = { pick = true }) {
+                    Swatch((config.tint ?: color).toLong() and 0xffffffffL, 24.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(config.tint?.let { "Paleta · #%06X".format(it and 0xffffff) } ?: "Paleta · Color del tema")
+                }
                 Choice("Actualizar cada", monitorRates, config.interval, { if (it == 500L) "0,5 s" else "${it / 1000} s" }) {
                     config = config.copy(interval = it)
                 }
@@ -273,7 +284,7 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
         }
     }
     if (pick) ColorPickerDialog("Color del indicador", (config.tint ?: color).toLong() and 0xffffffffL,
-        supportsAlpha = false, showReset = true,
+        supportsAlpha = false, showReset = true, singlePalette = true,
         onPick = { config = config.copy(tint = it.toInt()); pick = false },
         onReset = { config = config.copy(tint = null); pick = false }, onDismiss = { pick = false })
 }

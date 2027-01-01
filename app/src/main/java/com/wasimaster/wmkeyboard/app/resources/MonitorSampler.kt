@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.display.DisplayManager
 import android.os.BatteryManager
+import android.os.Build
 import android.os.SystemClock
 import android.view.Display
 import com.wasimaster.wmkeyboard.core.media.eq.MediaEqState
@@ -23,6 +24,13 @@ internal object SharedResources {
             val now = SystemClock.elapsedRealtime()
             return last?.takeIf { now - at < 450 } ?: read().also { at = now; last = it }
         }
+    }
+    private val phone = Recent<PhoneRam>()
+    fun phoneRam(context: Context) = phone.sample {
+        val info = ActivityManager.MemoryInfo()
+        context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
+        val advertised = if (Build.VERSION.SDK_INT >= 34) info.advertisedMem.takeIf { it > 0 } else null
+        PhoneRam(info.totalMem, info.availMem, info.lowMemory, advertised)
     }
     private val ram = Recent<ResourceProbe.Memory>()
     private val services = Recent<List<String>>()
@@ -73,6 +81,7 @@ internal class MonitorSampler(private val context: Context) {
             }
         }
         val processMs by lazy { ResourceProbe.processCpuMs() }
+        val phone by lazy { SharedResources.phoneRam(context) }
         val memory by lazy { SharedResources.memory() }
         val totals by lazy { KeyboardCounters.read() }
         return due.mapValues { (metric, config) ->
@@ -88,11 +97,8 @@ internal class MonitorSampler(private val context: Context) {
                     Gauge.POWER -> estimatedWatts(amps, extra(BatteryManager.EXTRA_VOLTAGE))
                     Gauge.HZ -> context.getSystemService(DisplayManager::class.java)
                         ?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate?.toDouble()
-                    Gauge.RAM -> {
-                        val info = ActivityManager.MemoryInfo()
-                        context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
-                        if (info.totalMem > 0 && info.availMem in 0L..info.totalMem) 100.0 * (info.totalMem - info.availMem) / info.totalMem else null
-                    }
+                    Gauge.RAM -> phone.usedPercent
+                    Gauge.AVAILABLE -> phone.availableGiB
                     Gauge.CPU_TEMP, Gauge.GPU_TEMP -> zones[metric]?.mapNotNull { file ->
                         runCatching { thermalCelsius(file.readText()) }.getOrNull()
                     }?.let(::thermalMedian)
