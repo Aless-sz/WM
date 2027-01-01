@@ -6037,7 +6037,16 @@ data class ToolboxUi(
     val query: String = "",
     /** The open folder's name while it is being typed; null when it is not being renamed. */
     val nameDraft: String? = null,
-)
+    /** Only the tool entered from Apps carries this breadcrumb, never the app's editor. */
+    val origin: ToolboxOrigin? = null,
+) {
+    // View-only offsets. Disposal writes them once, without emitting keyboard
+    // state on every scroll frame. A new visit or input field starts at zero.
+    internal var scrollPx = 0
+    internal var page = 0
+}
+
+data class ToolboxOrigin(val tool: PanelMode, val view: ToolboxUi)
 
 /** Which keyboard-owned buffer a Send files text box is (#729). */
 val com.wasimaster.wmkeyboard.ime.send.SendTextField.captureTarget: CaptureTarget

@@ -19,6 +19,30 @@ class NamedEqPresetsTest {
     private val original = MediaEqProfile.flat + MediaEqBand(60, 2)
     private val revised = MediaEqProfile.flat + MediaEqBand(60, -3)
 
+    @Test fun renameRejectsStaleAndDuplicatePresetsAndTracksBothSidesEvenAtCapacity() {
+        val prefs = preferences
+        prefs.edit().clear().commit()
+        val store = NamedEqPresets(prefs).also { it.load("My sound") }
+        repeat(NamedEqPresets.MAX_PRESETS) { assertTrue(store.saveNew("Mix $it", original)) }
+        val before = store.snapshot.value.presets
+        val target = before.last()
+        prefs.edit().putString("other_named_preset", target.name).commit()
+        assertFalse(store.renameConfirmed(target, " "))
+        assertFalse(store.renameConfirmed(target, " mix 0 "))
+        assertFalse(store.renameConfirmed(target, "x".repeat(NamedEqPresets.MAX_NAME + 1)))
+        assertTrue(store.renameConfirmed(target, " Estudio "))
+        assertFalse(store.renameConfirmed(target, "Old name"))
+        assertEquals("Estudio", prefs.getString("other_named_preset", null))
+        val reopened = NamedEqPresets(prefs).also { it.load("My sound") }
+        val renamed = target.copy(name = "Estudio")
+        assertEquals(before.dropLast(1) + renamed, reopened.snapshot.value.presets)
+        assertEquals(renamed, reopened.snapshot.value.selected)
+        assertTrue(reopened.renameConfirmed(before.first(), "Casa"))
+        assertEquals(renamed, reopened.snapshot.value.selected)
+        assertTrue(reopened.deleteConfirmed(renamed))
+        assertNull(prefs.getString("other_named_preset", null))
+    }
+
     @Test fun legacyQuickSlotMigratesOnlyOnceAndRemainsIndependent() {
         val prefs = preferences
         prefs.edit().clear().putString("favorite", MediaEqProfile.encode(original)).commit()

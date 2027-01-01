@@ -20,8 +20,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 // WM profiles describe upper edges. A split inherits the level to its right.
-internal fun List<MediaEqBand>.gainAt(hz: Int?): Int =
-    if (hz == null) 0 else (firstOrNull { it.hz >= hz } ?: last()).db
+internal fun List<MediaEqBand>.gainAt(hz: Int?): Float =
+    if (hz == null) 0f else (firstOrNull { it.hz >= hz } ?: last()).db
 
 internal fun adaptBands(source: List<MediaEqBand>, count: Int): List<MediaEqBand> {
     require(count in 3..20)
@@ -43,7 +43,7 @@ private fun reduceBands(bands: List<MediaEqBand>, count: Int): List<MediaEqBand>
     val n = bands.size
     val cost = Array(count + 1) { DoubleArray(n + 1) { Double.POSITIVE_INFINITY } }
     val cut = Array(count + 1) { IntArray(n + 1) }
-    val level = Array(count + 1) { IntArray(n + 1) }
+    val level = Array(count + 1) { FloatArray(n + 1) }
     val weight = DoubleArray(n) { i ->
         val start = if (i == 0) MediaEqProfile.MIN_HZ - 0.5 else bands[i - 1].hz.toDouble()
         val end = if (i == n - 1) MediaEqProfile.MAX_HZ else bands[i].hz
@@ -59,14 +59,14 @@ private fun reduceBands(bands: List<MediaEqBand>, count: Int): List<MediaEqBand>
             w += weight[start]
             sum += weight[start] * db
             squares += weight[start] * db * db
-            val gain = (sum / w).roundToInt()
+            val gain = (10 * sum / w).roundToInt() / 10.0
             val error = (squares - 2 * gain * sum + gain * gain * w).coerceAtLeast(0.0)
             for (k in 1..minOf(count, start + 1)) {
                 val next = cost[k - 1][start] + error
                 if (next < cost[k][end]) {
                     cost[k][end] = next
                     cut[k][end] = start
-                    level[k][end] = gain
+                    level[k][end] = gain.toFloat()
                 }
             }
         }
@@ -89,13 +89,13 @@ internal fun EqBandAdapter(
 ) {
     val context = LocalContext.current
     var count by remember(draft) { mutableStateOf(draft.curve.size) }
-    val preview = remember(draft, count) { adaptBands(draft.curve, count) }
+    val preview = remember(draft, count) { MediaEqState.adapted(draft.curve, count) }
     var stale by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.wm_eq_adapt_title, draft.curve.size, count), color = ink)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (n in listOf(3, 5, 6, 8, 10, 15, 20)) {
+            for (n in MediaEqLimits.bandChoices) {
                 PadKey(n.toString(), if (n == count) surface else ink, if (n == count) accent else surface) { count = n }
             }
         }
@@ -128,7 +128,7 @@ internal fun EqBandAdapter(
                 enabled = !stale && count != draft.curve.size) {
                 if (!draft.current(store)) stale = true
                 else {
-                    MediaEqState.update(context, preview)
+                    MediaEqState.resize(context, count)
                     close()
                 }
             }

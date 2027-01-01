@@ -50,10 +50,10 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
         accent = color
         readings = values
         val text = metric.label(values.lastOrNull()?.value)
-        if (text != valueText || contentDescription == null) {
-            valueText = text
-            contentDescription = metric.title + " · " + text
-        }
+        val level = config.alert(metric, values.lastOrNull()?.value)
+        valueText = text
+        val description = metric.title + " · " + text + (level?.let { " · " + it.label } ?: "")
+        if (contentDescription != description) contentDescription = description
         if (resize) requestLayout()
         invalidate()
     }
@@ -66,8 +66,12 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
         val w = minOf(width, badgeWidth).toFloat()
         val h = height.toFloat()
         val value = readings.lastOrNull()?.value
-        val alert = metric.temperature && badge.warning > 0 && value != null && value >= badge.warning
-        val color = if (alert) Color.rgb(255, 135, 114) else badge.tint ?: accent
+        val alert = badge.alert(metric, value)
+        val color = when (alert) {
+            AlertLevel.EARLY -> badge.earlyTint
+            AlertLevel.HIGH -> badge.highTint
+            null -> badge.tint ?: accent
+        }
         val textOnly = badge.shape == BadgeShape.TEXT
         ink.clearShadowLayer()
         val extra = width - w
@@ -135,8 +139,8 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
             canvas.drawText(s, w / 2, h * line - (ink.ascent() + ink.descent()) / 2, ink)
         }
         val graph = badge.style == DisplayStyle.LINE
-        draw(if (alert) "! ${metric.tag}" else if (metric == Gauge.CORE) "CPU ${badge.core}" else metric.tag, .164f, if (graph) .254f else .31f)
-        ink.color = if (alert || textOnly) color else Color.WHITE
+        draw(if (alert != null) "${alert.prefix} ${metric.tag}" else if (metric == Gauge.CORE) "CPU ${badge.core}" else metric.tag, .164f, if (graph) .254f else .31f)
+        ink.color = if (alert != null || textOnly) color else Color.WHITE
         draw(valueText, .28f, if (graph) .52f else .612f)
         canvas.restore()
     }

@@ -82,6 +82,15 @@ internal object MonitorSession {
         shown.value = restored
     }
 
+    /** A keyboard editor may be opened over a Resources sheet. Never steal its preview. */
+    fun beginQuickEdit(draft: BadgeDraft): Boolean {
+        if (draft.metric in drafts) return false
+        begin(draft)
+        return true
+    }
+
+    fun owns(draft: BadgeDraft) = drafts[draft.metric] === draft
+
     fun begin(draft: BadgeDraft) {
         discard(draft.metric)
         drafts[draft.metric] = draft
@@ -336,7 +345,8 @@ internal class MonitorService : Service() {
                         val history = MonitorSession.history.value.toMutableMap()
                         for ((g, value) in results) {
                             if (active.value[g]?.core != due[g]?.core) continue
-                            val updated = history[g].orEmpty().appendReading(Reading(now, value))
+                            val source = if (g == Gauge.GPU_TEMP) sampler.gpuSource else null
+                            val updated = history[g].orEmpty().appendReading(Reading(now, value, source))
                             history[g] = updated
                             windows[g]?.draw(updated)
                             next[g] = now + due.getValue(g).interval

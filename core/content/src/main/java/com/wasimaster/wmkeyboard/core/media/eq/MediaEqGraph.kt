@@ -27,12 +27,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -61,25 +59,17 @@ internal fun ColumnScope.BandGraph(
     val context = LocalContext.current
     val active = bands.firstOrNull { it.hz == selected } ?: bands.first { it.quick }
     val labels = rememberTextMeasurer()
-    val density = LocalDensity.current
     val curve = remember { Path() }
-    val guide = remember(density.density) {
-        with(density) { PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())) }
-    }
     val fill = remember(accent) { Brush.verticalGradient(listOf(accent.copy(alpha = .32f), Color.Transparent)) }
-    val grid = remember {
-        val hz = intArrayOf(MediaEqProfile.MIN_HZ, 100, 500, 1000, 5000, MediaEqProfile.MAX_HZ)
-        FloatArray(hz.size) { MediaEqProfile.position(hz[it]) }
-    }
     val limits by MediaEqOptions.limits.collectAsState()
     val maxDb = limits.maxDb
     val ticks = remember(maxDb) { listOf("+$maxDb" to maxDb, "0" to 0, "−$maxDb" to -maxDb) }
     val xs = remember(bands.size) { FloatArray(bands.size) }
     var undo by remember { mutableStateOf<GraphMove?>(null) }
     var dragging by remember { mutableStateOf(false) }
-    fun gain(db: Int) {
+    fun gain(db: Float) {
         if (MediaEqState.bands.value != bands) return
-        val next = bands.map { if (it == active) it.copy(db = db.coerceIn(-maxDb, maxDb)) else it }
+        val next = bands.map { if (it == active) it.copy(db = db.tenth(maxDb)) else it }
         select(active.hz)
         undo = GraphMove(bands, next, active.hz)
         update(next)
@@ -87,7 +77,7 @@ internal fun ColumnScope.BandGraph(
     val editLabel = stringResource(R.string.wm_eq_edit, active.hz)
     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        PadKey("−", accent, surface, enabled = active.db > -maxDb) { gain(active.db - 1) }
+        PadKey("−", accent, surface, enabled = active.db > -maxDb) { gain(active.db - .1f) }
         Row(
             Modifier.clip(RoundedCornerShape(16.dp)).background(accent.copy(alpha = .13f))
                 .clickable(role = Role.Button, onClickLabel = editLabel) { edit(active) }
@@ -97,7 +87,7 @@ internal fun ColumnScope.BandGraph(
             Text("${active.hz} Hz   ${active.db} dB", color = ink, fontSize = 14.sp, lineHeight = 18.sp)
             Text("  ✎", color = accent, fontSize = 13.sp)
         }
-        PadKey("+", accent, surface, enabled = active.db < maxDb) { gain(active.db + 1) }
+        PadKey("+", accent, surface, enabled = active.db < maxDb) { gain(active.db + .1f) }
         undo?.takeIf { it.after == bands && !dragging }?.let { previous ->
             val undoLabel = stringResource(R.string.wm_eq_undo)
             PadKey("↶", accent, surface, Modifier.semantics { contentDescription = undoLabel }) {
@@ -178,25 +168,15 @@ internal fun ColumnScope.BandGraph(
         val h = size.height - 2 * m
         if (w <= 0 || h <= 0) return@Canvas
         for (i in bands.indices) xs[i] = m + w * MediaEqProfile.position(bands[i].hz)
-        fun y(db: Int) = m + h * (maxDb - db) / (2f * maxDb)
-        for (db in listOf(-maxDb, -maxDb / 2, 0, maxDb / 2, maxDb)) drawLine(ink.copy(alpha = if (db == 0) .44f else .12f),
-            Offset(m, y(db)), Offset(size.width - m, y(db)), 1.dp.toPx())
-        for (fraction in grid) {
-            val x = m + w * fraction
-            drawLine(ink.copy(alpha = .12f), Offset(x, m), Offset(x, m + h))
-        }
+        fun y(db: Float) = m + h * (maxDb - db) / (2f * maxDb)
         val selectedIndex = bands.indexOf(active)
         val center = Offset(xs[selectedIndex], y(active.db))
-        drawLine(accent.copy(alpha = .6f), Offset(center.x, m), Offset(center.x, m + h),
-            strokeWidth = 1.dp.toPx(), pathEffect = guide)
-        if (dragging) drawLine(accent.copy(alpha = .6f), Offset(m, center.y), Offset(m + w, center.y),
-            strokeWidth = 1.dp.toPx(), pathEffect = guide)
         if (h > 55.dp.toPx()) {
             val style = TextStyle(color = ink.copy(alpha = .68f), fontSize = 10.sp)
             for ((title, db) in ticks) {
-                if (bands.indices.any { xs[it] < m + 12.dp.toPx() && abs(y(bands[it].db) - y(db)) < 12.dp.toPx() }) continue
+                if (bands.indices.any { xs[it] < m + 12.dp.toPx() && abs(y(bands[it].db) - y(db.toFloat())) < 12.dp.toPx() }) continue
                 val label = labels.measure(title, style)
-                drawText(label, topLeft = Offset(0f, y(db) - label.size.height / 2f))
+                drawText(label, topLeft = Offset(0f, y(db.toFloat()) - label.size.height / 2f))
             }
         }
         curve.apply {

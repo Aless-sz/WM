@@ -5,6 +5,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaEqProfileTest {
+    @Test fun fractionalGainSurvivesEncodingAndAcceptsLocalDecimalSeparator() {
+        for (i in -200..200) {
+            val curve = flatWithGain(i / 10f)
+            assertEquals(curve, MediaEqProfile.decode(MediaEqProfile.encode(curve)))
+        }
+        assertEquals(-1.2f, checkNotNull("-1,2".readGain()), 0f)
+        for (bad in listOf("NaN", "1e2", "-1.25", "1,2.3")) assertEquals(null, bad.readGain())
+    }
+
+    private fun flatWithGain(gain: Float) = MediaEqProfile.flat.map { it.copy(db = gain) }
+
     @Test fun missingOrBrokenProfileIsFlat() {
         assertEquals(MediaEqProfile.flat, MediaEqProfile.decode(null))
         assertEquals(MediaEqProfile.flat, MediaEqProfile.decode("invalid;2:30;NaN:3;100:invalid"))
@@ -17,8 +28,8 @@ class MediaEqProfileTest {
         )
         assertEquals(20, normalized.size)
         assertEquals(normalized.sortedBy { it.hz }, normalized)
-        assertTrue(normalized.all { it.db in -20..20 && it.hz in 20..16_000 })
-        assertEquals(-20, normalized.first { it.hz == 160 }.db)
+        assertTrue(normalized.all { it.db in -20f..20f && it.hz in 20..16_000 })
+        assertEquals(-20f, normalized.first { it.hz == 160 }.db, 0f)
         assertEquals(normalized, MediaEqProfile.decode(MediaEqProfile.encode(normalized)))
     }
 
@@ -98,10 +109,10 @@ class MediaEqProfileTest {
         val others = listOf(MediaEqBand(1800, 2), MediaEqBand(8000, -2), MediaEqBand(1799, 1))
         fun dragTo(hz: Int) = MediaEqProfile.dragged(source, others,
             MediaEqProfile.position(hz) - MediaEqProfile.position(source.hz), -.25f)
-        assertEquals(source.copy(hz = 1798, db = 3), dragTo(1800))
-        assertEquals(source.copy(hz = 10000, db = 3), dragTo(10000))
-        assertEquals(source.copy(hz = 20, db = -6), MediaEqProfile.dragged(source, others, -2f, 2f))
-        assertEquals(source.copy(hz = 16000, db = 6), MediaEqProfile.dragged(source, others, 2f, -2f))
+        assertEquals(source.copy(hz = 1798, db = 3f), dragTo(1800))
+        assertEquals(source.copy(hz = 10000, db = 3f), dragTo(10000))
+        assertEquals(source.copy(hz = 20, db = -6f), MediaEqProfile.dragged(source, others, -2f, 2f))
+        assertEquals(source.copy(hz = 16000, db = 6f), MediaEqProfile.dragged(source, others, 2f, -2f))
         assertEquals(others.sortedBy { it.hz },
             MediaEqProfile.normalize(others + dragTo(10000)).filterNot { it.hz == 10000 })
     }
@@ -116,7 +127,7 @@ class MediaEqProfileTest {
         val bass = MediaEqProfile.withPreset(profile, MediaEqPreset.BASS)
         assertEquals(extras, bass.filterNot { it.quick })
         assertEquals(listOf(260, 1900, 8100), bass.filter { it.quick }.map { it.hz })
-        assertEquals(listOf(3, 0, -1), bass.filter { it.quick }.map { it.db })
+        assertEquals(listOf(3f, 0f, -1f), bass.filter { it.quick }.map { it.db })
         assertEquals(MediaEqProfile.InvalidBand.FULL, MediaEqProfile.validate("600", "0", bass))
     }
 
@@ -128,8 +139,8 @@ class MediaEqProfileTest {
             assertEquals(null, MediaEqProfile.validate("600", db.toString(), full, 160, limits))
             assertEquals(MediaEqProfile.InvalidBand.GAIN,
                 MediaEqProfile.validate("600", (db + 1).toString(), full, 160, limits))
-            assertEquals(db, MediaEqProfile.dragGain(0, -.5f, db))
-            assertEquals(-db, MediaEqProfile.dragGain(0, .5f, db))
+            assertEquals(db.toFloat(), MediaEqProfile.dragGain(0, -.5f, db), 0f)
+            assertEquals(-db.toFloat(), MediaEqProfile.dragGain(0, .5f, db), 0f)
             assertEquals(MediaEqProfile.normalize(full), MediaEqProfile.decode(MediaEqProfile.encode(full)))
         }
     }

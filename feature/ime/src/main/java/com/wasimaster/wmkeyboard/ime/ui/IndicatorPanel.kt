@@ -23,7 +23,7 @@ internal fun IndicatorPanel(state: KeyboardUiState, onResources: () -> Unit, onC
     FullBleedTool(
         state,
         title = "",
-        onClose = onClose,
+        onClose = { if (IndicatorControls.current?.closeEditor() != true) onClose() },
         headerActions = {
             Text(
                 stringResource(R.string.ime_tool_indicators),

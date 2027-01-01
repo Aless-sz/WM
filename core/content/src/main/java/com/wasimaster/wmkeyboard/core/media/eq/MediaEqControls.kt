@@ -58,7 +58,7 @@ internal class EqGainGesture(private val hz: Int, private val quick: Boolean, pr
         if (expected != null && current != expected) return
         val i = current.indexOfFirst { it.hz == hz && it.quick == quick }
         val maxDb = MediaEqOptions.limits.value.maxDb
-        val db = gain.roundToInt().coerceIn(-maxDb, maxDb)
+        val db = gain.tenth(maxDb)
         if (i < 0 || current[i].db == db) return
         val next = current.toMutableList()
         next[i] = current[i].copy(db = db)
@@ -153,7 +153,7 @@ fun MediaEqControls(
                         onValueChange = gesture::preview,
                         onValueChangeFinished = gesture::finish,
                         valueRange = -limits.maxDb.toFloat()..limits.maxDb.toFloat(),
-                        steps = limits.maxDb * 2 - 1,
+                        steps = 0,
                         colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent),
                         modifier = Modifier.weight(1f),
                     )
@@ -163,7 +163,7 @@ fun MediaEqControls(
         } else {
             SettingsBandEditor(bands, textColor, accent, helpIcon, reduceMotion) { MediaEqState.update(context, it) }
             HorizontalDivider(Modifier.padding(vertical = 10.dp))
-            NamedEqPresetSettings(bands, textColor, presetFiles)
+            NamedEqPresetSettings(bands, textColor, presetFiles, reduceMotion)
             HorizontalDivider(Modifier.padding(top = 10.dp))
             EqPreferences(bands)
             HorizontalDivider(Modifier.padding(vertical = 10.dp))
@@ -187,11 +187,11 @@ private fun SettingsBandEditor(
     var selected by rememberSaveable { mutableStateOf(160) }
     var editSpec by rememberSaveable { mutableStateOf<IntArray?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    val editing = editSpec?.let { MediaEqBand(it[0], it[1], quick = it[2] == 1) }
+    val editing = editSpec?.let { MediaEqBand(it[0], it[1] / 10f, quick = it[2] == 1) }
     val hasRoom = bands.size < limits.maxBands
     val dismiss: () -> Unit = { editSpec = null; adding = false }
     val edit: (MediaEqBand) -> Unit = {
-        editSpec = intArrayOf(it.hz, it.db, if (it.quick) 1 else 0)
+        editSpec = intArrayOf(it.hz, (it.db * 10).roundToInt(), if (it.quick) 1 else 0)
         adding = false
     }
     val surface = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -279,7 +279,7 @@ private fun EqBandEditor(
         ).firstOrNull { candidateHz -> bands.none { it.hz == candidateHz } }
     } else null
     val error = MediaEqProfile.validate(hz, db, bands, band?.hz, limits)
-    val next = if (error == null) MediaEqBand(hz.toInt(), db.toInt(), quick = fixed) else null
+    val next = if (error == null) MediaEqBand(hz.toInt(), checkNotNull(db.readGain()), quick = fixed) else null
     val showError = error != null && (error != MediaEqProfile.InvalidBand.EMPTY || frequencyTouched)
     AlertDialog(
         onDismissRequest = dismiss,
@@ -310,7 +310,7 @@ private fun EqBandEditor(
                 }
                 OutlinedTextField(
                     value = db,
-                    onValueChange = { manualDb = it.take(4) },
+                    onValueChange = { manualDb = it.take(5) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text(stringResource(R.string.wm_eq_gain)) },

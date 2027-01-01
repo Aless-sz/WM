@@ -36,17 +36,23 @@ internal fun PhoneRamDialog(close: () -> Unit) {
     var busy by remember { mutableStateOf(true) }
     var info by remember { mutableStateOf<PhoneRam?>(null) }
     var details by remember { mutableStateOf<RamBreakdown?>(null) }
+    var failure by remember { mutableStateOf<ShellAccess.RamFailure?>(null) }
     LaunchedEffect(request) {
         val compare = advanced
         info = withContext(Dispatchers.IO) {
             runCatching { SharedResources.phoneRam(context) }.getOrNull()?.takeIf { it.valid }
         }
-        details = if (compare) RamBreakdown.parse(ShellAccess.readRamSummary(context)) else null
+        if (compare) {
+            val result = ShellAccess.readRamSummary(context)
+            failure = result.failure
+            details = RamBreakdown.parse(result.fields)
+        }
         busy = false
     }
     fun measure(compare: Boolean) {
         if (busy) return
         busy = true
+        failure = null
         details = null
         info = null
         advanced = compare
@@ -83,7 +89,13 @@ internal fun PhoneRamDialog(close: () -> Unit) {
                     Text("Esta estimación descuenta ambas cachés y la RAM libre del total del diagnóstico. Las dos lecturas son consecutivas y pueden diferir de Ajustes.",
                         style = MaterialTheme.typography.bodySmall)
                 } else if (advanced && !busy) {
-                    Text("No se pudo verificar el desglose de Android. La burbuja conserva su medición habitual.")
+                    Text(when (failure) {
+                        ShellAccess.RamFailure.ACCESS -> "Revisa el servicio y la autorización de Shizuku."
+                        ShellAccess.RamFailure.COMMAND -> "La consulta de memoria falló o superó el tiempo de espera."
+                        ShellAccess.RamFailure.FORMAT -> "Android no devolvió un desglose de memoria reconocible."
+                        null -> "Las cifras del desglose no se pudieron validar."
+                    })
+                    Text("La burbuja conserva su medición habitual.")
                 }
                 if (enabled && granted) {
                     Text("Shizuku permite consultar una vez los totales del sistema. WM no recibe la lista de aplicaciones.",

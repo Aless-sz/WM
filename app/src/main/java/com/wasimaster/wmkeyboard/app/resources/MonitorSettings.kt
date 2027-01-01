@@ -115,6 +115,11 @@ internal fun MonitorSettings(back: () -> Unit) {
                         g in hidden -> "Oculto"
                         !enabled -> "Desactivado"
                         points.isEmpty() -> "Midiendo…"
+                        g == Gauge.GPU_TEMP && points.last().gpuSource != null -> {
+                            val last = points.last()
+                            val label = if (last.value == null) "Sin datos" else "Activo · ${g.label(last.value)}"
+                            "$label · ${last.gpuSource?.status}"
+                        }
                         points.last().value == null -> "Sin datos · Sensor restringido o sin actividad"
                         else -> "Activo · ${g.label(points.last().value)}"
                     }
@@ -159,7 +164,7 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
     )) { BadgeDraft(g, running ?: MonitorSession.load(context, g), running != null) }
     var config by remember(draft) { mutableStateOf(draft.badge) }
     var enabled by remember(draft) { mutableStateOf(draft.enabled) }
-    var pick by remember { mutableStateOf(false) }
+    var pick by remember { mutableStateOf<IndicatorColor?>(null) }
     var permission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { permission = Settings.canDrawOverlays(context) }
     DisposableEffect(draft) {
@@ -221,39 +226,18 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
                 Note((if (useDemo) "Ejemplo" else if (points.isEmpty()) "Midiendo…" else if (!enabled || !permission) "Última lectura" else "Vista previa") +
                     " · Arrastra hacia arriba o abajo para cambiar el tamaño.")
                 if (enabled && permission) Note("Los cambios se ven en pantalla. Arrastra el indicador flotante para moverlo. Cancelar restaura también su posición.")
-                if (g.temperature) {
-                    Toggle("Aviso de temperatura", config.warning > 0) {
-                        config = config.copy(warning = if (!it) 0 else if (g == Gauge.BAT_TEMP) 41 else 60)
-                    }
-                    if (config.warning > 0) {
-                        Range("Avisar a partir de ${config.warning} °C", config.warning, 25..110) {
-                            config = config.copy(warning = it)
-                        }
-                        Note("El indicador se vuelve rojo y muestra ! al alcanzar el límite. Requiere una lectura válida.")
-                    }
-                }
                 if (g == Gauge.CORE) {
                     val count = Runtime.getRuntime().availableProcessors().coerceIn(1, 128)
                     if (count > 1) Range("Núcleo ${config.core}", config.core.coerceAtMost(count - 1), 0 until count) {
                         config = config.copy(core = it)
                     }
                 }
-                Choice("Forma", BadgeShape.entries, config.shape, { it.text }) { config = config.copy(shape = it) }
-                if (g != Gauge.EQ) {
-                    Choice("Visualización", DisplayStyle.entries, config.style, { it.text }) { config = config.copy(style = it) }
-                    if (config.style == DisplayStyle.ARC) Note("El arco usa el límite de 100 % o 100 °C. Para otras unidades usa el máximo reciente.")
-                }
-                val sizes = mapOf(40 to "S", 52 to "M", 64 to "L", 80 to "XL", 96 to "XXL")
-                Choice("Tamaño", sizes.keys.toList(), config.size, { sizes.getValue(it) }) { config = config.copy(size = it) }
-                Range("Personalizado · ${config.size} dp", config.size, 36..112) { config = config.copy(size = it) }
-                Range("Transparencia · ${100 - config.opacity} %", 100 - config.opacity, 0..80) { config = config.copy(opacity = 100 - it) }
-                TextButton(onClick = { pick = true }) {
-                    Swatch((config.tint ?: color).toLong() and 0xffffffffL, 24.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(config.tint?.let { "Paleta · #%06X".format(it and 0xffffff) } ?: "Paleta · Color del tema")
-                }
-                Choice("Actualizar cada", monitorRates, config.interval, { if (it == 500L) "0,5 s" else "${it / 1000} s" }) {
-                    config = config.copy(interval = it)
+                IndicatorAppearance(g, config, { config = it }) { target ->
+                    TextButton(onClick = { pick = target }) {
+                        Swatch(target.color(config, color).toLong() and 0xffffffffL, 24.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(target.caption(config, color))
+                    }
                 }
                 Text("Posición", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Note("Al soltarla se desliza al borde más cercano. Los botones de lado también funcionan si dejas pasar los toques.")
@@ -283,10 +267,78 @@ private fun BadgeEditor(g: Gauge, running: Badge?, points: List<Reading>, color:
             }
         }
     }
-    if (pick) ColorPickerDialog("Color del indicador", (config.tint ?: color).toLong() and 0xffffffffL,
-        supportsAlpha = false, showReset = true, singlePalette = true,
-        onPick = { config = config.copy(tint = it.toInt()); pick = false },
-        onReset = { config = config.copy(tint = null); pick = false }, onDismiss = { pick = false })
+    pick?.let { target ->
+        ColorPickerDialog(target.title, target.color(config, color).toLong() and 0xffffffffL,
+            supportsAlpha = false, showReset = true, singlePalette = true,
+            onPick = { config = target.set(config, it.toInt()); pick = null },
+            onReset = { config = target.set(config, null); pick = null }, onDismiss = { pick = null })
+    }
+}
+
+internal enum class IndicatorColor(val title: String) {
+    BASE("Paleta"), EARLY("Color del aviso previo"), HIGH("Color del límite");
+
+    fun color(b: Badge, accent: Int): Int = when (this) {
+        BASE -> b.tint ?: accent
+        EARLY -> b.earlyTint
+        HIGH -> b.highTint
+    }
+
+    fun caption(b: Badge, accent: Int): String = if (this == BASE && b.tint == null) "Paleta · Color del tema"
+        else "$title · #%06X".format(color(b, accent) and 0xffffff)
+
+    fun set(b: Badge, value: Int?): Badge = when (this) {
+        BASE -> b.copy(tint = value)
+        EARLY -> b.copy(earlyTint = value ?: earlyColor)
+        HIGH -> b.copy(highTint = value ?: highColor)
+    }
+}
+
+@Composable
+internal fun IndicatorAppearance(
+    g: Gauge,
+    b: Badge,
+    change: (Badge) -> Unit,
+    palette: @Composable (IndicatorColor) -> Unit,
+) {
+    if (g.temperature) {
+        Toggle("Aviso de temperatura", b.warning > 0) {
+            change(b.copy(warning = if (!it) 0 else if (g == Gauge.BAT_TEMP) 41 else 60, early = 0))
+        }
+        if (b.warning > 0) {
+            Range("!! Límite · ${b.warning} °C", b.warning, 25..110) {
+                change(b.copy(warning = it, early = b.early.coerceAtMost(it - 1)).normalized())
+            }
+            palette(IndicatorColor.HIGH)
+            if (b.warning > 25) {
+                Toggle("Aviso previo", b.early > 0) {
+                    change(b.copy(early = if (it) (b.warning - 5).coerceAtLeast(25) else 0))
+                }
+                if (b.early > 0) {
+                    if (b.warning > 26) {
+                        Range("! Aviso previo · ${b.early} °C", b.early, 25 until b.warning) {
+                            change(b.copy(early = it))
+                        }
+                    } else Note("! Aviso previo · 25 °C")
+                    palette(IndicatorColor.EARLY)
+                }
+            }
+            Note("El color y los signos cambian solo con lecturas válidas. No se emite sonido.")
+        }
+    }
+    Choice("Forma", BadgeShape.entries, b.shape, { it.text }) { change(b.copy(shape = it)) }
+    if (g != Gauge.EQ) {
+        Choice("Visualización", DisplayStyle.entries, b.style, { it.text }) { change(b.copy(style = it)) }
+        if (b.style == DisplayStyle.ARC) Note("El arco usa el límite de 100 % o 100 °C. Para otras unidades usa el máximo reciente.")
+    }
+    val sizes = remember { mapOf(40 to "S", 52 to "M", 64 to "L", 80 to "XL", 96 to "XXL") }
+    Choice("Tamaño", sizes.keys.toList(), b.size, { sizes.getValue(it) }) { change(b.copy(size = it)) }
+    Range("Personalizado · ${b.size} dp", b.size, 36..112) { change(b.copy(size = it)) }
+    Range("Transparencia · ${100 - b.opacity} %", 100 - b.opacity, 0..80) { change(b.copy(opacity = 100 - it)) }
+    palette(IndicatorColor.BASE)
+    Choice("Actualizar cada", monitorRates, b.interval, { if (it == 500L) "0,5 s" else "${it / 1000} s" }) {
+        change(b.copy(interval = it))
+    }
 }
 
 @Composable private fun Note(text: String) {

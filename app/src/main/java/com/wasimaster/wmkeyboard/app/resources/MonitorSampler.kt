@@ -38,6 +38,23 @@ internal object SharedResources {
     fun services(context: Context) = services.sample { ResourceProbe.runningServices(context) }
 }
 
+// Do not use a generic hwmon name or an unlabelled channel. A device may expose
+// unrelated sensors. Read only each GPU label’s corresponding tempN_input.
+internal fun gpuChannels(root: File): List<File> {
+    val label = Regex("""temp[0-9]+_label""")
+    return root.listFiles().orEmpty().asSequence()
+        .filter { it.name.matches(Regex("""hwmon[0-9]+""")) }
+        .flatMap { it.listFiles().orEmpty().asSequence() }
+        .filter { label.matches(it.name) }
+        .filter { runCatching { thermalGauge(it.readText()) }.getOrNull() == Gauge.GPU_TEMP }
+        .map { File(it.parentFile, it.name.removeSuffix("_label") + "_input") }
+        .toList()
+}
+
+internal fun readThermal(files: List<File>) = thermalMedian(files.mapNotNull { file ->
+    runCatching { thermalCelsius(file.readText()) }.getOrNull()
+})
+
 /** One instance per visible monitoring session. All reads take place on a worker. */
 internal class MonitorSampler(private val context: Context) {
     private val proc = File("/proc/stat").takeIf { it.canRead() }
@@ -54,16 +71,38 @@ internal class MonitorSampler(private val context: Context) {
 
     // Only explicitly named, readable sensors. Do not infer CPU or GPU from skin/battery.
     private val zones by lazy {
-        File("/sys/class/thermal").listFiles().orEmpty().asSequence()
+        runCatching { File("/sys/class/thermal").listFiles() }.getOrNull().orEmpty().asSequence()
             .filter { it.name.startsWith("thermal_zone") }
             .mapNotNull { dir ->
                 val file = File(dir, "temp")
                 val type = File(dir, "type")
-                if (!file.canRead() || !type.canRead()) return@mapNotNull null
+                if (!type.canRead()) return@mapNotNull null
                 val metric = runCatching { thermalGauge(type.readText()) }.getOrNull()
                     ?: return@mapNotNull null
+                if (!file.canRead() && metric != Gauge.GPU_TEMP) return@mapNotNull null
                 metric to file
             }.groupBy({ it.first }, { it.second })
+    }
+
+    private val gpuInputs by lazy {
+        runCatching { gpuChannels(File("/sys/class/hwmon")) }.getOrDefault(emptyList())
+    }
+    var gpuSource: GpuSource? = null
+        private set
+
+    private fun gpuTemperature(): Double? {
+        val named = zones[Gauge.GPU_TEMP].orEmpty()
+        readThermal(named)?.let {
+            gpuSource = GpuSource.ZONE
+            return it
+        }
+        val fallback = readThermal(gpuInputs)
+        gpuSource = when {
+            fallback != null -> GpuSource.HWMON
+            named.isNotEmpty() || gpuInputs.isNotEmpty() -> GpuSource.INVALID
+            else -> GpuSource.UNAVAILABLE
+        }
+        return fallback
     }
 
     fun sample(due: Map<Gauge, Badge>): Map<Gauge, Double?> {
@@ -99,9 +138,8 @@ internal class MonitorSampler(private val context: Context) {
                         ?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate?.toDouble()
                     Gauge.RAM -> phone.usedPercent
                     Gauge.AVAILABLE -> phone.availableGiB
-                    Gauge.CPU_TEMP, Gauge.GPU_TEMP -> zones[metric]?.mapNotNull { file ->
-                        runCatching { thermalCelsius(file.readText()) }.getOrNull()
-                    }?.let(::thermalMedian)
+                    Gauge.CPU_TEMP -> readThermal(zones[metric].orEmpty())
+                    Gauge.GPU_TEMP -> gpuTemperature()
                     Gauge.CPU, Gauge.CORE -> {
                         val name = if (metric == Gauge.CPU) "cpu" else "cpu${config.core}"
                         val value = usage?.get(name)

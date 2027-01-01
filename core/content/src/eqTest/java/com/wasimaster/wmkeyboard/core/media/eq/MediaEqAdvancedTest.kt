@@ -194,6 +194,21 @@ class MediaEqAdvancedTest {
         compose.runOnIdle { assertEquals(MediaEqProfile.flat, MediaEqState.bands.value) }
     }
 
+    @Test fun resizingIsReversibleUntilTheNextRealEdit() {
+        val source = adaptBands(MediaEqProfile.flat, 8).mapIndexed { i, b -> b.copy(db = i * .5f) }
+        MediaEqState.update(context, source)
+        for (count in listOf(5, 3, 19, 7, 8)) {
+            MediaEqState.resize(context, count)
+            assertEquals(adaptBands(source, count), MediaEqState.bands.value)
+        }
+        assertEquals(source, MediaEqState.bands.value)
+        MediaEqState.resize(context, 5)
+        val edited = MediaEqState.bands.value.map { it.copy(db = -1.7f) }
+        MediaEqState.update(context, edited)
+        MediaEqState.resize(context, 8)
+        assertEquals(adaptBands(edited, 8), MediaEqState.bands.value)
+    }
+
     @Test fun sliderInProgressCannotOverwriteACurveLoadedFromAnotherPanel() {
         val gesture = EqGainGesture(160, true) { MediaEqState.persist(context) }
         gesture.preview(2f)
@@ -205,7 +220,7 @@ class MediaEqAdvancedTest {
         assertEquals(replacement, MediaEqProfile.decode(prefs.getString("bands", null)))
         gesture.preview(4f)
         gesture.finish()
-        assertEquals(4, MediaEqState.bands.value.first().db)
+        assertEquals(4f, MediaEqState.bands.value.first().db, 0f)
     }
 
     @Test fun curveComparisonPreservesBothSidesAndRaisesNecessaryLimits() {

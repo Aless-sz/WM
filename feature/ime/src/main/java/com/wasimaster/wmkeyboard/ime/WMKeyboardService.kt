@@ -8270,7 +8270,7 @@ open class WMKeyboardService : InputMethodService() {
                 onEmojiRowShown = { publishEmojiHistory() },
                 onTextArt = ::onTextArtTapped,
                 onToolTap = ::onToolTap,
-                onPanelChange = ::onPanelChange,
+                onPanelChange = ::onKeyboardPanelChange,
                 onClipboardItem = ::onClipboardItemTapped,
                 onClipboardSticker = ::onClipboardSticker,
                 onClipboardPin = ::onClipboardPin,
@@ -12090,6 +12090,7 @@ open class WMKeyboardService : InputMethodService() {
                     searchActive = false,
                     query = "",
                     nameDraft = null,
+                    origin = null,
                 ),
                 // A clip half-edited survives the same field restarting, the
                 // way a selection mode does; another field closes the editor,
@@ -13458,6 +13459,9 @@ open class WMKeyboardService : InputMethodService() {
 
     override fun onFinishInput() {
         super.onFinishInput()
+        if (_uiState.value.toolboxView.origin != null) {
+            _uiState.update { it.copy(toolboxView = ToolboxUi()) }
+        }
         passwordRequest.fieldLeft(SystemClock.elapsedRealtime())
         // #1511: the field a hidden keyboard was taking a computer's keys for
         // has let go of them; the computer's keyboard box goes with it.
@@ -43739,7 +43743,19 @@ open class WMKeyboardService : InputMethodService() {
      * The toolbar, the chrome shortcut and the hardware shortcuts have no
      * press-time feedback of their own, so they keep it.
      */
-    fun onPanelChange(panel: PanelMode, haptic: Boolean = true) {
+    private fun onKeyboardPanelChange(panel: PanelMode) {
+        val state = _uiState.value
+        // The keyboard arrow closes inner layers before following Apps. This
+        // callback is not used by a floating window or by a bound shortcut.
+        if (panel == state.panel && (panel == PanelMode.TOOLBOX ||
+                panel == PanelMode.WEB_SEARCH || state.toolboxView.origin?.tool == panel)
+        ) {
+            if (dismissTopLayer()) return
+        }
+        onPanelChange(panel)
+    }
+
+    fun onPanelChange(panel: PanelMode, haptic: Boolean = true, navigateBack: Boolean = false) {
         // The tool is in the floating box (#1155): that is where it is, so the
         // box says so rather than the keyboard opening a second copy over the
         // state the two would share.
@@ -43765,7 +43781,9 @@ open class WMKeyboardService : InputMethodService() {
         }
         if (rerouteVoiceTool(panel)) return
         dismissVoiceSurfacesFor(panel)
-        if (panel == PanelMode.TOOLBOX) publishToolUsage()
+        if (panel == PanelMode.TOOLBOX || (navigateBack && _uiState.value.toolboxView.origin?.tool == panel)) {
+            publishToolUsage()
+        }
         // Panels have their own key semantics — the panel would eat the
         // modified key — so a pending latch does not survive opening one.
         clearModifiers()
@@ -43886,8 +43904,7 @@ open class WMKeyboardService : InputMethodService() {
             _uiState.update { it.copy(emojiLibrary = it.emojiLibrary.copy(emojiSuggested = suggested)) }
         }
         _uiState.update {
-            val closing = it.panel == panel
-            val next = if (closing) PanelMode.NONE else panel
+            val (next, toolbox) = it.toolboxView.panelDestination(it.panel, panel, navigateBack)
             val restored = savedMediaSearch(next)
             it.copy(
                 panel = next,
@@ -43932,8 +43949,7 @@ open class WMKeyboardService : InputMethodService() {
                 snippetPicker = null,
                 snippetSearchActive = false,
                 snippetQuery = "",
-                // The toolbox opens at its top level every time, search closed.
-                toolboxView = ToolboxUi(),
+                toolboxView = toolbox,
                 // The strip is behind the panel, so its chips go with it for
                 // the reason [smart] does.
                 snippetOffers = null,
@@ -55913,8 +55929,14 @@ open class WMKeyboardService : InputMethodService() {
         val first = com.wasimaster.wmkeyboard.ime.ui.toolboxSearchMatches(state) { tool ->
             com.wasimaster.wmkeyboard.ime.ui.toolKeyName(this, tool, state)
         }.firstOrNull() ?: return
-        _uiState.update { it.copy(toolboxView = ToolboxUi(), panelFocus = null) }
+        // A tool that opens a panel captures this search just like a tap.
+        // An immediate action still dismisses the search after it runs.
         onToolKeyTap(first)
+        _uiState.update {
+            if (it.panel == PanelMode.TOOLBOX && it.toolboxView === state.toolboxView) {
+                it.copy(toolboxView = ToolboxUi(), panelFocus = null)
+            } else it
+        }
     }
 
     /**
@@ -60928,7 +60950,7 @@ open class WMKeyboardService : InputMethodService() {
                     if (panel != PanelMode.NONE) {
                         onPanelChange(panel, haptic = false)
                     } else if (_uiState.value.panel == PanelMode.FILES) {
-                        onPanelChange(PanelMode.FILES, haptic = false)
+                        onPanelChange(PanelMode.FILES, haptic = false, navigateBack = true)
                     }
                 }
                 override fun takePicks() {
@@ -71359,6 +71381,8 @@ open class WMKeyboardService : InputMethodService() {
             // The spelling bar is the innermost layer of all: back leaves the
             // respelling and puts the word card that opened it up again.
             state.wordSpellActive -> ({ cancelWordSpell() })
+            state.panel == PanelMode.WEB_SEARCH && com.wasimaster.wmkeyboard.ime.ui.SearchMenuBack.open ->
+                com.wasimaster.wmkeyboard.ime.ui.SearchMenuBack::close
             // A tool field's key rows go down before anything of the tool
             // closes (#961): the box keeps its text and the panel shows what
             // it holds. The next Back does what it always did. Not the chat
@@ -71370,6 +71394,12 @@ open class WMKeyboardService : InputMethodService() {
                 state.panelFieldTarget() != CaptureTarget.AI_CHAT &&
                 state.panelFieldTarget() != CaptureTarget.PLUGIN &&
                 captureKeysLowerable(state) -> ({ lowerCaptureKeys() })
+            state.panel == PanelMode.WEB_SEARCH && !state.mediaSearchActive && keptSearchQuery(state) != null ->
+                ::onMediaQueryTap
+            state.panel == PanelMode.WIKIPEDIA && state.wiki is WikiUi.Article && !state.mediaSearchActive ->
+                ::onWikiBack
+            state.panel == PanelMode.CAMERA && state.cameraSearchOnly ->
+                ({ onPanelChange(PanelMode.WEB_SEARCH) })
             // Match the EQ header's Back arrow when opened from the player.
             state.panel == PanelMode.MEDIA_CONTROL && com.wasimaster.wmkeyboard.ime.ui.MediaEqBack.open ->
                 com.wasimaster.wmkeyboard.ime.ui.MediaEqBack::close
@@ -71415,6 +71445,7 @@ open class WMKeyboardService : InputMethodService() {
             // The launcher's (#919): a folder name being typed, then the open folder.
             state.panel == PanelMode.APP_LAUNCHER && state.launcherView.nameDraft != null ->
                 ({ onLauncherFolderRenameDone(keep = false) })
+            state.panel == PanelMode.APP_LAUNCHER && state.launcherDetail != null -> ::onLauncherDetailClose
             state.panel == PanelMode.APP_LAUNCHER && state.launcherDetail == null &&
                 !state.mediaSearchActive && state.launcherView.folderOpen != null ->
                 ({ onLauncherFolderOpen(null) })
@@ -71445,8 +71476,13 @@ open class WMKeyboardService : InputMethodService() {
             // anything (issue #227). Escape still closes it — a physical
             // keyboard has no chevron of its own, and a key, a tool and the
             // panel's own close button are all still ways out.
-            state.panel != PanelMode.NONE && !(fromBack && panelLayoutPersists(state)) ->
-                ({ onPanelChange(state.panel) })
+            state.panel != PanelMode.NONE && !(fromBack && panelLayoutPersists(state)) -> ({
+                if (state.panel != PanelMode.INDICATORS ||
+                    com.wasimaster.wmkeyboard.core.perf.IndicatorControls.current?.closeEditor() != true
+                ) {
+                    onPanelChange(state.panel, navigateBack = true)
+                }
+            })
             // ?123 back to the letters, with that switch on (#1352).
             backLeavesLayer(state) -> ({
                 _uiState.update {

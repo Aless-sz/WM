@@ -96,7 +96,7 @@ class MediaEqSessionsTest {
         val added = MediaEqProfile.normalize(base + MediaEqBand(500, 0))
         assertEquals(MediaEqProfile.InvalidBand.DUPLICATE, MediaEqProfile.validate("500", "0", added))
         assertNull(MediaEqProfile.validate("500", "-2", added, 500))
-        val edited = added.map { if (it.hz == 500) it.copy(db = -2) else it }
+        val edited = added.map { if (it.hz == 500) it.copy(db = -2f) else it }
         val loaded = MediaEqProfile.decode(MediaEqProfile.encode(MediaEqProfile.withPreset(edited, MediaEqPreset.SOFT)))
         assertEquals(MediaEqBand(500, -2), loaded.single { it.hz == 500 })
         assertEquals(MediaEqProfile.preset(MediaEqPreset.SOFT), loaded.filterNot { it.hz == 500 })
@@ -122,9 +122,9 @@ class MediaEqSessionsTest {
         assertEquals(1f, MediaEqProfile.position(16000), 0.0001f)
         assertEquals(566, MediaEqProfile.frequency(0.5f))
         assertEquals(0.5f, MediaEqProfile.position(566), 0.0001f)
-        assertEquals(3, MediaEqProfile.dragGain(0, -0.25f))
-        assertEquals(6, MediaEqProfile.dragGain(2, -0.8f))
-        assertEquals(-6, MediaEqProfile.dragGain(-3, 0.8f))
+        assertEquals(3f, MediaEqProfile.dragGain(0, -0.25f), 0f)
+        assertEquals(6f, MediaEqProfile.dragGain(2, -0.8f), 0f)
+        assertEquals(-6f, MediaEqProfile.dragGain(-3, 0.8f), 0f)
     }
 
     @Test fun playerSuppliedIdIsRemovedOnPauseButBroadcastKeepsOwnership() {

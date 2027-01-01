@@ -15638,7 +15638,10 @@ private fun ToolboxPanel(
             // drop itself would do, so the preview stays honest.
             val pageSize = toolbox.pageSize.coerceIn(ToolboxPageSizeRange)
             val pageCount = toolboxPageCount(display.size + (if (addCell) 1 else 0), pageSize)
-            val pager = rememberPagerState(pageCount = { pageCount })
+            val pager = rememberPagerState(initialPage = view.page.coerceIn(0, pageCount - 1), pageCount = { pageCount })
+            DisposableEffect(view, pager) {
+                onDispose { view.page = pager.currentPage }
+            }
             // A tool held against either side edge turns the page that way, so a
             // drag can carry it to another page (issue #536). Without this the drop
             // only ever measured against the page in front, and the grid's own
@@ -15814,7 +15817,13 @@ private fun ToolboxGrid(
     // finger going up is the scroll.
     val swipeFloatsNow by rememberUpdatedState(state.settings.toolbarBehavior.swipeUpFloats)
     val floatingNow by rememberUpdatedState(floatingTools(state))
-    val gridScroll = rememberScrollState()
+    val view = state.toolboxView
+    val gridScroll = rememberScrollState(initial = view.scrollPx)
+    if (registerGeometry) {
+        DisposableEffect(view, gridScroll) {
+            onDispose { view.scrollPx = gridScroll.value }
+        }
+    }
     // A hold on a tool names what its lift opens (#1760), in a bubble over the
     // cell on the keys' preview overlay, as a bound hold on the toolbar does.
     val keyPreview = LocalKeyPreviewState.current
@@ -18857,6 +18866,7 @@ private fun KeyboardBody(
                 ) {
                     WebSearchPanel(
                         state = state,
+                        keyboardBack = true,
                         onRetry = onMediaRetry,
                         onResult = onWebResult,
                         onOpen = onWebResultOpen,

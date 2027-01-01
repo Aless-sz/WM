@@ -1,0 +1,4 @@
+<resources>
+    <string name="wm_eq_preset_rename">Renombrar</string>
+    <string name="wm_eq_preset_rename_label">Renombrar %1$s</string>
+</resources>

@@ -7,6 +7,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -54,7 +58,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -65,10 +68,9 @@ import com.wasimaster.wmkeyboard.content.R
 private data class Editor(
     val original: MediaEqBand?,
     val saving: EqDraft? = null,
-    val updateSelected: Boolean = false,
+    val rename: NamedEqPreset? = null,
     val adapt: Boolean = false,
     val routes: Boolean = false,
-    val menu: Boolean = false,
 )
 
 @Composable
@@ -97,9 +99,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
         modifier = Modifier.fillMaxSize(),
         label = "eqBandEditor",
     ) { edit ->
-        if (edit?.menu == true) {
-            PresetMenu(library, draft(), limits.maxBands, accent, ink, surface) { editor = it }
-        } else if (edit?.routes == true) {
+        if (edit?.routes == true) {
             Box(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
                 EqRouteSettings {
                     PadKey(stringResource(R.string.wm_eq_back), accent, surface, compact = true) { editor = null }
@@ -109,7 +109,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
             if (edit.adapt) {
                 EqBandAdapter(library, edit.saving, accent, ink, surface) { editor = null }
             } else {
-                PresetPad(library, edit.saving, edit.updateSelected, accent, ink, surface) { editor = null }
+                PresetPad(library, edit.saving, edit.rename, accent, ink, surface) { editor = null }
             }
         } else if (edit != null) {
             BandPad(edit.original, bands, accent, ink, surface, onCancel = { editor = null }) commit@{ band ->
@@ -130,8 +130,14 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                 val panelHeight = maxHeight.coerceIn(244.dp, 420.dp)
                 val minWidth = (60.dp * LocalDensity.current.fontScale).coerceIn(60.dp, 112.dp)
                 val width = (maxWidth / bands.size).coerceIn(minWidth, 112.dp)
+                val source = draft()
+                var expanded by remember { mutableStateOf(false) }
+                var confirming by remember(source, expanded) { mutableStateOf(false) }
+                var staleUpdate by remember(source) { mutableStateOf(false) }
+                val scroll = rememberScrollState()
+                LaunchedEffect(expanded) { if (!expanded) scroll.scrollTo(0) }
                 Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).height(panelHeight),
+                    Modifier.fillMaxWidth().verticalScroll(scroll),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val route by MediaEqOptions.route.collectAsState()
@@ -148,16 +154,43 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                                 maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 color = ink, fontSize = 12.sp, lineHeight = 16.sp)
                         }
-                        Text(stringResource(R.string.wm_eq_preset_menu) + " ▾",
-                            Modifier.clickable(role = Role.Button) { editor = Editor(null, menu = true) }
-                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                        Text(stringResource(R.string.wm_eq_preset_menu) + if (expanded) " ▴" else " ▾",
+                            Modifier.clickable(role = Role.Button) { expanded = !expanded }
+                                .padding(horizontal = 6.dp, vertical = 12.dp),
                             color = accent, fontSize = 13.sp, lineHeight = 16.sp)
-                    }
-                    if (graph) {
-                        BandGraph(bands, accent, ink, surface, selectedHz, { selectedHz = it }, ::update) {
-                            editor = Editor(it)
+                        PresetAction(source, confirming,
+                            if (expanded) R.string.wm_eq_save_preset else R.string.wm_eq_store,
+                            accent, surface, motion, savedPresets.presets.size < NamedEqPresets.MAX_PRESETS,
+                            create = { editor = Editor(null, source) }) {
+                            if (confirming && source.selected != null) {
+                                staleUpdate = !source.confirm(library, source.selected)
+                            }
+                            confirming = !confirming
                         }
-                    } else VerticalBands(bands, width, accent, ink) { editor = Editor(it) }
+                    }
+                    if (confirming && source.selected != null) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.wm_eq_named_confirm, source.selected.name),
+                                Modifier.weight(1f), color = ink, fontSize = 13.sp, lineHeight = 16.sp)
+                            PadKey(stringResource(R.string.wm_eq_named_cancel), accent, surface) { confirming = false }
+                        }
+                    }
+                    if (staleUpdate) Text(stringResource(R.string.wm_eq_stale), color = ink)
+                    PresetAccordion(expanded, motion) {
+                        PresetMenu(library, source, limits.maxBands, accent, ink, surface) {
+                            expanded = false
+                            editor = it
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth().height(panelHeight - 40.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (graph) {
+                            BandGraph(bands, accent, ink, surface, selectedHz, { selectedHz = it }, ::update) {
+                                editor = Editor(it)
+                            }
+                        } else VerticalBands(bands, width, accent, ink) { editor = Editor(it) }
+                    }
                 }
             }
         }
@@ -175,9 +208,9 @@ private fun PresetMenu(
     var deleting by remember { mutableStateOf<NamedEqPreset?>(null) }
     var stale by remember { mutableStateOf(false) }
     val target = deleting
-    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         if (target != null) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            Column(Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.wm_eq_named_delete_confirm, target.name), color = ink)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -190,23 +223,25 @@ private fun PresetMenu(
             }
             return@Column
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PadKey(stringResource(R.string.wm_eq_back), accent, surface) { open(null) }
-            Text(stringResource(R.string.wm_eq_preset_usage, snapshot.presets.size, NamedEqPresets.MAX_PRESETS),
-                color = ink, fontSize = 13.sp)
-        }
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (stale) Text(stringResource(R.string.wm_eq_stale), color = ink)
+            Text(stringResource(R.string.wm_eq_preset_usage, snapshot.presets.size, NamedEqPresets.MAX_PRESETS),
+                color = ink, fontSize = 13.sp)
+            for (entry in snapshot.presets) {
+                PresetListRow(entry, "♪ " + entry.name,
+                    if (entry == snapshot.selected) accent else ink, accent,
+                    select = {
+                        library.select(entry.name)?.let { MediaEqState.update(context, it.bands) }
+                        open(null)
+                    }, rename = { open(Editor(null, draft, rename = entry)) }, remove = { deleting = entry })
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (draft.selected != null && draft.selected.bands != draft.curve) {
-                    PadKey(stringResource(R.string.wm_eq_update_short), surface, accent) {
-                        open(Editor(null, draft, updateSelected = true))
-                    }
+                if (draft.selected != null && draft.selected.bands != draft.curve &&
+                    snapshot.presets.size < NamedEqPresets.MAX_PRESETS) {
+                    PadKey(stringResource(R.string.wm_eq_save_preset), accent, surface) { open(Editor(null, draft)) }
                 }
-                PadKey(stringResource(R.string.wm_eq_save_preset), accent, surface) { open(Editor(null, draft)) }
                 if (draft.curve.size < maxBands) {
                     PadKey("+ " + stringResource(R.string.wm_eq_insert), accent, surface) { open(Editor(null)) }
                 }
@@ -229,30 +264,36 @@ private fun PresetMenu(
                     }
                 }
             }
-            for (entry in snapshot.presets) {
-                PresetListRow(entry, "♪ " + entry.name,
-                    if (entry == snapshot.selected) accent else ink, accent,
-                    select = {
-                        library.select(entry.name)?.let { MediaEqState.update(context, it.bands) }
-                        open(null)
-                    }, remove = { deleting = entry })
-            }
         }
     }
 }
 
 @Composable
 internal fun PresetListRow(
-    entry: NamedEqPreset, label: String, ink: Color, action: Color, select: () -> Unit, remove: () -> Unit,
+    entry: NamedEqPreset, label: String, ink: Color, action: Color, select: () -> Unit,
+    rename: () -> Unit, remove: () -> Unit,
 ) {
     val description = stringResource(R.string.wm_eq_named_delete_label, entry.name)
+    val edit = stringResource(R.string.wm_eq_preset_rename_label, entry.name)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClick = select)
             .padding(8.dp), color = ink)
-        Text(stringResource(R.string.wm_eq_named_delete),
-            Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = remove)
-                .semantics { contentDescription = description }.padding(8.dp),
-            color = action, fontSize = 14.sp)
+        Canvas(Modifier.size(48.dp).clickable(role = Role.Button, onClick = rename)
+            .semantics { contentDescription = edit }.padding(14.dp)) {
+            val u = size.width / 20f
+            drawLine(ink, Offset(4*u, 16*u), Offset(14*u, 6*u), 5*u)
+            drawLine(ink, Offset(15*u, 5*u), Offset(17*u, 3*u), 5*u)
+            drawLine(ink, Offset(2*u, 18*u), Offset(4*u, 16*u), 2*u, StrokeCap.Round)
+        }
+        Canvas(Modifier.size(48.dp).clickable(role = Role.Button, onClick = remove)
+            .semantics { contentDescription = description }.padding(14.dp)) {
+            val u = size.width / 20f
+            drawLine(action, Offset(7*u, 2*u), Offset(13*u, 2*u), 2*u)
+            drawLine(action, Offset(2*u, 5*u), Offset(18*u, 5*u), 2*u)
+            drawLine(action, Offset(5*u, 5*u), Offset(5*u, 18*u), 2*u)
+            drawLine(action, Offset(15*u, 5*u), Offset(15*u, 18*u), 2*u)
+            drawLine(action, Offset(4*u, 18*u), Offset(16*u, 18*u), 2*u)
+        }
     }
 }
 
@@ -267,7 +308,7 @@ internal fun ColumnScope.VerticalBands(
             val hz = "${band.hz} Hz"
             Column(Modifier.width(width).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.wm_eq_db, band.db),
-                    color = if (band.db == 0) ink else accent, fontSize = 13.sp, lineHeight = 17.sp)
+                    color = if (band.db == 0f) ink else accent, fontSize = 13.sp, lineHeight = 17.sp)
                 // Give the slider real vertical bounds, including touch and accessibility.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     val gesture = rememberEqGainGesture(band)
@@ -275,7 +316,7 @@ internal fun ColumnScope.VerticalBands(
                         value = band.db.toFloat(),
                         onValueChange = gesture::preview,
                         onValueChangeFinished = gesture::finish,
-                        steps = maxDb * 2 - 1,
+                        steps = 0,
                         valueRange = -maxDb.toFloat()..maxDb.toFloat(),
                         colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent,
                             inactiveTrackColor = ink.copy(alpha = .20f)),
@@ -291,7 +332,6 @@ internal fun ColumnScope.VerticalBands(
                             },
                     )
                 }
-                val custom = !band.quick
                 val editModifier = run {
                     val editLabel = stringResource(R.string.wm_eq_edit, band.hz)
                     Modifier.clip(RoundedCornerShape(16.dp))
@@ -306,7 +346,6 @@ internal fun ColumnScope.VerticalBands(
                         hz,
                         color = ink,
                         fontSize = 12.sp,
-                        textDecoration = if (custom) TextDecoration.Underline else TextDecoration.None,
                     )
                 }
             }
@@ -330,9 +369,9 @@ private fun BandPad(
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(hz.ifEmpty { "—" } + " Hz", color = ink, fontSize = 18.sp)
-            PadKey("−", accent, surface, enabled = db > -limits.maxDb) { manualDb = db - 1 }
+            PadKey("−", accent, surface, enabled = db > -limits.maxDb) { manualDb = (db - .1f).tenth(limits.maxDb) }
             Text(stringResource(R.string.wm_eq_db, db), color = ink)
-            PadKey("+", accent, surface, enabled = db < limits.maxDb) { manualDb = db + 1 }
+            PadKey("+", accent, surface, enabled = db < limits.maxDb) { manualDb = (db + .1f).tenth(limits.maxDb) }
         }
         if (changedElsewhere || error != null) {
             val message = if (changedElsewhere) stringResource(R.string.wm_eq_band_changed) else checkNotNull(error).message(limits)
@@ -379,17 +418,17 @@ internal fun PadKey(
 /** Local entry also works inside a non-focusable overlay. Never send keys to the host IME client. */
 @Composable
 private fun PresetPad(
-    library: NamedEqPresets, draft: EqDraft, updateSelected: Boolean, accent: Color, ink: Color,
+    library: NamedEqPresets, draft: EqDraft, rename: NamedEqPreset?, accent: Color, ink: Color,
     surface: Color, close: () -> Unit,
 ) {
     val snapshot by library.snapshot.collectAsState()
-    var name by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf(rename?.name.orEmpty()) }
     var caps by remember { mutableStateOf(true) }
     var symbols by remember { mutableStateOf(false) }
-    var pending by remember { mutableStateOf(draft.selected.takeIf { updateSelected }) }
+    var pending by remember { mutableStateOf<NamedEqPreset?>(null) }
     var stale by remember { mutableStateOf(false) }
-    val invalid = NamedEqPresets.validateName(name, snapshot.presets)
-    val duplicate = NamedEqPresets.matching(name, snapshot.presets)
+    val invalid = NamedEqPresets.validateName(name, snapshot.presets.filterNot { it == rename })
+    val duplicate = if (rename == null) NamedEqPresets.matching(name, snapshot.presets) else null
     val expected = pending
     fun append(value: String) {
         if (name.length < NamedEqPresets.MAX_NAME) {
@@ -411,7 +450,7 @@ private fun PresetPad(
         if (expected != null) {
             Text(stringResource(R.string.wm_eq_named_confirm, expected.name), color = ink)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PadKey(stringResource(R.string.wm_eq_back), ink, surface) { if (updateSelected) close() else pending = null }
+                PadKey(stringResource(R.string.wm_eq_back), ink, surface) { pending = null }
                 PadKey(stringResource(R.string.wm_eq_replace), accent, surface) {
                     if (draft.confirm(library, expected)) close()
                     else {
@@ -422,7 +461,7 @@ private fun PresetPad(
             }
             return@Column
         }
-        if (name.isEmpty() && draft.selected != null && draft.selected.bands != draft.curve) {
+        if (rename == null && name.isEmpty() && draft.selected != null && draft.selected.bands != draft.curve) {
             PadKey(stringResource(R.string.wm_eq_update_name, draft.selected.name), accent, surface) {
                 pending = draft.selected
             }
@@ -435,13 +474,19 @@ private fun PresetPad(
             )
             val del = stringResource(R.string.wm_eq_backspace)
             PadKey("⌫", ink, surface, Modifier.semantics { contentDescription = del }, enabled = name.isNotEmpty()) {
-                name = name.dropLast(1)
+                name = name.dropLast(if (name.length > 1 && name.last().isLowSurrogate()) 2 else 1)
                 stale = false
             }
-            PadKey(stringResource(if (duplicate == null) R.string.wm_eq_store else R.string.wm_eq_replace),
+            PadKey(stringResource(when {
+                rename != null -> R.string.wm_eq_preset_rename
+                duplicate != null -> R.string.wm_eq_replace
+                else -> R.string.wm_eq_store
+            }),
                 surface, accent, Modifier.padding(start = 5.dp), enabled = invalid == null || duplicate != null, compact = true) {
                 if (duplicate != null) pending = duplicate
-                else if (draft.current(library) && library.saveNew(name, draft.curve)) close()
+                else if (rename != null) {
+                    if (library.renameConfirmed(rename, name)) close() else stale = true
+                } else if (draft.current(library) && library.saveNew(name, draft.curve)) close()
                 else stale = true
             }
         }
@@ -451,6 +496,7 @@ private fun PresetPad(
                 invalid == NamedEqPresets.InvalidName.FULL ->
                     stringResource(R.string.wm_eq_named_full, NamedEqPresets.MAX_PRESETS)
                 duplicate != null -> stringResource(R.string.wm_eq_in_use, duplicate.name)
+                invalid == NamedEqPresets.InvalidName.DUPLICATE -> stringResource(R.string.wm_eq_named_duplicate)
                 else -> stringResource(R.string.wm_eq_preset_usage, snapshot.presets.size, NamedEqPresets.MAX_PRESETS) +
                     "   ·   " + name.length + "/" + NamedEqPresets.MAX_NAME
             }, color = accent, fontSize = 12.sp, lineHeight = 15.sp,

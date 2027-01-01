@@ -43,6 +43,13 @@ class PhoneRamTest {
         assertEquals(45.625, details.activePercent, 1e-9)
     }
 
+    @Test fun groupedFieldsAndAlignmentAreAcceptedWithoutWeakeningChecks() {
+        val expected = RamBreakdown(16000000, 10100000, 5000000, 2100000, 3000000)
+        assertEquals(expected, RamBreakdown.parse("16.000.000\r\n  10.100.000  5.000.000\t2.100.000 3.000.000"))
+        assertNull(RamBreakdown.parse("16.000.000\n10,100,000 5,000,000 2,100,000 3,000,000"))
+        assertNull(RamBreakdown.parse("16.00.000\n10 1 4 5"))
+    }
+
     @Test fun malformedOrMixedSystemReportsHaveNoEstimate() {
         for (input in listOf(null, "", "denied", "0\n0 0 0 0", "1\n2 0 2 0", "16\n10 5 2 2",
             "16\n10 5 2 3\n16", "16\n10 5 2", "1,6\n10 5 2 3", "16\n10 -1 8 3", "9".repeat(200))) {

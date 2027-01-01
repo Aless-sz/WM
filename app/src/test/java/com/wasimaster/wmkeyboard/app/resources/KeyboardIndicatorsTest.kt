@@ -49,6 +49,50 @@ class KeyboardIndicatorsTest {
         assertFalse(controls.toggleVisibility(context))
     }
 
+    @Test fun quickStyleDoesNotStartDisabledOrHiddenGauges() {
+        val g = Gauge.CPU_TEMP
+        session.save(context, g, Badge(), true)
+        session.hideAll()
+        ShadowSettings.setCanDrawOverlays(false)
+        for (metric in listOf(g, Gauge.BAT_TEMP)) {
+            val draft = BadgeDraft(metric, session.load(context, metric), false)
+            assertTrue(session.beginQuickEdit(draft))
+            session.commit(context, draft, draft.badge.copy(warning = 50), false)
+            assertEquals(50, session.load(context, metric).warning)
+            assertTrue(session.shown.value.isEmpty())
+            assertEquals(setOf(g), session.hidden.value)
+        }
+        ShadowSettings.setCanDrawOverlays(true)
+        session.restore(context)
+        assertEquals(mapOf(g to Badge(warning = 50)), session.active.value)
+    }
+
+    @Test fun quickPreviewRetainsDragAndRespectsConcurrentEditorsAndStop() {
+        val g = Gauge.RAM
+        session.save(context, g, Badge(), true)
+        val draft = BadgeDraft(g, Badge(), true)
+        val other = BadgeDraft(g, Badge(), true)
+        assertTrue(session.beginQuickEdit(draft))
+        session.preview(context, draft, Badge(size = 78), true)
+        session.move(context, g, .8f, .65f)
+        assertEquals(Badge(), session.active.value[g])
+        assertFalse(session.beginQuickEdit(other))
+        assertTrue(session.owns(draft))
+        session.commit(context, draft, Badge(size = 72), true)
+        val current = Badge(size = 72, x = 1f, y = .65f)
+        assertEquals(current, session.load(context, g))
+        assertTrue(session.beginQuickEdit(other))
+        session.preview(context, other, Badge(), true)
+        session.cancel(context, other)
+        assertEquals(current, session.shown.value[g])
+        assertTrue(session.beginQuickEdit(draft))
+        session.stopAll()
+        assertFalse(session.owns(draft))
+        session.commit(context, draft, Badge(), true)
+        assertTrue(session.shown.value.isEmpty())
+        assertEquals(current, session.load(context, g))
+    }
+
     @Test fun missingPermissionDoesNotStartOrForgetTheHiddenSelection() {
         controls.setEnabled(context, Gauge.RAM, true, -1)
         controls.toggleVisibility(context)

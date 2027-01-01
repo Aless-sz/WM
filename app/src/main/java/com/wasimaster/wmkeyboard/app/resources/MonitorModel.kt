@@ -71,6 +71,13 @@ internal enum class DisplayStyle(val text: String) { VALUE("Valor"), LINE("Gráf
 
 internal val monitorRates = listOf(500L, 1000L, 2000L, 5000L, 10000L)
 
+internal enum class AlertLevel(val prefix: String, val label: String) {
+    EARLY("!", "Aviso previo"), HIGH("!!", "Límite alcanzado")
+}
+
+internal val earlyColor = 0xffffd166.toInt()
+internal val highColor = 0xffff8772.toInt()
+
 internal data class Badge(
     val shape: BadgeShape = BadgeShape.CIRCLE,
     val style: DisplayStyle = DisplayStyle.VALUE,
@@ -84,22 +91,38 @@ internal data class Badge(
     val x: Float = 0f,
     val y: Float = .25f,
     val core: Int = 0,
+    val early: Int = 0,
+    val earlyTint: Int = earlyColor,
+    val highTint: Int = highColor,
 ) {
     fun normalized() = copy(
         size = size.coerceIn(36, 112), opacity = opacity.coerceIn(20, 100),
         interval = interval.takeIf { it in monitorRates } ?: 2000L,
         warning = warning.takeIf { it in 25..110 } ?: 0,
+        early = early.takeIf { warning in 26..110 && it in 25 until warning } ?: 0,
+        earlyTint = earlyTint or 0xff000000.toInt(),
+        highTint = highTint or 0xff000000.toInt(),
         x = x.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f,
         y = y.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: .25f,
         core = core.coerceIn(0, 127),
     )
+
+    fun alert(metric: Gauge, reading: Double?): AlertLevel? {
+        if (!metric.temperature || warning !in 25..110) return null
+        val value = metric.valid(reading) ?: return null
+        return when {
+            value >= warning -> AlertLevel.HIGH
+            early in 25 until warning && value >= early -> AlertLevel.EARLY
+            else -> null
+        }
+    }
 
     fun moved(left: Float, top: Float) =
         copy(x = if (left < .5f) 0f else 1f, y = top).normalized()
 
     // Keep field 7 in the on-disk layout for older versions. Snapping is now automatic.
     fun encode() = listOf(shape, style, size, tint, opacity, interval, warning,
-        true, pass, immersive, x, y, core).joinToString("|")
+        true, pass, immersive, x, y, core, early, earlyTint, highTint).joinToString("|")
 
     companion object {
         fun defaultFor(g: Gauge) = Badge(
@@ -112,7 +135,10 @@ internal data class Badge(
             Badge(BadgeShape.valueOf(f[0]), DisplayStyle.valueOf(f[1]), f[2].toInt(),
                 f[3].toIntOrNull(), f[4].toInt(), f[5].toLong(), f[6].toInt(),
                 f[8].toBooleanStrict(), f[9].toBooleanStrict(),
-                f[10].toFloat(), f[11].toFloat(), f[12].toInt()).normalized()
+                f[10].toFloat(), f[11].toFloat(), f[12].toInt(),
+                f.getOrNull(13)?.toIntOrNull() ?: 0,
+                f.getOrNull(14)?.toIntOrNull() ?: earlyColor,
+                f.getOrNull(15)?.toIntOrNull() ?: highColor).normalized()
         }.getOrElse { defaultFor(g) }
     }
 }
@@ -149,8 +175,15 @@ private val thermalSensor = Regex(
     """(cpu|gpu)(?:-?[0-9]+){0,3}(?:-?(?:silver|gold|prime|big|little|mid|cluster)[0-9]*)?(?:-?(?:usr|thermal|therm|temp|sensor))?"""
 )
 
+// Only GPU-specific names with explicit sensor, subsystem or core suffixes.
+// Reject generic SoC, max, battery, control, virtual and shutdown zones.
+private val gpuSensor = Regex(
+    """(?:gpu(?:ss)?|adreno|kgsl-3d0)(?:-?(?:core|top|bottom|therm|thermal|temp|sensor))?(?:-?[0-9]+){0,3}(?:-(?:usr|therm|thermal|temp|sensor))?"""
+)
+
 internal fun thermalGauge(type: String): Gauge? {
     val name = type.trim().lowercase().replace('_', '-')
+    if (gpuSensor.matches(name)) return Gauge.GPU_TEMP
     val match = thermalSensor.matchEntire(name) ?: return null
     return if (match.groupValues[1] == "cpu") Gauge.CPU_TEMP else Gauge.GPU_TEMP
 }
@@ -192,7 +225,13 @@ internal fun safeOpacity(requested: Int, overlapping: Int, ceiling: Float): Floa
     minOf(requested / 100f, (1 - (1 - ceiling.coerceIn(0f, 1f).toDouble()).pow(
         1.0 / overlapping.coerceAtLeast(1))).toFloat() * .999f)
 
-internal data class Reading(val elapsed: Long, val value: Double?)
+internal enum class GpuSource(val status: String) {
+    ZONE("Zona térmica"), HWMON("Sensor hwmon"),
+    UNAVAILABLE("Sin sensor GPU identificable y accesible"),
+    INVALID("Sensor GPU identificado sin lectura válida"),
+}
+
+internal data class Reading(val elapsed: Long, val value: Double?, val gpuSource: GpuSource? = null)
 internal const val HISTORY_LIMIT = 120
 internal fun List<Reading>.appendReading(point: Reading) = takeLast(HISTORY_LIMIT - 1) + point
 

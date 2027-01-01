@@ -14,7 +14,7 @@ class EqBandAdapterTest {
     }
 
     @Test fun everyConversionKeepsStorageAndQuickRolesValid() {
-        val full = adaptBands(MediaEqProfile.flat, 20).mapIndexed { i, b -> b.copy(db = i * 2 - 20) }
+        val full = adaptBands(MediaEqProfile.flat, 20).mapIndexed { i, b -> b.copy(db = i * 2f - 19.9f) }
         for (size in 3..20) {
             val source = adaptBands(full, size)
             for (count in 3..20) {

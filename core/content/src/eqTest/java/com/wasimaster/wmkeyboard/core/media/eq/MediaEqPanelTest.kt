@@ -100,7 +100,7 @@ class MediaEqPanelTest {
         val gesture = EqGainGesture(160, true) { saves++ }
         for (db in -6..6) {
             gesture.preview(db.toFloat())
-            assertEquals(db, MediaEqState.bands.value.first().db)
+            assertEquals(db.toFloat(), MediaEqState.bands.value.first().db, 0f)
         }
         assertEquals(0, saves)
         gesture.finish()
@@ -129,17 +129,17 @@ class MediaEqPanelTest {
         compose.onNodeWithText("Agregar").assertIsEnabled()
         tap("Agregar")
         compose.runOnIdle {
-            assertEquals(0, MediaEqState.bands.value.single { it.hz == 500 }.db)
+            assertEquals(0f, MediaEqState.bands.value.single { it.hz == 500 }.db, 0f)
             graph.value = true
         }
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithText("160 Hz   0 dB").assertExists()
+        compose.onNodeWithText("160 Hz   0.0 dB").assertExists()
         tap("500 Hz")
-        compose.onNodeWithText("500 Hz   0 dB").assertExists()
+        compose.onNodeWithText("500 Hz   0.0 dB").assertExists()
         tap("+")
         compose.runOnIdle {
-            assertEquals(1, MediaEqState.bands.value.single { it.hz == 500 }.db)
+            assertEquals(0.1f, MediaEqState.bands.value.single { it.hz == 500 }.db, 0f)
             graph.value = false
         }
         tap("Presets ▾")
@@ -153,7 +153,7 @@ class MediaEqPanelTest {
         tap("Suave")
         tap("Presets ▾")
         tap("♪ Luz")
-        compose.runOnIdle { assertEquals(1, MediaEqState.bands.value.single { it.hz == 500 }.db) }
+        compose.runOnIdle { assertEquals(0.1f, MediaEqState.bands.value.single { it.hz == 500 }.db, 0f) }
         tap("500 Hz")
         tap("Quitar")
         compose.runOnIdle { assertEquals(3, MediaEqState.bands.value.size) }
@@ -177,7 +177,7 @@ class MediaEqPanelTest {
         compose.onRoot().performTouchInput { swipe(Offset(x, y), Offset(x, y - 25f), 240) }
         compose.runOnIdle {
             check(MediaEqState.bands.value.first().db > 0) { "Dragging up should raise the 160 Hz point" }
-            assertEquals(0, MediaEqState.bands.value[1].db)
+            assertEquals(0f, MediaEqState.bands.value[1].db, 0f)
             graph.value = false
         }
         val bounds = compose.onNodeWithContentDescription("160 Hz").fetchSemanticsNode().boundsInRoot
@@ -251,7 +251,7 @@ class MediaEqPanelTest {
         drag(8000)
         compose.runOnIdle {
             val bands = MediaEqState.bands.value
-            assertEquals(0, bands.single { it.hz == 1800 }.db)
+            assertEquals(0f, bands.single { it.hz == 1800 }.db, 0f)
             check(bands.single { it.hz == 8000 }.db > 0)
         }
     }
@@ -273,7 +273,7 @@ class MediaEqPanelTest {
         compose.onNodeWithText("Guardar").assertIsNotEnabled()
         compose.onNodeWithText("Quitar").assertIsNotEnabled()
         compose.onNodeWithText("Volver").performScrollTo().performClick()
-        compose.runOnIdle { assertEquals(-3, MediaEqState.bands.value.single { it.hz == 500 }.db) }
+        compose.runOnIdle { assertEquals(-3f, MediaEqState.bands.value.single { it.hz == 500 }.db, 0f) }
     }
 
     // Robolectric #8460: explicit width/height qualifiers make text-field dialogs fail to idle.
@@ -296,7 +296,7 @@ class MediaEqPanelTest {
         compose.onNodeWithText("Ejemplo: 500 Hz").assertExists()
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("500")
         compose.onNode(dialogAdd).assertIsEnabled().performClick()
-        compose.runOnIdle { assertEquals(0, MediaEqState.bands.value.single { it.hz == 500 }.db) }
+        compose.runOnIdle { assertEquals(0f, MediaEqState.bands.value.single { it.hz == 500 }.db, 0f) }
 
         compose.onNode(addButton).performScrollTo().performClick()
         compose.onNodeWithText("Ejemplo: 60 Hz").assertExists()
@@ -310,18 +310,18 @@ class MediaEqPanelTest {
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("-2")
         compose.onNodeWithText("Quitar banda").assertDoesNotExist()
         compose.onNodeWithText("Guardar banda").assertIsEnabled().performClick()
-        compose.runOnIdle { assertEquals(-2, MediaEqState.bands.value.single { it.hz == 160 }.db) }
+        compose.runOnIdle { assertEquals(-2f, MediaEqState.bands.value.single { it.hz == 160 }.db, 0f) }
 
         compose.onNodeWithText("160 Hz").performScrollTo().performClick()
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("-3")
         compose.runOnIdle {
             val context = RuntimeEnvironment.getApplication()
-            MediaEqState.update(context, MediaEqState.bands.value.map { if (it.hz == 160) it.copy(db = 3) else it })
+            MediaEqState.update(context, MediaEqState.bands.value.map { if (it.hz == 160) it.copy(db = 3f) else it })
         }
         compose.onNodeWithText("Esta banda cambió. Cierra y vuelve a abrir el editor.").assertExists()
         compose.onNodeWithText("Guardar banda").assertIsNotEnabled()
         compose.onNodeWithText("Volver").performClick()
-        compose.runOnIdle { assertEquals(3, MediaEqState.bands.value.single { it.hz == 160 }.db) }
+        compose.runOnIdle { assertEquals(3f, MediaEqState.bands.value.single { it.hz == 160 }.db, 0f) }
 
         compose.runOnIdle {
             val context = RuntimeEnvironment.getApplication()

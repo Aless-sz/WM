@@ -58,7 +58,22 @@ object MediaEqState {
         favorite.value = current
     }
 
+    // Keep the original until an actual edit. Repeated changes never accumulate rounding errors.
+    private var resizeBase: List<MediaEqBand>? = null
+
+    internal fun adapted(current: List<MediaEqBand>, count: Int) =
+        adaptBands(if (current == _bands.value) resizeBase ?: current else current, count)
+
+    internal fun resize(context: Context, count: Int) {
+        require(count in MediaEqLimits.bandChoices)
+        if (count == _bands.value.size) return
+        val source = resizeBase ?: _bands.value
+        update(context, adaptBands(source, count))
+        resizeBase = source
+    }
+
     fun update(context: Context, bands: List<MediaEqBand>) {
+        resizeBase = null
         loaded = true
         MediaEqOptions.include(context, bands)
         _bands.value = MediaEqProfile.normalize(bands)
@@ -68,7 +83,7 @@ object MediaEqState {
     // Graph gestures publish live values to the service and both panels.
     // Keep disk writes off the touch path and never overwrite a newer edit.
     internal fun previewMove(expected: List<MediaEqBand>, moved: List<MediaEqBand>): Boolean =
-        _bands.compareAndSet(expected, moved)
+        _bands.compareAndSet(expected, moved).also { if (it) resizeBase = null }
 
     internal fun persist(context: Context) {
         prefs(context).edit().putString("bands", MediaEqProfile.encode(_bands.value)).apply()

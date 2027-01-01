@@ -2166,6 +2166,23 @@ internal fun BoxScope.MediaDownloadOverlay(progress: Float?) {
 
 // ---- web search panel ----
 
+/** Only the keyboard binds here. A floating search owns its own window. */
+internal object SearchMenuBack {
+    private var dismiss: (() -> Unit)? = null
+    val open: Boolean get() = dismiss != null
+
+    fun close() {
+        val action = dismiss
+        dismiss = null
+        action?.invoke()
+    }
+
+    fun bind(action: () -> Unit) { dismiss = action }
+    fun unbind(action: () -> Unit) {
+        if (dismiss === action) dismiss = null
+    }
+}
+
 /**
  * The search panel (full-bleed body; the search bar lives in the
  * [FullBleedTool] header). Web results and images are its two tabs (#879):
@@ -2180,6 +2197,7 @@ internal fun WebSearchPanel(
     onOpen: (WebResult) -> Unit,
     onImageResult: (ImageResult) -> Unit,
     onOpenToolSettings: (ToolbarTool) -> Unit,
+    keyboardBack: Boolean = false,
 ) {
     val actions = LocalSearchActions.current
     // The result whose menu is open (#879), drawn over the whole panel.
@@ -2206,6 +2224,13 @@ internal fun WebSearchPanel(
             }
         }
         menu?.let { shown ->
+            if (keyboardBack) {
+                androidx.compose.runtime.DisposableEffect(shown) {
+                    val close: () -> Unit = { menu = null }
+                    SearchMenuBack.bind(close)
+                    onDispose { SearchMenuBack.unbind(close) }
+                }
+            }
             SearchResultMenu(
                 menu = shown,
                 onInsertLink = { link -> onResult(WebResult(title = "", snippet = link, url = link, displayUrl = "")) },

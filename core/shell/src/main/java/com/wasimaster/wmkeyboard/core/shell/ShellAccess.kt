@@ -205,22 +205,36 @@ object ShellAccess {
         }.getOrNull()
     }
 
-    // One explicit comparison only. No root fallback. Filter out process names, IDs,
-    // status text and all but the five aggregate KiB counts before crossing Binder.
+    // One explicit comparison only. No root fallback. Pipe failures must not become
+    // success when the filter exits normally. Only bounded aggregate fields cross Binder.
     internal val ramSummary = """
-        sed -nE '
-          s/^ *Total RAM: +([0-9,]+)K( .*)?$/\1/p
-          s/^ *Free RAM: +([0-9,]+)K +\( *([0-9,]+)K cached pss \+ +([0-9,]+)K cached kernel \+ +([0-9,]+)K free\) *$/\1 \2 \3 \4/p
-        ' | head -n 3
+        sed -n -E '
+          s/[[:space:]]+/ /g
+          s/ KiB/ K/g
+          s/Ki?B/K/g
+          s/([0-9]) K/\1K/g
+          s/^ *Total RAM *: *([0-9,.]{1,15})K( .*)?$/\1/p
+          s/^ *Free RAM *: *([0-9,.]{1,15})K *\( *([0-9,.]{1,15})K cached [pP][sS][sS] *\+ *([0-9,.]{1,15})K cached kernel *\+ *([0-9,.]{1,15})K free *\) *$/\1 \2 \3 \4/p
+        ' | sed -n '1,3p'
     """.trimIndent()
 
-    suspend fun readRamSummary(context: Context): String? = withContext(Dispatchers.IO) {
-        if (!ShellFeatures.isEnabled(context) || !_granted.value) return@withContext null
-        runCatching {
-            val binder = userService(context) ?: return@runCatching null
-            if (!ShellFeatures.isEnabled(context) || !_granted.value) return@runCatching null
-            parse(binder.exec("dumpsys -t 3 meminfo 2>/dev/null | $ramSummary"))?.takeIf { it.ok }?.output
-        }.getOrNull()
+    enum class RamFailure { ACCESS, COMMAND, FORMAT }
+    data class RamResult(val fields: String? = null, val failure: RamFailure? = null)
+
+    suspend fun readRamSummary(context: Context): RamResult = withContext(Dispatchers.IO) {
+        val unavailable = RamResult(failure = RamFailure.ACCESS)
+        if (!ShellFeatures.isEnabled(context) || !_granted.value) return@withContext unavailable
+        val binder = runCatching { userService(context) }.getOrNull() ?: return@withContext unavailable
+        if (!ShellFeatures.isEnabled(context) || !_granted.value) return@withContext unavailable
+        val result = runCatching {
+            parse(binder.exec("set -o pipefail || exit 1; dumpsys -t 5 meminfo 2>/dev/null | $ramSummary"))
+        }.getOrNull() ?: return@withContext unavailable
+        val fields = result.output.trim()
+        when {
+            !result.ok -> RamResult(failure = RamFailure.COMMAND)
+            fields.length > 128 || fields.count { it == '\n' } != 1 -> RamResult(failure = RamFailure.FORMAT)
+            else -> RamResult(fields)
+        }
     }
 
     private suspend fun execRoot(command: String): ShellResult? = withTimeoutOrNull(ROOT_TIMEOUT_MS) {

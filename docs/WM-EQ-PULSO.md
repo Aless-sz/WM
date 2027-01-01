@@ -582,3 +582,7 @@ Alcance aclarado por Aless: cualquier cambio de bandas. Incluir cambios de canti
 
 ### 570 · Recuperación al desbloquear · en desarrollo
 Aless informó que tras unas dos horas bloqueado tuvo que desactivar y reactivar las burbujas. La 569 conservaba la selección activa solo en memoria y rechazaba los reinicios de servicio sin intent. En QA se añade recuperación del último conjunto confirmado al reiniciar Android el servicio en primer plano. Ocultar, detener o perder permiso debe impedir la restauración. No se inicia tras reiniciar el teléfono. Falta ejecutar la prueba de reinicio simulado y verificar el bloqueo prolongado en el dispositivo, incluido el caso en que el fabricante impida el reinicio del servicio.
+
+### 570 · Punto de recuperación en QA · 1 ene 2027
+
+Aless autorizó implementar los acuerdos. Integrados el acordeón y el lápiz de presets, confirmación de reemplazo, decimales en la curva, adaptación 3–20 con referencia de sesión, navegación al menú de origen y ajustes rápidos con avisos de temperatura. Se añaden fuentes GPU con identificación explícita y lectura más tolerante del resumen de RAM. Continúa la validación. La primera ejecución local de las 12 suites EQ registró 95 pruebas correctas. Aún sin APK verificada. Probar en el REDMAGIC el desbloqueo tras dos horas, tanto con el candado de Recientes como sin él. No asumir que Android relanzará un servicio detenido por el fabricante.

@@ -1,0 +1,4 @@
+<resources>
+    <string name="wm_eq_preset_rename">Rename</string>
+    <string name="wm_eq_preset_rename_label">Rename %1$s</string>
+</resources>

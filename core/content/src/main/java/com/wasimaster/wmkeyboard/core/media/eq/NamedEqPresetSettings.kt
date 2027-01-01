@@ -1,17 +1,21 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.Surface
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -33,10 +37,36 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmkeyboard.content.R
 
+/** Keep the action in place. The second tap must confirm the exact draft the user saw. */
+@Composable
+internal fun PresetAction(
+    draft: EqDraft, confirming: Boolean, saveLabel: Int, accent: Color, surface: Color,
+    motion: Boolean, canCreate: Boolean, create: () -> Unit, update: () -> Unit,
+) {
+    val changed = draft.selected != null && draft.selected.bands != draft.curve
+    val title = when {
+        confirming -> R.string.wm_eq_replace
+        changed -> R.string.wm_eq_update_short
+        else -> saveLabel
+    }
+    PadKey(stringResource(title), if (changed) surface else accent,
+        if (changed) accent else surface, if (motion) Modifier.animateContentSize() else Modifier,
+        enabled = changed || canCreate, compact = true, onClick = if (changed) update else create)
+}
+
+@Composable
+internal fun PresetAccordion(visible: Boolean, motion: Boolean, content: @Composable () -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (motion) expandVertically(expandFrom = Alignment.Top) else EnterTransition.None,
+        exit = if (motion) shrinkVertically(shrinkTowards = Alignment.Top) else ExitTransition.None,
+    ) { content() }
+}
+
 /** The keyboard and Settings share drafts and overwrite checks. */
 @Composable
 internal fun NamedEqPresetSettings(
-    bands: List<MediaEqBand>, textColor: Color, presetFiles: @Composable (Boolean) -> Unit,
+    bands: List<MediaEqBand>, textColor: Color, presetFiles: @Composable (Boolean) -> Unit, reduceMotion: Boolean = false,
 ) {
     val context = LocalContext.current
     val store = remember(context) { NamedEqPresets.open(context) }
@@ -49,49 +79,72 @@ internal fun NamedEqPresetSettings(
     val inB by MediaEqOptions.inB.collectAsState()
     val favorite by MediaEqState.favorite.collectAsState()
     var deleting by remember { mutableStateOf<NamedEqPreset?>(null) }
-    var pendingUpdate by remember { mutableStateOf<EqDraft?>(null) }
+    var renaming by remember { mutableStateOf<NamedEqPreset?>(null) }
+    val draft = EqDraft(bands, selected, inB)
+    var confirming by remember(draft, picking) { mutableStateOf(false) }
     var stale by remember { mutableStateOf(false) }
-    fun draft() = EqDraft(bands, selected, inB)
 
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.wm_eq_named_presets), color = textColor, style = MaterialTheme.typography.titleSmall)
-                Text(stringResource(R.string.wm_eq_preset_usage, library.presets.size, NamedEqPresets.MAX_PRESETS),
-                    color = colors.primary, style = MaterialTheme.typography.labelMedium)
+            val room = library.presets.size < NamedEqPresets.MAX_PRESETS
+            val dirty = selected != null && selected.bands != bands
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clickable(role = Role.Button) { picking = !picking }
+                    .padding(vertical = 6.dp)) {
+                    Text(stringResource(R.string.wm_eq_named_presets) + if (picking) " ▴" else " ▾",
+                        color = textColor, style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.wm_eq_preset_usage, library.presets.size, NamedEqPresets.MAX_PRESETS),
+                        color = colors.primary, style = MaterialTheme.typography.labelMedium)
+                }
+                PresetAction(draft, confirming, R.string.wm_eq_named_save_new, colors.primary,
+                    colors.surfaceContainerHigh, !reduceMotion, room, create = { creating = true }) {
+                    if (confirming && selected != null) stale = !draft.confirm(store, selected)
+                    confirming = !confirming
+                }
             }
             if (selected != null) {
                 Text(stringResource(R.string.wm_eq_named_selected, selected.name), color = textColor)
-                if (selected.bands != bands) {
-                    Text(stringResource(R.string.wm_eq_unsaved), color = colors.primary,
+                if (dirty) {
+                    Text(if (confirming) stringResource(R.string.wm_eq_named_confirm, selected.name)
+                        else stringResource(R.string.wm_eq_unsaved), color = colors.primary,
                         style = MaterialTheme.typography.labelMedium)
-                    FilledTonalButton(onClick = { stale = false; pendingUpdate = draft() }) {
-                        Text(stringResource(R.string.wm_eq_named_update))
+                    if (confirming) {
+                        TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.wm_eq_named_cancel)) }
+                    } else {
+                        TextButton(onClick = {
+                            if (draft.current(store)) MediaEqState.update(context, selected.bands)
+                            else stale = true
+                        }) { Text(stringResource(R.string.wm_eq_named_restore)) }
                     }
-                    TextButton(onClick = {
-                        store.snapshot.value.selected?.let { MediaEqState.update(context, it.bands) }
-                    }) { Text(stringResource(R.string.wm_eq_named_restore)) }
                 }
             }
             if (stale) Text(stringResource(R.string.wm_eq_stale), color = colors.error)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(enabled = library.presets.isNotEmpty(), onClick = { picking = true }) {
-                    Text(stringResource(R.string.wm_eq_named_choose))
-                }
-                OutlinedButton(enabled = library.presets.size < NamedEqPresets.MAX_PRESETS, onClick = { creating = true }) {
-                    Text(stringResource(R.string.wm_eq_named_save_new))
+            PresetAccordion(picking, !reduceMotion) {
+                Column(Modifier.fillMaxWidth()) {
+                    if (dirty && room) {
+                        TextButton(onClick = { confirming = false; creating = true }) {
+                            Text(stringResource(R.string.wm_eq_named_save_new))
+                        }
+                    }
+                    if (!room) Text(stringResource(R.string.wm_eq_named_full, NamedEqPresets.MAX_PRESETS), color = textColor)
+                    for (preset in library.presets) {
+                        PresetListRow(preset, preset.name,
+                            if (preset == selected) colors.primary else colors.onSurface, colors.error,
+                            select = {
+                                store.select(preset.name)?.let { MediaEqState.update(context, it.bands) }
+                                picking = false
+                            }, rename = { confirming = false; renaming = preset },
+                            remove = { confirming = false; deleting = preset })
+                    }
+                    favorite?.takeUnless { old -> library.presets.any { it.bands == old } }?.let { old ->
+                        TextButton(onClick = { store.select(null); MediaEqState.update(context, old) }) {
+                            Text(stringResource(R.string.wm_eq_legacy_restore))
+                        }
+                    }
+                    presetFiles(library.presets.isNotEmpty())
                 }
             }
-            if (library.presets.size == NamedEqPresets.MAX_PRESETS) {
-                Text(stringResource(R.string.wm_eq_named_full, NamedEqPresets.MAX_PRESETS), color = textColor)
-            }
-            favorite?.takeUnless { old -> library.presets.any { it.bands == old } }?.let { old ->
-                TextButton(onClick = { store.select(null); MediaEqState.update(context, old) }) {
-                    Text(stringResource(R.string.wm_eq_legacy_restore))
-                }
-            }
-            presetFiles(library.presets.isNotEmpty())
         }
     }
     deleting?.let { target ->
@@ -102,7 +155,6 @@ internal fun NamedEqPresetSettings(
                 TextButton(onClick = {
                     stale = !store.deleteConfirmed(target)
                     deleting = null
-                    picking = false
                 }) { Text(stringResource(R.string.wm_eq_named_delete), color = colors.error) }
             },
             dismissButton = {
@@ -110,34 +162,14 @@ internal fun NamedEqPresetSettings(
             },
         )
     }
-    if (picking && deleting == null) {
+    val target = renaming
+    if (creating || target != null) {
+        fun dismiss() { creating = false; renaming = null }
+        var name by rememberSaveable(target?.name) { mutableStateOf(target?.name.orEmpty()) }
+        val invalid = NamedEqPresets.validateName(name, library.presets.filterNot { it == target })
         AlertDialog(
-            onDismissRequest = { picking = false },
-            title = { Text(stringResource(R.string.wm_eq_named_choose)) },
-            text = {
-                Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-                    for (preset in library.presets) {
-                        PresetListRow(preset,
-                            if (preset.name == selected?.name) stringResource(R.string.wm_eq_named_selected, preset.name)
-                            else preset.name, colors.onSurface, colors.error,
-                            select = {
-                                store.select(preset.name)?.let { MediaEqState.update(context, it.bands) }
-                                picking = false
-                            }, remove = { deleting = preset })
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { picking = false }) { Text(stringResource(R.string.wm_eq_back)) }
-            },
-        )
-    }
-    if (creating) {
-        var name by rememberSaveable { mutableStateOf("") }
-        val invalid = NamedEqPresets.validateName(name, library.presets)
-        AlertDialog(
-            onDismissRequest = { creating = false },
-            title = { Text(stringResource(R.string.wm_eq_named_save_new)) },
+            onDismissRequest = ::dismiss,
+            title = { Text(stringResource(if (target == null) R.string.wm_eq_named_save_new else R.string.wm_eq_preset_rename)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedTextField(
@@ -166,28 +198,13 @@ internal fun NamedEqPresetSettings(
             },
             confirmButton = {
                 TextButton(enabled = invalid == null, onClick = {
-                    if (store.saveNew(name, MediaEqState.bands.value)) creating = false
+                    stale = if (target != null) !store.renameConfirmed(target, name)
+                    else !draft.current(store) || !store.saveNew(name, draft.curve)
+                    dismiss()
                 }) { Text(stringResource(R.string.wm_eq_apply)) }
             },
             dismissButton = {
-                TextButton(onClick = { creating = false }) { Text(stringResource(R.string.wm_eq_back)) }
-            },
-        )
-    }
-    pendingUpdate?.let { source ->
-        val expected = checkNotNull(source.selected)
-        AlertDialog(
-            onDismissRequest = { pendingUpdate = null },
-            title = { Text(stringResource(R.string.wm_eq_named_update)) },
-            text = { Text(stringResource(R.string.wm_eq_named_confirm, expected.name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    stale = !source.confirm(store, expected)
-                    pendingUpdate = null
-                }) { Text(stringResource(R.string.wm_eq_apply)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingUpdate = null }) { Text(stringResource(R.string.wm_eq_back)) }
+                TextButton(onClick = ::dismiss) { Text(stringResource(R.string.wm_eq_back)) }
             },
         )
     }

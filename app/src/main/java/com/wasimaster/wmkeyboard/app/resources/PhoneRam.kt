@@ -23,15 +23,16 @@ internal data class RamBreakdown(
     val activePercent get() = 100.0 * (totalKiB - reclaimableAndFreeKiB) / totalKiB
 
     companion object {
-        // Validate US grouping before stripping commas. Reject truncated and mixed reports.
-        private val number = Regex("""[0-9]{1,12}|[0-9]{1,3}(?:,[0-9]{3}){1,3}""")
+        // Accept a single grouping convention per snapshot. Reject truncated and mixed reports.
+        private val number = Regex("""[0-9]{1,12}|[0-9]{1,3}(?:[,.][0-9]{3}){1,3}""")
         fun parse(summary: String?): RamBreakdown? {
             if (summary == null || summary.length > 128) return null
+            if (',' in summary && '.' in summary) return null
             val lines = summary.trim().lines()
             if (lines.size != 2 || ' ' in lines[0]) return null
-            val fields = (listOf(lines[0]) + lines[1].split(' ')).map {
+            val fields = (listOf(lines[0]) + lines[1].trim().split(Regex("""[ \t]+"""))).map {
                 if (!number.matches(it)) return null
-                it.replace(",", "").toLong()
+                it.replace(",", "").replace(".", "").toLong()
             }
             if (fields.size != 5) return null
             val (total, available, apps, kernel, free) = fields

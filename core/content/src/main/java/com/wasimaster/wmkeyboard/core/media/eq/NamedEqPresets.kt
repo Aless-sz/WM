@@ -84,12 +84,25 @@ internal class NamedEqPresets(private val prefs: SharedPreferences) {
         true
     }
 
+    /** Rename in place. Both A/B selections refer to names, not positions in the list. */
+    fun renameConfirmed(expected: NamedEqPreset, raw: String): Boolean = synchronized(WRITE_LOCK) {
+        if (!loaded) return@synchronized false
+        val current = readCurrent()
+        if (expected !in current.presets || validateName(raw, current.presets - expected) != null) {
+            return@synchronized false
+        }
+        val name = normalizeName(raw)
+        val next = current.presets.map { if (it == expected) it.copy(name = name) else it }
+        write(next, if (current.selected == expected) name else current.selectedName, expected.name, name)
+        true
+    }
+
     // Re-read under the same lock as imports and updates. Never apply a different curve on deletion.
     fun deleteConfirmed(expected: NamedEqPreset): Boolean = synchronized(WRITE_LOCK) {
         if (!loaded) return@synchronized false
         val current = readCurrent()
         if (expected !in current.presets) return@synchronized false
-        write(current.presets - expected, current.selectedName?.takeUnless { it == expected.name })
+        write(current.presets - expected, current.selectedName?.takeUnless { it == expected.name }, expected.name)
         true
     }
 
@@ -144,12 +157,18 @@ internal class NamedEqPresets(private val prefs: SharedPreferences) {
         return NamedEqPresetsSnapshot(presets, selected).also { _snapshot.value = it }
     }
 
-    private fun write(presets: List<NamedEqPreset>, selected: String?) {
+    private fun write(
+        presets: List<NamedEqPreset>, selected: String?, previousName: String? = null, newName: String? = null,
+    ) {
         val json = JSONArray()
         presets.forEach { preset ->
             json.put(JSONObject().put("name", preset.name).put("bands", MediaEqProfile.encode(preset.bands)))
         }
-        prefs.edit().putString(PRESETS, json.toString()).putString(SELECTED, selected).apply()
+        val edit = prefs.edit().putString(PRESETS, json.toString()).putString(SELECTED, selected)
+        if (previousName != null && prefs.getString("other_named_preset", null) == previousName) {
+            edit.putString("other_named_preset", newName)
+        }
+        edit.apply()
         _snapshot.value = NamedEqPresetsSnapshot(presets, selected)
     }
 

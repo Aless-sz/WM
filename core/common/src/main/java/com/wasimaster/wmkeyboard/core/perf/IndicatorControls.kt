@@ -9,6 +9,9 @@ interface IndicatorControls {
     /** False asks the IME to show the panel for a first selection or missing permission. */
     fun toggleVisibility(context: Context): Boolean
 
+    /** Return true when Back consumed an in-panel preview. */
+    fun closeEditor(): Boolean = false
+
     @Composable
     fun Panel(accent: Color, ink: Color, muted: Color, surface: Color)
 

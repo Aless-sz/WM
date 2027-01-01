@@ -19,7 +19,7 @@
     <string name="wm_eq_lows">Graves</string>
     <string name="wm_eq_mids">Medios</string>
     <string name="wm_eq_highs">Agudos</string>
-    <string name="wm_eq_db">%1$d dB</string>
+    <string name="wm_eq_db">%1$.1f dB</string>
     <string name="wm_eq_custom">20 a 16.000 Hz · Hasta %1$d bandas · ±%2$d dB</string>
     <string name="wm_eq_hz">Frecuencia (Hz)</string>
     <string name="wm_eq_gain">Ganancia (dB)</string>
@@ -68,11 +68,11 @@
     <string name="wm_eq_limit_reached">Ya se usan las %1$d bandas.</string>
     <string name="wm_eq_compare">Comparar curvas A/B</string>
     <string name="wm_eq_compare_detail">La primera vez que pulses B, se copiará la curva A. Edita una y alterna para escucharlas. Ambas comparten la preamplificación manual.</string>
-    <string name="wm_eq_max_bands">Máximo de bandas</string>
+    <string name="wm_eq_max_bands">Cantidad de bandas</string>
     <string name="wm_eq_max_db">Rango de ganancia</string>
-    <string name="wm_eq_limits_detail">Para bajar un límite, ajusta primero las bandas que lo superan. Al cargar una curva, los límites se amplían si hace falta para conservarla. La compatibilidad depende del motor de audio.</string>
+    <string name="wm_eq_limits_detail">Al reducir las bandas se aproxima la curva. Vuelve a la cantidad inicial sin editar para recuperar los valores durante esta sesión.</string>
     <string name="wm_eq_preamp">Preamplificación</string>
-    <string name="wm_eq_headroom">Compensación automática de %1$d dB · Entrada total de %2$d dB. Reduce más la entrada si escuchas distorsión.</string>
+    <string name="wm_eq_headroom">Compensación automática de %1$.1f dB · Entrada total de %2$.1f dB. Reduce más la entrada si escuchas distorsión.</string>
     <string name="wm_eq_help">Cómo usar %1$s</string>
     <string name="wm_eq_guide_bands">Desliza arriba o abajo para cambiar la ganancia. En el editor, toca la frecuencia para editarla o quitar una banda adicional.</string>
     <string name="wm_eq_guide_graph">Mueve el punto a los lados para cambiar la frecuencia y en vertical para ajustar la ganancia. La curva ilustra los ajustes.</string>

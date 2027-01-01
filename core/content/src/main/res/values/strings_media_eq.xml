@@ -23,7 +23,7 @@
     <string name="wm_eq_lows">Bass</string>
     <string name="wm_eq_mids">Mids</string>
     <string name="wm_eq_highs">Treble</string>
-    <string name="wm_eq_db">%1$d dB</string>
+    <string name="wm_eq_db">%1$.1f dB</string>
     <string name="wm_eq_custom">20–16,000 Hz · Up to %1$d bands · ±%2$d dB</string>
     <string name="wm_eq_hz">Frequency (Hz)</string>
     <string name="wm_eq_gain">Gain (dB)</string>
@@ -72,11 +72,11 @@
     <string name="wm_eq_limit_reached">All %1$d bands are in use.</string>
     <string name="wm_eq_compare">Compare curves A/B</string>
     <string name="wm_eq_compare_detail">Switch to B to copy A the first time. Edit either curve, then switch to listen. Both share the manual preamp.</string>
-    <string name="wm_eq_max_bands">Maximum bands</string>
+    <string name="wm_eq_max_bands">Band count</string>
     <string name="wm_eq_max_db">Gain range</string>
-    <string name="wm_eq_limits_detail">Reduce the active curve first to use a lower limit. Loading a preset can raise the limits to keep its values. Support varies by audio engine.</string>
+    <string name="wm_eq_limits_detail">Fewer bands approximate the curve. Return to the original count before editing to restore the values during this session.</string>
     <string name="wm_eq_preamp">Input preamp</string>
-    <string name="wm_eq_headroom">Automatic compensation %1$d dB · Total input %2$d dB. Lower the input further if you hear distortion.</string>
+    <string name="wm_eq_headroom">Automatic compensation %1$.1f dB · Total input %2$.1f dB. Lower the input further if you hear distortion.</string>
     <string name="wm_eq_help">How to use %1$s</string>
     <string name="wm_eq_guide_bands">Move up or down to change gain. In the editor, tap a frequency to edit it or remove an extra band.</string>
     <string name="wm_eq_guide_graph">Move sideways for frequency and vertically for gain. This curve illustrates the settings.</string>

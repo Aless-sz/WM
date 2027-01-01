@@ -9,9 +9,21 @@ import kotlin.math.roundToInt
 // factory frequency. The default also reads the original two-field profiles.
 data class MediaEqBand(
     val hz: Int,
-    val db: Int,
+    val db: Float,
     val quick: Boolean = hz in MediaEqProfile.quickFrequencies,
-)
+) {
+    constructor(hz: Int, db: Int, quick: Boolean = hz in MediaEqProfile.quickFrequencies) :
+        this(hz, db.toFloat(), quick)
+}
+
+internal fun Float.tenth(limit: Int = MediaEqProfile.MAX_DB): Float =
+    if (isFinite()) (coerceIn(-limit.toFloat(), limit.toFloat()) * 10).roundToInt() / 10f else 0f
+
+private val gainPattern = Regex("""[+-]?[0-9]{1,3}(?:[.,][0-9])?""")
+internal fun String.readGain(): Float? =
+    takeIf { gainPattern.matches(it) }?.replace(',', '.')?.toFloatOrNull()
+
+private fun Float.storedGain() = if (this == toInt().toFloat()) toInt().toString() else toString()
 
 enum class MediaEqPreset(val gains: List<Int>) {
     FLAT(listOf(0, 0, 0)), BASS(listOf(3, 0, -1)), SOFT(listOf(1, 0, -3)),
@@ -25,7 +37,7 @@ data class MediaEqLimits(val maxBands: Int = 8, val maxDb: Int = 6) {
     }
 
     fun including(bands: List<MediaEqBand>): MediaEqLimits {
-        val peak = bands.maxOfOrNull { abs(it.db.coerceIn(-20, 20)) } ?: 0
+        val peak = bands.maxOfOrNull { kotlin.math.ceil(abs(it.db.tenth())).toInt() } ?: 0
         return MediaEqLimits(
             bandChoices.first { it >= maxOf(maxBands, bands.size.coerceAtMost(20)) },
             gainChoices.first { it >= maxOf(maxDb, peak) },
@@ -33,7 +45,7 @@ data class MediaEqLimits(val maxBands: Int = 8, val maxDb: Int = 6) {
     }
 
     companion object {
-        val bandChoices = listOf(3, 6, 8, 10, 15, 20)
+        val bandChoices = (3..20).toList()
         val gainChoices = listOf(6, 10, 12, 15, 20)
     }
 }
@@ -55,7 +67,7 @@ object MediaEqProfile {
     ): InvalidBand? = when {
         hz.isBlank() -> InvalidBand.EMPTY
         (hz.toIntOrNull() ?: 0) !in MIN_HZ..MAX_HZ -> InvalidBand.FREQUENCY
-        (db.toIntOrNull() ?: Int.MAX_VALUE) !in -limits.maxDb..limits.maxDb -> InvalidBand.GAIN
+        (db.readGain() ?: Float.NaN) !in -limits.maxDb.toFloat()..limits.maxDb.toFloat() -> InvalidBand.GAIN
         bands.any { it.hz == hz.toInt() && it.hz != previous } -> InvalidBand.DUPLICATE
         previous == null && bands.size >= limits.maxBands -> InvalidBand.FULL
         else -> null
@@ -63,13 +75,13 @@ object MediaEqProfile {
 
     internal fun matches(bands: List<MediaEqBand>, preset: MediaEqPreset): Boolean {
         var i = 0
-        for (band in bands) if (band.quick && preset.gains.getOrNull(i++) != band.db) return false
+        for (band in bands) if (band.quick && preset.gains.getOrNull(i++)?.toFloat() != band.db) return false
         return i == preset.gains.size
     }
 
     fun withPreset(bands: List<MediaEqBand>, preset: MediaEqPreset): List<MediaEqBand> {
         var index = 0
-        return normalize(bands).map { if (it.quick) it.copy(db = preset.gains[index++]) else it }
+        return normalize(bands).map { if (it.quick) it.copy(db = preset.gains[index++].toFloat()) else it }
     }
 
     fun position(hz: Int): Float =
@@ -96,11 +108,11 @@ object MediaEqProfile {
         return original.copy(hz = hz, db = dragGain(original.db, down, maxDb))
     }
 
-    fun dragGain(initial: Int, fractionDown: Float, maxDb: Int = 6): Int =
-        (initial - 2 * maxDb * fractionDown).roundToInt().coerceIn(-maxDb, maxDb)
+    fun dragGain(initial: Number, fractionDown: Float, maxDb: Int = 6): Float =
+        (initial.toFloat() - 2 * maxDb * fractionDown).tenth(maxDb)
 
     fun normalize(bands: List<MediaEqBand>): List<MediaEqBand> {
-        fun MediaEqBand.safe() = copy(db = db.coerceIn(-MAX_DB, MAX_DB))
+        fun MediaEqBand.safe() = copy(db = db.tenth())
         val valid = bands.filter { it.hz in MIN_HZ..MAX_HZ }
         val quick = valid.filter { it.quick }.associateBy { it.hz }.values
             .take(quickFrequencies.size).map { it.safe() }.toMutableList()
@@ -127,14 +139,14 @@ object MediaEqProfile {
             it.quick -> ":q"
             else -> ":x"
         }
-        "${it.hz}:${it.db}$role"
+        "${it.hz}:${it.db.storedGain()}$role"
     }
 
-    fun decode(raw: String?): List<MediaEqBand> = normalize(raw.orEmpty().take(256).split(';').mapNotNull {
+    fun decode(raw: String?): List<MediaEqBand> = normalize(raw.orEmpty().take(384).split(';').mapNotNull {
         val parts = it.split(':')
         if (parts.size !in 2..3) return@mapNotNull null
         val hz = parts[0].toIntOrNull() ?: return@mapNotNull null
-        val db = parts[1].toIntOrNull() ?: return@mapNotNull null
+        val db = parts[1].readGain() ?: return@mapNotNull null
         val quick = when (parts.getOrNull(2)) {
             null -> hz in quickFrequencies
             "q" -> true
@@ -147,7 +159,7 @@ object MediaEqProfile {
     fun headroom(bands: List<MediaEqBand>): Float = normalizedHeadroom(normalize(bands))
 
     internal fun normalizedHeadroom(bands: List<MediaEqBand>): Float =
-        -bands.maxOf { it.db }.coerceAtLeast(0).toFloat()
+        -bands.maxOf { it.db }.coerceAtLeast(0f)
 }
 
 /** One writer per attached effect. Only receives immutable, sorted, normalized profiles.

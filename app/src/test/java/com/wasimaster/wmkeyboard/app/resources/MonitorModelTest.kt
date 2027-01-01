@@ -15,6 +15,33 @@ class MonitorModelTest {
             assertEquals(b, Badge.decode(g, b.encode()))
         }
     }
+    @Test fun thermalAlertsAreOptInAndRejectMissingOrUnrelatedValues() {
+        val b = Badge(warning = 60, early = 43, earlyTint = -42, highTint = -105)
+        for (g in listOf(Gauge.CPU_TEMP, Gauge.GPU_TEMP, Gauge.BAT_TEMP)) {
+            assertEquals(b, Badge.decode(g, b.encode()))
+            assertNull(Badge().alert(g, 70.0))
+            assertNull(b.alert(g, null))
+            assertNull(b.alert(g, Double.NaN))
+            assertNull(b.alert(g, Double.POSITIVE_INFINITY))
+            assertNull(b.alert(g, 151.0))
+            assertNull(b.alert(g, 42.99))
+            assertEquals(AlertLevel.EARLY, b.alert(g, 43.0))
+            assertEquals(AlertLevel.HIGH, b.alert(g, 60.0))
+        }
+        assertNull(b.alert(Gauge.CPU, 90.0))
+        assertEquals(0, b.copy(early = 60).normalized().early)
+        assertEquals(0, b.copy(warning = 0).normalized().early)
+    }
+
+    @Test fun existingTemperatureLimitsAndOtherPreferencesSurviveUpgrade() {
+        val old = "CIRCLE|VALUE|52|null|75|2000|41|true|true|false|1.0|0.4|3"
+        val b = Badge.decode(Gauge.BAT_TEMP, old)
+        assertEquals(Badge(x = 1f, y = .4f, core = 3, pass = true, warning = 41), b)
+        assertNull(b.alert(Gauge.BAT_TEMP, 40.99))
+        assertEquals(AlertLevel.HIGH, b.alert(Gauge.BAT_TEMP, 41.0))
+        assertEquals(b, Badge.decode(Gauge.BAT_TEMP, "$old|wrong|wrong|wrong"))
+    }
+
     @Test fun corruptValuesAreSafe() {
         assertEquals(Badge.defaultFor(Gauge.PSS), Badge.decode(Gauge.PSS, "wrong"))
         val corrupt = Badge(size = -1, opacity = 400, interval = 0, x = Float.NaN, y = 2f, core = -8)
@@ -38,6 +65,34 @@ class MonitorModelTest {
         listOf("cpu-trip", "cpu-0-0-step", "cpu-limit", "cpu-virtual", "cpu_max", "cpufreq",
             "cpu-battery", "gpu-cooling", "gpu-throttle", "skin", "tsens_tz_sensor0", "soc").forEach {
             assertNull(it, thermalGauge(it))
+        }
+    }
+
+    @Test fun gpuAliasesMustBeCompleteAndHwmonMustNameTheChannel() {
+        listOf("gpuss-0-usr", "GPU_CORE0", "Adreno", "kgsl-3d0", "gpu-therm-1").forEach {
+            assertEquals(it, Gauge.GPU_TEMP, thermalGauge(it))
+        }
+        listOf("gpu-max", "gpu-virtual", "gpu-limit", "kgsl-3d0-trip", "gpu0-skin", "soc").forEach {
+            assertNull(it, thermalGauge(it))
+        }
+        val root = java.nio.file.Files.createTempDirectory("wm-gpu").toFile()
+        try {
+            val device = root.resolve("hwmon1").apply { mkdir() }
+            device.resolve("name").writeText("GPU")
+            device.resolve("temp1_input").writeText("85000")
+            device.resolve("temp2_label").writeText("CPU")
+            device.resolve("temp2_input").writeText("66000")
+            assertTrue(gpuChannels(root).isEmpty())
+            device.resolve("temp3_label").writeText("gpuss-0-usr")
+            val sensor = device.resolve("temp3_input")
+            assertEquals(listOf(sensor), gpuChannels(root))
+            assertNull(readThermal(gpuChannels(root)))
+            sensor.writeText("44")
+            assertNull(readThermal(gpuChannels(root)))
+            sensor.writeText("44250")
+            assertEquals(44.25, readThermal(gpuChannels(root)))
+        } finally {
+            root.deleteRecursively()
         }
     }
 
