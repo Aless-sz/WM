@@ -56,7 +56,7 @@
     <string name="wm_eq_saved">Saved</string>
     <string name="wm_eq_named_presets">Saved presets</string>
     <string name="wm_eq_named_selected">Selected: %1$s</string>
-    <string name="wm_eq_named_choose">Choose a preset</string>
+    <string name="wm_eq_named_choose">Choose or delete a preset</string>
     <string name="wm_eq_named_save_new">Save as new</string>
     <string name="wm_eq_named_restore">Restore saved settings</string>
     <string name="wm_eq_named_update">Update selected preset</string>
@@ -117,7 +117,7 @@
     <string name="wm_eq_wait_apps">Waiting for a session from a selected app</string>
     <string name="wm_eq_apps_only">Selected apps only</string>
     <string name="wm_eq_apps_hint">Play music or a video to see apps that share a session. Select the ones to equalize. This mode never uses the global mix.</string>
-    <string name="wm_eq_apps_empty">With no apps selected, the EQ stays on standby.</string>
+    <string name="wm_eq_apps_empty">With no apps selected, the EQ stays on standby. Select an app or turn off “Selected apps only” to use any compatible session.</string>
     <string name="wm_eq_apps_known">Session detected</string>
     <string name="wm_eq_apps_saved">Saved · no session</string>
     <string name="wm_eq_apps_inactive">Your app selection only applies in Session mode. Here the global mix may affect other apps.</string>
@@ -136,4 +136,9 @@
     <string name="wm_eq_probe_grant">Enable Shizuku features in Privacy → Permissions and grant WM access in Shizuku. Regular sessions still work.</string>
     <string name="wm_eq_probe_failed">Unable to read the Android player list. Regular sessions still work.</string>
     <string name="wm_eq_probe_found">Session detected with Shizuku</string>
+    <string name="wm_eq_preset_menu">Presets</string>
+    <string name="wm_eq_named_delete">Delete</string>
+    <string name="wm_eq_named_delete_label">Delete %1$s</string>
+    <string name="wm_eq_named_delete_confirm">Delete “%1$s”? Your current sound will stay the same.</string>
+    <string name="wm_eq_named_cancel">Cancel</string>
 </resources>

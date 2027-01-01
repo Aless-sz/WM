@@ -1,5 +1,8 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
@@ -122,44 +125,68 @@ internal fun EqRoute.titleId() = when (this) {
 }
 
 @Composable
-internal fun EqRouteSettings() {
+private fun RouteChoices(route: EqRoute) {
     val context = LocalContext.current
+    for (choice in EqRoute.entries) {
+        FilterChip(
+            selected = route == choice,
+            onClick = { MediaEqOptions.selectRoute(context, choice) },
+            label = { Text(stringResource(choice.titleId())) },
+        )
+    }
+}
+
+@Composable
+internal fun EqRouteSettings(back: (@Composable () -> Unit)? = null) {
     val route by MediaEqOptions.route.collectAsState()
     val colors = MaterialTheme.colorScheme
+    // A translucent surface otherwise inherits the host keyboard's unrelated text colour.
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         color = colors.primary.copy(alpha = .08f),
+        contentColor = colors.onSurface,
         shape = MaterialTheme.shapes.large,
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(stringResource(R.string.wm_eq_route), style = MaterialTheme.typography.titleSmall, color = colors.primary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (choice in EqRoute.entries) {
-                    FilterChip(
-                        selected = route == choice,
-                        onClick = { MediaEqOptions.selectRoute(context, choice) },
-                        label = { Text(stringResource(choice.titleId())) },
-                    )
+        Column(Modifier.padding(horizontal = if (back == null) 12.dp else 6.dp, vertical = if (back == null) 10.dp else 2.dp)) {
+            if (back == null) {
+                Text(stringResource(R.string.wm_eq_route), style = MaterialTheme.typography.titleSmall, color = colors.primary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { RouteChoices(route) }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    back()
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) { RouteChoices(route) }
                 }
             }
-            Text(stringResource(when (route) {
-                EqRoute.AUTO -> R.string.wm_eq_route_auto
-                EqRoute.SESSION -> R.string.wm_eq_route_direct
-                EqRoute.GLOBAL -> R.string.wm_eq_route_mix
-            }), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            val status by MediaEqState.status.collectAsState()
-            if (status in listOf(MediaEqStatus.GLOBAL_FAILED, MediaEqStatus.EFFECT_UNAVAILABLE,
-                    MediaEqStatus.FILTER_WAITING, MediaEqStatus.WAITING)) {
-                TextButton(onClick = { MediaEqState.retry?.invoke() }) { Text(stringResource(R.string.wm_eq_retry)) }
-            }
-            val filter by MediaEqOptions.apps.collectAsState()
-            if (route == EqRoute.SESSION) {
-                EqSessionApps(filter)
-            } else if (filter.enabled) {
-                Text(stringResource(R.string.wm_eq_apps_inactive), Modifier.padding(top = 6.dp),
-                    style = MaterialTheme.typography.bodySmall, color = colors.primary)
+            androidx.compose.runtime.key(route) {
+                val details = if (back == null) Modifier else Modifier.weight(1f)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp)
+                Column(details) { RouteDetails(route) }
             }
         }
+    }
+}
+
+@Composable
+private fun RouteDetails(route: EqRoute) {
+    val colors = MaterialTheme.colorScheme
+    Text(stringResource(when (route) {
+        EqRoute.AUTO -> R.string.wm_eq_route_auto
+        EqRoute.SESSION -> R.string.wm_eq_route_direct
+        EqRoute.GLOBAL -> R.string.wm_eq_route_mix
+    }), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    val status by MediaEqState.status.collectAsState()
+    if (status in listOf(MediaEqStatus.GLOBAL_FAILED, MediaEqStatus.EFFECT_UNAVAILABLE,
+            MediaEqStatus.FILTER_WAITING, MediaEqStatus.WAITING)) {
+        TextButton(onClick = { MediaEqState.retry?.invoke() }) { Text(stringResource(R.string.wm_eq_retry)) }
+    }
+    val filter by MediaEqOptions.apps.collectAsState()
+    if (route == EqRoute.SESSION) {
+        EqSessionApps(filter)
+    } else if (filter.enabled) {
+        Text(stringResource(R.string.wm_eq_apps_inactive), Modifier.padding(top = 6.dp),
+            style = MaterialTheme.typography.bodySmall, color = colors.primary)
     }
 }
 
@@ -177,6 +204,10 @@ private fun EqSessionApps(filter: EqAppFilter) {
         Switch(checked = filter.enabled, onCheckedChange = null)
     }
     if (!filter.enabled) return
+    if (filter.packages.isEmpty()) {
+        Text(stringResource(R.string.wm_eq_apps_empty), Modifier.padding(bottom = 6.dp),
+            style = MaterialTheme.typography.bodySmall, color = colors.primary)
+    }
     val announced by MediaEqReceiver.sessions.announced.collectAsState()
     val probe by EqSessionProbe.state.collectAsState()
     val advanced by MediaEqOptions.advanced.collectAsState()
@@ -205,10 +236,6 @@ private fun EqSessionApps(filter: EqAppFilter) {
     }
     val choices = remember(announced, discovered, filter.packages) { (announced + discovered + filter.packages).sorted() }
     Text(stringResource(R.string.wm_eq_apps_hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-    if (filter.packages.isEmpty()) {
-        Text(stringResource(R.string.wm_eq_apps_empty), Modifier.padding(top = 6.dp),
-            style = MaterialTheme.typography.bodySmall, color = colors.primary)
-    }
     for (pkg in choices) {
         androidx.compose.runtime.key(pkg) {
             val selected = pkg in filter.packages

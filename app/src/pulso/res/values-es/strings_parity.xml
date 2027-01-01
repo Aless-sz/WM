@@ -7,4 +7,13 @@
     <string name="clipboard_entity_icons_keep_chips_info">Al activarlo, los enlaces, números y códigos detectados siguen apareciendo como chips sobre el historial y cada elemento conserva sus iconos. Al desactivarlo, los iconos reemplazan a los chips. La ✕ sigue plegando los chips. Está desactivado de forma predeterminada.</string>
     <string name="appearance_strip_words_title">Qué aparece en la barra de sugerencias</string>
     <string name="appearance_strip_words_subtitle">Visibilidad y otros ajustes en Escritura › Sugerencias</string>
+    <string name="appearance_strip_buttons_drag_title">Organizar botones desde la caja de herramientas</string>
+    <string name="appearance_strip_buttons_drag_subtitle">Arrastra herramientas a los lados de las sugerencias.</string>
+    <string name="appearance_strip_buttons_drag_info">Añade una fila a la caja de herramientas. Mantén pulsada una herramienta y arrástrala a un extremo de la fila. Suéltala sobre un botón para reemplazarlo. Para quitar un botón, arrástralo fuera de la fila.</string>
+    <string name="appearance_toolbox_add_cell_title">Mostrar el botón para añadir herramientas</string>
+    <string name="appearance_toolbox_add_cell_subtitle">Muestra un signo + al final de la caja si quedan herramientas disponibles.</string>
+    <string name="appearance_toolbox_add_cell_info">El botón + abre la lista de herramientas disponibles. Aunque lo ocultes, puedes volver a añadir herramientas al organizar la caja.</string>
+    <string name="typing_auto_capitalize_word_parts_title">Mayúsculas en palabras compuestas</string>
+    <string name="typing_auto_capitalize_word_parts_subtitle">También después de un separador, como en Costa-Rica o Nombre_De_Archivo.</string>
+    <string name="typing_auto_capitalize_word_parts_info">Al iniciar cada palabra con mayúscula, también se activa Mayús tras un guion, un guion bajo, una barra, una barra inversa, &amp; o + si antes hay una letra o un número. Se aplica también al dictado. Está desactivado de forma predeterminada.</string>
 </resources>

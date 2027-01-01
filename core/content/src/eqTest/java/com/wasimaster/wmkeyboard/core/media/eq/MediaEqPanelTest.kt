@@ -62,6 +62,7 @@ class MediaEqPanelTest {
         }
         fun tap(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
         fun write(key: String) {
+            tap("Presets ▾")
             tap("Guardar preset")
             tap(key)
             tap("o")
@@ -71,11 +72,13 @@ class MediaEqPanelTest {
         compose.onNodeWithText("Guardar").assertIsEnabled()
         tap("Guardar")
         compose.runOnIdle { assertEquals("Do", store.snapshot.value.selectedName) }
+        tap("Presets ▾")
         tap("Graves")
         write("S")
         tap("Guardar")
         val previous = store.snapshot.value
         assertEquals(listOf("Do", "So"), previous.presets.map { it.name })
+        tap("Presets ▾")
         tap("Suave")
         write("D")
         tap("Reemplazar")
@@ -87,6 +90,7 @@ class MediaEqPanelTest {
         assertEquals(previous.presets[1], store.snapshot.value.presets[1])
         assertEquals(MediaEqState.bands.value, store.snapshot.value.presets.first().bands)
         assertTrue(!store.replaceConfirmed(previous.presets.first(), MediaEqProfile.flat))
+        tap("Presets ▾")
         tap("♪ So")
         assertEquals(previous.presets[1].bands, MediaEqState.bands.value)
     }
@@ -116,6 +120,7 @@ class MediaEqPanelTest {
             }
         }
         fun tap(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        tap("Presets ▾")
         tap("+ Agregar")
         compose.onNodeWithText("Agregar").assertIsNotEnabled()
         tap("5")
@@ -137,13 +142,16 @@ class MediaEqPanelTest {
             assertEquals(1, MediaEqState.bands.value.single { it.hz == 500 }.db)
             graph.value = false
         }
+        tap("Presets ▾")
         tap("Guardar preset")
         compose.onNodeWithText("Guardar").assertIsNotEnabled()
         tap("L")
         tap("u")
         tap("z")
         tap("Guardar")
+        tap("Presets ▾")
         tap("Suave")
+        tap("Presets ▾")
         tap("♪ Luz")
         compose.runOnIdle { assertEquals(1, MediaEqState.bands.value.single { it.hz == 500 }.db) }
         tap("500 Hz")

@@ -19,6 +19,8 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.hardware.input.InputManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
@@ -177,16 +179,49 @@ internal object MonitorSession {
     }
 }
 
+/** USER_PRESENT can precede keyguard dismissal on fingerprint unlock (see IME #793).
+ * Retry only during the transition. Never infer an unlock from the broadcast alone. */
+internal class MonitorWakeGate(
+    private val visible: () -> Boolean,
+    private val publish: (Boolean) -> Unit,
+) {
+    private val main = Handler(Looper.getMainLooper())
+    private val intervals = longArrayOf(100, 200, 400, 800, 1500, 2000)
+    private var attempt = 0
+    private val retry = Runnable { checkVisibility() }
+
+    fun wake() {
+        main.removeCallbacks(retry)
+        attempt = 0
+        checkVisibility()
+    }
+
+    private fun checkVisibility() {
+        val ready = visible()
+        if (!ready && attempt < intervals.size) main.postDelayed(retry, intervals[attempt++])
+        publish(ready)
+    }
+
+    fun sleep() {
+        main.removeCallbacks(retry)
+        publish(false)
+    }
+}
+
 @Suppress("DEPRECATION")
 internal class MonitorService : Service() {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val manager by lazy { getSystemService(WINDOW_SERVICE) as WindowManager }
     private val windows = mutableMapOf<Gauge, Overlay>()
     private val awake = MutableStateFlow(false)
+    private val wakeGate = MonitorWakeGate(::visible) { awake.value = it }
     private var started = false
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            awake.value = intent.action != Intent.ACTION_SCREEN_OFF && visible()
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> wakeGate.sleep()
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> wakeGate.wake()
+            }
         }
     }
 
@@ -221,7 +256,7 @@ internal class MonitorService : Service() {
                 addAction(Intent.ACTION_USER_PRESENT)
             }, ContextCompat.RECEIVER_NOT_EXPORTED)
             started = true
-            awake.value = visible()
+            wakeGate.wake()
             observe()
         } catch (_: RuntimeException) {
             MonitorSession.failed()
@@ -490,6 +525,7 @@ internal class MonitorService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        wakeGate.sleep()
         KeyboardCounters.enable(false, false)
         windows.values.forEach { it.remove() }
         windows.clear()

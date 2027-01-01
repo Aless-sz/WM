@@ -52,7 +52,7 @@
     <string name="wm_eq_saved">Guardado</string>
     <string name="wm_eq_named_presets">Presets guardados</string>
     <string name="wm_eq_named_selected">Seleccionado: %1$s</string>
-    <string name="wm_eq_named_choose">Elegir preset</string>
+    <string name="wm_eq_named_choose">Elegir o eliminar preset</string>
     <string name="wm_eq_named_save_new">Guardar como nuevo</string>
     <string name="wm_eq_named_restore">Restaurar ajustes guardados</string>
     <string name="wm_eq_named_update">Actualizar preset seleccionado</string>
@@ -113,7 +113,7 @@
     <string name="wm_eq_wait_apps">En espera de una sesión de las apps elegidas</string>
     <string name="wm_eq_apps_only">Solo apps elegidas</string>
     <string name="wm_eq_apps_hint">Reproduce música o un video para ver las apps que comunican su sesión. Marca las que quieras ecualizar. Este modo nunca usa la mezcla global.</string>
-    <string name="wm_eq_apps_empty">Sin apps seleccionadas, el EQ queda en espera.</string>
+    <string name="wm_eq_apps_empty">Sin apps seleccionadas, el EQ queda en espera. Marca una app o desactiva «Solo apps elegidas» para usar cualquier sesión compatible.</string>
     <string name="wm_eq_apps_known">Sesión detectada</string>
     <string name="wm_eq_apps_saved">Guardada · sin sesión</string>
     <string name="wm_eq_apps_inactive">La selección de apps solo se aplica en Sesión. Aquí la mezcla global puede afectar a otras apps.</string>
@@ -132,4 +132,9 @@
     <string name="wm_eq_probe_grant">En Privacidad → Permisos, activa las funciones de Shizuku y autoriza a WM en Shizuku. Las sesiones normales siguen disponibles.</string>
     <string name="wm_eq_probe_failed">No se pudo consultar la lista de Android. Las sesiones normales siguen disponibles.</string>
     <string name="wm_eq_probe_found">Sesión detectada con Shizuku</string>
+    <string name="wm_eq_preset_menu">Presets</string>
+    <string name="wm_eq_named_delete">Eliminar</string>
+    <string name="wm_eq_named_delete_label">Eliminar %1$s</string>
+    <string name="wm_eq_named_delete_confirm">¿Eliminar «%1$s»? Se conservará el sonido actual.</string>
+    <string name="wm_eq_named_cancel">Cancelar</string>
 </resources>

@@ -1,6 +1,5 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Surface
@@ -30,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.wasimaster.wmkeyboard.content.R
@@ -50,6 +48,7 @@ internal fun NamedEqPresetSettings(
     var creating by rememberSaveable { mutableStateOf(false) }
     val inB by MediaEqOptions.inB.collectAsState()
     val favorite by MediaEqState.favorite.collectAsState()
+    var deleting by remember { mutableStateOf<NamedEqPreset?>(null) }
     var pendingUpdate by remember { mutableStateOf<EqDraft?>(null) }
     var stale by remember { mutableStateOf(false) }
     fun draft() = EqDraft(bands, selected, inB)
@@ -95,25 +94,36 @@ internal fun NamedEqPresetSettings(
             presetFiles(library.presets.isNotEmpty())
         }
     }
-    if (picking) {
+    deleting?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            text = { Text(stringResource(R.string.wm_eq_named_delete_confirm, target.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    stale = !store.deleteConfirmed(target)
+                    deleting = null
+                    picking = false
+                }) { Text(stringResource(R.string.wm_eq_named_delete), color = colors.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.wm_eq_named_cancel)) }
+            },
+        )
+    }
+    if (picking && deleting == null) {
         AlertDialog(
             onDismissRequest = { picking = false },
             title = { Text(stringResource(R.string.wm_eq_named_choose)) },
             text = {
                 Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
                     for (preset in library.presets) {
-                        Text(
-                            if (preset.name == selected?.name) {
-                                stringResource(R.string.wm_eq_named_selected, preset.name)
-                            } else preset.name,
-                            modifier = Modifier.fillMaxWidth()
-                                .clickable(role = Role.Button) {
-                                    store.select(preset.name)?.let { MediaEqState.update(context, it.bands) }
-                                    picking = false
-                                }
-                                .heightIn(min = 48.dp)
-                                .padding(horizontal = 8.dp, vertical = 12.dp),
-                        )
+                        PresetListRow(preset,
+                            if (preset.name == selected?.name) stringResource(R.string.wm_eq_named_selected, preset.name)
+                            else preset.name, colors.onSurface, colors.error,
+                            select = {
+                                store.select(preset.name)?.let { MediaEqState.update(context, it.bands) }
+                                picking = false
+                            }, remove = { deleting = preset })
                     }
                 }
             },

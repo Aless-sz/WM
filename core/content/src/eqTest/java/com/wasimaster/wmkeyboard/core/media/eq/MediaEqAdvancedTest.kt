@@ -1,6 +1,14 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
 import android.content.Intent
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import android.media.audiofx.AudioEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -237,5 +245,35 @@ class MediaEqAdvancedTest {
         assertEquals(-1, MediaEqArchive.importFile(context, bytes))
         assertEquals(before, store.snapshot.value)
         assertEquals(MediaEqProfile.flat, MediaEqState.bands.value)
+    }
+
+    @Test fun shortDarkKeyboardKeepsLabelsReadableAndModesReachable() {
+        val colors = darkColorScheme()
+        MediaEqOptions.selectRoute(context, EqRoute.SESSION)
+        MediaEqOptions.selectApps(context, EqAppFilter(true, setOf("example.player")))
+        compose.setContent {
+            MaterialTheme(colorScheme = colors) {
+                CompositionLocalProvider(LocalContentColor provides Color.Black) {
+                    Box(Modifier.size(320.dp, 178.dp)) {
+                        MediaEqKeyboard(colors.primary, colors.onSurface, colors.surface, false, false)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Sesión ▾", substring = true).performClick()
+        for (label in listOf("Solo apps elegidas", "Detección con Shizuku", "example.player")) {
+            val text = compose.onNodeWithText(label, useUnmergedTree = true)
+            text.performScrollTo().assertIsDisplayed()
+            val layouts = mutableListOf<TextLayoutResult>()
+            text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(colors.onSurface, layouts.single().layoutInput.style.color)
+            compose.onNodeWithText("Volver").assertIsDisplayed()
+            compose.onNodeWithText("Sesión").assertIsDisplayed()
+        }
+        compose.onNodeWithText("Global").performScrollTo().performClick()
+        compose.onNodeWithText("Solo apps elegidas").assertDoesNotExist()
+        compose.onNodeWithText("Volver").performClick()
+        compose.onNodeWithText("Global ▾", substring = true).assertIsDisplayed()
+        assertEquals(setOf("example.player"), MediaEqOptions.savedApps(prefs).packages)
     }
 }

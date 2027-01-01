@@ -997,6 +997,7 @@ import com.wasimaster.wmkeyboard.core.script.SpacedPunctuation
 import com.wasimaster.wmkeyboard.core.script.VERBATIM_DIGITS
 import com.wasimaster.wmkeyboard.core.script.mapDigits
 import com.wasimaster.wmkeyboard.core.script.resolveNumeralDigits
+import com.wasimaster.wmkeyboard.core.script.WordParts
 import com.wasimaster.wmkeyboard.core.layout.composerType
 import com.wasimaster.wmkeyboard.core.layout.language
 import com.wasimaster.wmkeyboard.core.layout.layoutAfterFancy
@@ -46960,6 +46961,7 @@ open class WMKeyboardService : InputMethodService() {
                 voiceTriggersExpanded(romanizedVoiceText(text)),
                 sentenceStart = draft.sentenceStart,
                 everyWord = voiceCapsEveryWord(),
+                wordParts = voiceCapsWordParts(),
             ),
         )
         if (rewritten != old) {
@@ -47585,7 +47587,7 @@ open class WMKeyboardService : InputMethodService() {
         if (!ic.getSelectedText(0).isNullOrEmpty()) return null
         val replacement = VoiceTidy.land(
             old,
-            VoiceCasing.apply(tidied, sentenceStart = landed.sentenceStart, everyWord = voiceCapsEveryWord()),
+            VoiceCasing.apply(tidied, sentenceStart = landed.sentenceStart, everyWord = voiceCapsEveryWord(), wordParts = voiceCapsWordParts()),
         )
         ic.beginBatchEdit()
         ic.deleteSurroundingText(old.length, 0)
@@ -47607,7 +47609,13 @@ open class WMKeyboardService : InputMethodService() {
      * recognizer left it off, which plain voice typing does not ask for.
      */
     private fun casedVoiceText(text: String, raise: Boolean): String =
-        VoiceCasing.apply(text, sentenceStart = voiceSentenceStart, raise = raise, everyWord = raise && voiceCapsEveryWord())
+        VoiceCasing.apply(
+            text,
+            sentenceStart = voiceSentenceStart,
+            raise = raise,
+            everyWord = raise && voiceCapsEveryWord(),
+            wordParts = voiceCapsWordParts(),
+        )
 
     /**
      * Whether dictation opens every word with a capital (#1534): Capitalize
@@ -47622,6 +47630,9 @@ open class WMKeyboardService : InputMethodService() {
         if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
         return capsModeFlags(inputType) and InputType.TYPE_TEXT_FLAG_CAP_WORDS != 0
     }
+
+    private fun voiceCapsWordParts() = _uiState.value.settings.autoText.capitalizeWordParts &&
+        currentInputEditorInfo?.inputType?.let(::mayCapitalizeUnasked) == true
 
     /**
      * [text] with the space [AutoTextSettings.spaceAfterPunctuation] types
@@ -55824,6 +55835,7 @@ open class WMKeyboardService : InputMethodService() {
         onPluginTool = ::onPluginToolTap,
         onPluginSettings = { id -> openRoute("plugin/$id") },
         onSecondRowChange = ::onSecondToolbarToolsChange,
+        onStripButtonsChange = ::onStripButtonsChange,
         onToolboxSettings = { openRoute("appearance/toolbox") },
         // The grid's "+" (#1475): the page that puts left-out tools back.
         onArrange = { openRoute("appearance/toolbox/arrange") },
@@ -71144,6 +71156,12 @@ open class WMKeyboardService : InputMethodService() {
         serviceScope.launch { settingsRepository.setSecondToolbarTools(tools) }
     }
 
+    /** The buttons beside the suggestions after a drag on their row in the toolbox. */
+    fun onStripButtonsChange(buttons: com.wasimaster.wmkeyboard.core.settings.StripButtons) {
+        vibrate()
+        serviceScope.launch { settingsRepository.setStripButtons(buttons) }
+    }
+
     fun onToolboxOrderChange(order: List<com.wasimaster.wmkeyboard.core.settings.ToolKey>) {
         vibrate()
         val mode = toolOrderOwner()
@@ -73644,7 +73662,7 @@ open class WMKeyboardService : InputMethodService() {
         val end = expectedSelEnd
         val shift = _uiState.value.shiftState
         shiftCapsJob = serviceScope.launch {
-            val caps = withContext(Dispatchers.IO) { ic.getCursorCapsMode(asked) }
+            val caps = withContext(Dispatchers.IO) { capsAtCaret(ic, asked) }
             if (expectedSelStart == start && expectedSelEnd == end && _uiState.value.shiftState == shift) {
                 refreshShiftForContext(knownCaps = caps, caretMoved = caretMoved)
             }
@@ -73697,7 +73715,7 @@ open class WMKeyboardService : InputMethodService() {
             return ShiftState.CAPS_LOCK
         }
         val ic = currentInputConnection
-        val caps = knownCaps ?: ic?.getCursorCapsMode(asked) ?: (info.initialCapsMode and asked)
+        val caps = knownCaps ?: ic?.let { capsAtCaret(it, asked) } ?: (info.initialCapsMode and asked)
         if (caps == 0) return ShiftState.OFF
         // A sentence capital only, and the mark that earned it ended a quotation
         // or a bracket inside the sentence: `An "exclamation!" is` goes on in
@@ -73709,6 +73727,21 @@ open class WMKeyboardService : InputMethodService() {
             if (before != null && sentenceEndInsidePair(before)) return ShiftState.OFF
         }
         return ShiftState.ON
+    }
+
+    /**
+     * The field's caps mode at the caret, with the capital it never asks for:
+     * the one after the hyphen of "well-known" and the like (#1621), which
+     * costs a second read and so waits for "Capitalize the parts of a word".
+     */
+    private fun capsAtCaret(ic: InputConnection, asked: Int): Int {
+        val caps = ic.getCursorCapsMode(asked)
+        val autoText = _uiState.value.settings.autoText
+        val parts = autoText.capitalizeWords && autoText.capitalizeWordParts &&
+            asked and InputType.TYPE_TEXT_FLAG_CAP_WORDS != 0
+        if (caps != 0 || !parts || !mayCapitalizeUnasked(asked)) return caps
+        val before = ic.getTextBeforeCursor(2, 0) ?: return 0
+        return if (WordParts.opensPart(before)) InputType.TYPE_TEXT_FLAG_CAP_WORDS else 0
     }
 
     private fun shouldAutoCapitalize(): Boolean = autoCapitalizeShift() != ShiftState.OFF

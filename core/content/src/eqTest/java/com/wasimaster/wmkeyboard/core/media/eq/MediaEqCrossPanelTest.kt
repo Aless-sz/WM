@@ -9,12 +9,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -113,6 +115,7 @@ class MediaEqCrossPanelTest {
 
         show(Panel.KEYBOARD)
         compose.onNodeWithText("500 Hz").assertExists()
+        tap("Presets ▾")
         tap("Graves")
         compose.runOnIdle { assertEquals(changed, MediaEqState.bands.value) }
         show(Panel.MEDIA)
@@ -160,17 +163,21 @@ class MediaEqCrossPanelTest {
         tap("Solo apps elegidas")
         tap("Detección con Shizuku")
         compose.onNodeWithText("En Privacidad", substring = true).assertExists()
-        tap("Volver")
+        compose.onNodeWithText("Volver").assertIsDisplayed().performClick()
         compose.onNodeWithText("Sesión ▾").assertExists()
+        tap("Presets ▾")
         tap("Graves")
+        tap("Presets ▾")
         tap("Actualizar")
         tap("Volver")
         assertEquals(MediaEqProfile.flat, store.snapshot.value.selected?.bands)
+        tap("Presets ▾")
         tap("Guardar preset")
         tap("Actualizar «Zvx»")
         tap("Reemplazar")
         val saved = store.snapshot.value.presets.single()
         assertEquals(MediaEqProfile.preset(MediaEqPreset.BASS), saved.bands)
+        tap("Presets ▾")
         tap("Adaptar bandas")
         tap("10")
         tap("Volver")
@@ -204,5 +211,56 @@ class MediaEqCrossPanelTest {
         assertEquals(false, draft.confirm(store, first))
         MediaEqOptions.compare(context, true)
         assertEquals("B", store.snapshot.value.selectedName)
+    }
+
+    @Test fun removePresetsFromBothPanelsKeepsCurrentCurveAndRejectsStaleConfirmation() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = context.getSharedPreferences("wm_media_eq", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val store = NamedEqPresets.open(context).also { it.load("Mi sonido") }
+        check(store.saveNew("Casa", MediaEqProfile.flat))
+        check(store.saveNew("Viaje", MediaEqProfile.preset(MediaEqPreset.BASS)))
+        val live = MediaEqProfile.preset(MediaEqPreset.SOFT)
+        MediaEqState.update(context, live)
+        val keyboard = mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme {
+                if (keyboard.value) Box(Modifier.size(285.dp, 210.dp)) {
+                    MediaEqKeyboard(Color.Blue, Color.Black, Color.White, false, false)
+                } else Box(Modifier.verticalScroll(rememberScrollState())) {
+                    MediaEqControls(Color.Blue, Color.Black, advanced = true)
+                }
+            }
+        }
+        fun tap(label: String) = compose.onNodeWithText(label).performScrollTo().performClick()
+        fun remove(name: String) = compose.onNodeWithContentDescription("Eliminar $name").performScrollTo().performClick()
+        compose.onNodeWithText("Graves").assertDoesNotExist()
+        compose.onNodeWithText("Guardar preset").assertDoesNotExist()
+        tap("Presets ▾")
+        remove("Casa")
+        tap("Cancelar")
+        assertEquals(2, store.snapshot.value.presets.size)
+        remove("Casa")
+        compose.runOnIdle { check(store.replaceConfirmed(store.snapshot.value.presets.first(), live)) }
+        tap("Eliminar")
+        compose.onNodeWithText("El preset cambió. Vuelve a intentarlo.").assertExists()
+        assertEquals(2, store.snapshot.value.presets.size)
+        remove("Viaje")
+        tap("Eliminar")
+        assertEquals("Casa", store.snapshot.value.selectedName)
+        assertEquals(live, MediaEqState.bands.value)
+        compose.runOnIdle { keyboard.value = false }
+        tap("Elegir o eliminar preset")
+        remove("Casa")
+        compose.onNodeWithText("Cancelar").performClick()
+        remove("Casa")
+        compose.onNodeWithText("Eliminar").performClick()
+        compose.runOnIdle {
+            assertEquals(NamedEqPresetsSnapshot(), NamedEqPresets(prefs).also { it.load("Mi sonido") }.snapshot.value)
+            assertEquals(live, MediaEqState.bands.value)
+            keyboard.value = true
+        }
+        tap("Presets ▾")
+        compose.onNodeWithText("♪ Casa").assertDoesNotExist()
     }
 }

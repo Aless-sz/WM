@@ -880,6 +880,7 @@ internal fun TypingWritingSettings(
     val smartPunctuationOn = settings.watch { it.autoText.smartPunctuation }
     val recaseOn = settings.watch { it.textEditing.recapitalizeSelectionWithShift }
     val capitalizeOn = settings.watch { it.autoText.capitalize }
+    val wordsOn = settings.watch { it.autoText.capitalizeWords }
     val spaceAfterPickOn = settings.watch { it.suggestionStrip.autoSpaceAfterSuggestion }
     val spaceAfterGlideOn = settings.watch { it.gesture.autoSpaceAfterGlide }
     SettingsGroup(stringResource(R.string.typing_group_capitals_title)) {
@@ -896,10 +897,19 @@ internal fun TypingWritingSettings(
             ToggleSetting(
                 R.string.typing_auto_capitalize_words_title,
                 stringResource(R.string.typing_auto_capitalize_words_subtitle),
-                settings.watch { it.autoText.capitalizeWords },
+                wordsOn,
                 info = stringResource(R.string.typing_auto_capitalize_words_info),
                 default = SettingsDefaults.autoText.capitalizeWords,
             ) { scope.launch { repository.setAutoCapitalizeWords(it) } }
+        }
+        item(visible = capitalizeOn && wordsOn, level = SettingLevel.STANDARD) {
+            ToggleSetting(
+                R.string.typing_auto_capitalize_word_parts_title,
+                stringResource(R.string.typing_auto_capitalize_word_parts_subtitle),
+                settings.watch { it.autoText.capitalizeWordParts },
+                info = stringResource(R.string.typing_auto_capitalize_word_parts_info),
+                default = SettingsDefaults.autoText.capitalizeWordParts,
+            ) { scope.launch { repository.setAutoCapitalizeWordParts(it) } }
         }
         // Capitals where the app never asked for any (#1341).
         item(visible = capitalizeOn, level = SettingLevel.STANDARD) {

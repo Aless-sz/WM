@@ -2,7 +2,10 @@ package com.wasimaster.wmkeyboard.app.resources
 
 import android.app.Application
 import android.content.Context
+import android.os.Looper
 import android.view.MotionEvent
+import java.util.concurrent.TimeUnit
+import org.robolectric.Shadows.shadowOf
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -189,5 +192,78 @@ class MonitorSessionTest {
         touch(MotionEvent.ACTION_DOWN)
         touch(MotionEvent.ACTION_UP)
         assertEquals(1, taps)
+    }
+
+    @Test fun delayedKeyguardDismissalRestoresBothBubblesWithoutChangingTheirPositions() {
+        session.save(context, ram, start, true)
+        session.save(context, cpu, start.copy(x = 1f, y = .85f), true)
+        val before = session.shown.value
+        var ready = false
+        var windows = before
+        val gate = MonitorWakeGate({ ready }) { windows = if (it) session.shown.value else emptyMap() }
+        val clock = shadowOf(Looper.getMainLooper())
+        repeat(3) {
+            ready = false
+            gate.sleep()
+            assertTrue(windows.isEmpty())
+            gate.wake()
+            gate.wake()
+            clock.idleFor(350, TimeUnit.MILLISECONDS)
+            assertTrue(windows.isEmpty())
+            ready = true
+            clock.idleFor(400, TimeUnit.MILLISECONDS)
+            assertEquals(before, windows)
+            assertEquals(before, session.active.value)
+        }
+        gate.sleep()
+    }
+
+    @Test fun lockingAgainCancelsRetriesAndLongLocksDoNotPollForever() {
+        var checks = 0
+        var shown = true
+        val gate = MonitorWakeGate({ checks++; false }) { shown = it }
+        val clock = shadowOf(Looper.getMainLooper())
+        gate.wake()
+        gate.sleep()
+        clock.idleFor(10, TimeUnit.SECONDS)
+        assertEquals(1, checks)
+        assertFalse(shown)
+        gate.wake()
+        clock.idleFor(10, TimeUnit.SECONDS)
+        assertEquals(8, checks)
+        clock.idleFor(60, TimeUnit.SECONDS)
+        assertEquals(8, checks)
+        assertFalse(shown)
+    }
+
+    @Test fun overnightLockDoesNotPollOrRestoreDisabledIndicators() {
+        session.save(context, ram, start, true)
+        session.save(context, cpu, start.copy(x = 1f), true)
+        session.save(context, cpu, start.copy(x = 1f), false)
+        val expected = mapOf(ram to start)
+        var checks = 0
+        var ready = true
+        var windows = expected
+        val gate = MonitorWakeGate({ checks++; ready }) { windows = if (it) session.shown.value else emptyMap() }
+        val clock = shadowOf(Looper.getMainLooper())
+        gate.sleep()
+        ready = false
+        clock.idleFor(8, TimeUnit.HOURS)
+        assertEquals(0, checks)
+        assertTrue(windows.isEmpty())
+        gate.wake() // Screen on with keyguard still present.
+        clock.idleFor(1, TimeUnit.MINUTES)
+        assertEquals(7, checks)
+        assertTrue(windows.isEmpty())
+        gate.wake() // USER_PRESENT arrives before the animation finishes.
+        clock.idleFor(2, TimeUnit.SECONDS)
+        assertTrue(windows.isEmpty())
+        ready = true
+        clock.idleFor(2, TimeUnit.SECONDS)
+        assertEquals(expected, windows)
+        gate.sleep()
+        session.stopAll()
+        gate.wake()
+        assertTrue(windows.isEmpty())
     }
 }

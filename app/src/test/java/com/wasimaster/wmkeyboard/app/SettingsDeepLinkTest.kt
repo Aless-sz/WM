@@ -293,6 +293,18 @@ class SettingsDeepLinkTest {
     }
 
     @Test
+    fun pulso568SearchTargets() {
+        for ((path, id) in listOf(
+            "typing/writing" to "typing_auto_capitalize_word_parts_title",
+            "appearance/toolbar" to "appearance_strip_buttons_drag_title",
+            "appearance/toolbox" to "appearance_toolbox_add_cell_title",
+        )) {
+            val row = SettingsDeepLink.resolve(SettingsDeepLink.Target(path, id)) { index }
+            assertEquals("$path#$id", row?.key)
+        }
+    }
+
+    @Test
     fun `the recovered clipboard and suggestion access rows are searchable on their actual screens`() {
         val clipboard = SettingsDeepLink.resolve(
             SettingsDeepLink.Target("clipboard/chips", "clipboard_entity_icons_keep_chips_title"),

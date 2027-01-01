@@ -84,6 +84,15 @@ internal class NamedEqPresets(private val prefs: SharedPreferences) {
         true
     }
 
+    // Re-read under the same lock as imports and updates. Never apply a different curve on deletion.
+    fun deleteConfirmed(expected: NamedEqPreset): Boolean = synchronized(WRITE_LOCK) {
+        if (!loaded) return@synchronized false
+        val current = readCurrent()
+        if (expected !in current.presets) return@synchronized false
+        write(current.presets - expected, current.selectedName?.takeUnless { it == expected.name })
+        true
+    }
+
     fun select(name: String?): NamedEqPreset? = synchronized(WRITE_LOCK) {
         if (!loaded) return@synchronized null
         val current = readCurrent()

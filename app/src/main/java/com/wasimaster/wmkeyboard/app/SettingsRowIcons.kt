@@ -621,6 +621,7 @@ internal object SettingsRowIcons {
         put(R.string.appearance_toolbox_search_at_end_title) { Icons.Outlined.AlignHorizontalRight }
         put(R.string.appearance_toolbox_sort_title) { Icons.AutoMirrored.Outlined.Sort }
         put(R.string.appearance_toolbox_search_sort_title) { Icons.AutoMirrored.Outlined.Sort }
+        put(R.string.appearance_toolbox_add_cell_title) { Icons.Outlined.Add }
         put(R.string.appearance_toolbox_hold_title) { Icons.Outlined.TouchApp }
         put(R.string.appearance_suggestion_text_size_title) { Icons.Outlined.FormatSize }
         put(R.string.appearance_long_words_title) { Icons.Outlined.TextFields }
@@ -768,6 +769,7 @@ internal object SettingsRowIcons {
         put(R.string.appearance_strip_buttons_show_title) { Icons.Outlined.SwapHoriz }
         put(R.string.appearance_strip_buttons_add_title) { Icons.Outlined.SwapHoriz }
         put(R.string.langemoji_strip_toolbox_title) { Icons.Outlined.Apps }
+        put(R.string.appearance_strip_buttons_drag_title) { Icons.Outlined.TouchApp }
         put(R.string.langemoji_strip_own_size_title) { Icons.Outlined.PhotoSizeSelectSmall }
         put(R.string.langemoji_strip_tool_width_title) { Icons.Outlined.Straighten }
         put(R.string.langemoji_strip_icon_size_title) { Icons.Outlined.PhotoSizeSelectSmall }
@@ -3076,6 +3078,8 @@ internal object SettingsRowIcons {
         put(R.string.tooldetail_wmcalendar_images_title) { Icons.Outlined.Image }
         put(R.string.tooldetail_wmnotes_share_title) { Icons.Outlined.Share }
         put(R.string.tooldetail_wmtranslate_share_title) { Icons.Outlined.Share }
+
+        put(R.string.typing_auto_capitalize_word_parts_title) { Icons.Outlined.KeyboardCapslock }
 
         // ---- Voice typing ----
         put(R.string.voice_asr4all_tier_title) { Icons.Outlined.Tune }

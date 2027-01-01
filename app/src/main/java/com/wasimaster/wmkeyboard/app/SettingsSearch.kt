@@ -505,6 +505,7 @@ private fun SearchStrings.typingWritingRows(): List<SettingsSearchEntry> {
     return listOf(
         row(R.string.typing_auto_capitalize_title, R.string.typing_auto_capitalize_subtitle, weight = EntryWeight.PRIMARY),
         row(R.string.typing_auto_capitalize_words_title, R.string.typing_auto_capitalize_words_subtitle),
+        row(R.string.typing_auto_capitalize_word_parts_title, R.string.typing_auto_capitalize_word_parts_subtitle),
         row(R.string.typing_auto_capitalize_any_field_title, R.string.typing_auto_capitalize_any_field_subtitle),
         row(R.string.typing_capitals_apps_title, R.string.typing_capitals_apps_add),
         row(R.string.typing_shift_recase_title, R.string.typing_shift_recase_subtitle),
@@ -1298,6 +1299,7 @@ private fun SearchStrings.appearanceToolbarRows(): List<SettingsSearchEntry> {
         row(R.string.appearance_strip_buttons_show_title, R.string.appearance_strip_buttons_show_subtitle),
         row(R.string.appearance_strip_buttons_add_title, R.string.appearance_strip_buttons_add_subtitle),
         row(R.string.langemoji_strip_toolbox_title, R.string.appearance_strip_buttons_toolbox_subtitle),
+        row(R.string.appearance_strip_buttons_drag_title, R.string.appearance_strip_buttons_drag_subtitle),
         row(R.string.langemoji_strip_own_size_title, R.string.langemoji_strip_own_size_subtitle),
         row(R.string.langemoji_strip_tool_width_title, R.string.langemoji_strip_tool_width_subtitle),
         row(R.string.langemoji_strip_icon_size_title, R.string.langemoji_strip_icon_size_subtitle),
@@ -1326,6 +1328,7 @@ private fun SearchStrings.appearanceToolboxRows(): List<SettingsSearchEntry> {
         row(R.string.appearance_toolbox_search_button_title, R.string.appearance_toolbox_search_button_subtitle),
         row(R.string.appearance_toolbox_search_at_end_title, R.string.appearance_toolbox_search_at_end_subtitle),
         row(R.string.appearance_toolbox_search_sort_title, R.string.appearance_toolbox_search_sort_subtitle),
+        row(R.string.appearance_toolbox_add_cell_title, R.string.appearance_toolbox_add_cell_subtitle),
         row(R.string.appearance_toolbox_hold_title, R.string.appearance_toolbox_hold_subtitle),
         row(R.string.appearance_toolbox_reset_title, R.string.appearance_toolbox_reset_subtitle),
     )

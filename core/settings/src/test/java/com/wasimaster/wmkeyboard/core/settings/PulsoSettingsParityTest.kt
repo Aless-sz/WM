@@ -36,4 +36,21 @@ class PulsoSettingsParityTest {
             assertEquals(detect && (!icons || chips), s.showsEntityChips())
         }
     }
+
+    @Test fun optionalControlsPreservePriorDefaultsAndBothExplicitValues() {
+        assertTrue(SettingsDefaults.toolbox.addCell)
+        assertFalse(SettingsDefaults.toolbox.stripButtonsRow)
+        assertFalse(SettingsDefaults.autoText.capitalizeWordParts)
+        val keys = listOf("toolbox_add_cell", "toolbox_strip_row", "auto_capitalize_word_parts")
+            .map { booleanPreferencesKey(it) }
+        for (on in listOf(false, true)) {
+            val prefs = mutablePreferencesOf()
+            keys.forEach { prefs[it] = on }
+            val (entries, skipped) = SettingsBackup.decodeSettings(SettingsBackup.encodeSettings(prefs, includeSecrets = false))
+            assertEquals(0, skipped)
+            val restored = mutablePreferencesOf()
+            entries.forEach { restored.put(it) }
+            keys.forEach { assertEquals(on, restored[it]) }
+        }
+    }
 }
