@@ -59,11 +59,14 @@ jobs:
       - name: Check floating tool registration and settings parity
         run: |
           ./gradlew --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs=-Xmx4600m -Pkotlin.compiler.execution.strategy=in-process :core:settings:testDebugUnitTest -x :core:language:buildHostEngine -Pwmkb.skipBenchmarks=true --tests 'com.wasimaster.wmkeyboard.core.settings.FloatingButtonModelTest' --tests 'com.wasimaster.wmkeyboard.core.settings.PulsoSettingsParityTest' --tests 'com.wasimaster.wmkeyboard.core.settings.StripButtonsTest' :core:language:testDebugUnitTest --tests 'com.wasimaster.wmkeyboard.core.script.WordPartsTest'
+      - name: Check Apps navigation and the RAM summary filter
+        run: |
+          ./gradlew --no-configuration-cache --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5400m -Pkotlin.compiler.execution.strategy=in-process -Pwmkb.skipBenchmarks=true -x :core:language:buildHostEngine -x :core:plugins:buildHostPython :core:shell:testDebugUnitTest --tests '*RamSummaryTest' :feature:ime:testDebugUnitTest --tests '*ToolboxNavigationTest'
       - name: Verify settings and language tests
         run: |
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as E
-          for module, expected in [('settings', {'FloatingButtonModelTest','PulsoSettingsParityTest','StripButtonsTest'}), ('language', {'WordPartsTest'})]:
+          for module, expected in [('settings', {'FloatingButtonModelTest','PulsoSettingsParityTest','StripButtonsTest'}), ('language', {'WordPartsTest'}), ('shell', {'RamSummaryTest'})]:
               path = pathlib.Path('core', module, 'build/test-results/testDebugUnitTest')
               suites = [E.parse(f).getroot() for f in path.glob('TEST-*.xml')]
               assert expected <= {s.get('name').split('.')[-1] for s in suites}
@@ -175,7 +178,7 @@ jobs:
               print('## Pulso ARM64 · verificación de código', file=report)
               print('Commit', os.environ['GITHUB_SHA'], file=report)
               for module, task in [('core/content','testDebugUnitTest'), ('core/settings','testDebugUnitTest'),
-                                   ('core/language','testDebugUnitTest'), ('app','testIntlDebugUnitTest')]:
+                                   ('core/language','testDebugUnitTest'), ('core/shell','testDebugUnitTest'), ('feature/ime','testDebugUnitTest'), ('app','testIntlDebugUnitTest')]:
                   reports = (root(module)/'build/test-results'/task).glob('TEST-*.xml')
                   count = sum(int(ET.parse(f).getroot().get('tests')) for f in reports)
                   assert count > 0, module

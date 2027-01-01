@@ -21,7 +21,7 @@ internal class NativeEqEffect(id: Int, count: Int) : EqEffect {
         setGain = { effect.setInputGainAllChannelsTo(it) },
         setBand = { index, band ->
             effect.setPreEqBandAllChannelsTo(index,
-                DynamicsProcessing.EqBand(true, band.hz.toFloat(), band.db.toFloat()))
+                DynamicsProcessing.EqBand(true, band.hz.toFloat(), band.db))
         },
     )
     private var enabled = false

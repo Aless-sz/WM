@@ -3,6 +3,7 @@ package com.wasimaster.wmkeyboard.core.media.eq
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -80,7 +81,6 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
     val bands by MediaEqState.bands.collectAsState()
     val status by MediaEqState.status.collectAsState()
     val playing by MediaEqState.playing.collectAsState()
-    val limits by MediaEqOptions.limits.collectAsState()
     val inB by MediaEqOptions.inB.collectAsState()
     val library = remember(context) { NamedEqPresets.open(context) }
     val legacyName = stringResource(R.string.wm_eq_mine)
@@ -116,7 +116,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                 val current = MediaEqState.bands.value
                 if (edit.original != null && edit.original !in current) return@commit
                 if (band != null && MediaEqProfile.validate(
-                        band.hz.toString(), band.db.toString(), current, edit.original?.hz, MediaEqOptions.limits.value,
+                        band.hz.toString(), band.db.toString(), current, edit.original?.hz, MediaEqOptions.limits.value.forManualEdit(),
                     ) != null
                 ) return@commit
                 if (edit.original != null && band != null) selectedHz = band.hz
@@ -178,7 +178,7 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                     }
                     if (staleUpdate) Text(stringResource(R.string.wm_eq_stale), color = ink)
                     PresetAccordion(expanded, motion) {
-                        PresetMenu(library, source, limits.maxBands, accent, ink, surface) {
+                        PresetMenu(library, source, MediaEqLimits.bandChoices.last(), accent, ink, surface) {
                             expanded = false
                             editor = it
                         }
@@ -186,10 +186,10 @@ fun MediaEqKeyboard(accent: Color, ink: Color, surface: Color, motion: Boolean, 
                     Column(Modifier.fillMaxWidth().height(panelHeight - 40.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         if (graph) {
-                            BandGraph(bands, accent, ink, surface, selectedHz, { selectedHz = it }, ::update) {
+                            BandGraph(bands, accent, ink, surface, selectedHz, { selectedHz = it }, ::update, motion) {
                                 editor = Editor(it)
                             }
-                        } else VerticalBands(bands, width, accent, ink) { editor = Editor(it) }
+                        } else VerticalBands(bands, width, accent, ink, motion) { editor = Editor(it) }
                     }
                 }
             }
@@ -228,6 +228,17 @@ private fun PresetMenu(
             if (stale) Text(stringResource(R.string.wm_eq_stale), color = ink)
             Text(stringResource(R.string.wm_eq_preset_usage, snapshot.presets.size, NamedEqPresets.MAX_PRESETS),
                 color = ink, fontSize = 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.wm_eq_bands), Modifier.weight(1f), color = ink, fontSize = 13.sp)
+                PadKey("−", accent, surface, enabled = draft.curve.size > 3, compact = true) {
+                    if (draft.current(library)) MediaEqState.resize(context, draft.curve.size - 1)
+                }
+                Text(draft.curve.size.toString(), color = ink, fontSize = 14.sp)
+                PadKey("+", accent, surface, enabled = draft.curve.size < maxBands, compact = true) {
+                    if (draft.current(library)) MediaEqState.resize(context, draft.curve.size + 1)
+                }
+            }
             for (entry in snapshot.presets) {
                 PresetListRow(entry, "♪ " + entry.name,
                     if (entry == snapshot.selected) accent else ink, accent,
@@ -299,21 +310,22 @@ internal fun PresetListRow(
 
 @Composable
 internal fun ColumnScope.VerticalBands(
-    bands: List<MediaEqBand>, width: Dp, accent: Color, ink: Color, edit: (MediaEqBand) -> Unit,
+    bands: List<MediaEqBand>, width: Dp, accent: Color, ink: Color, motion: Boolean, edit: (MediaEqBand) -> Unit,
 ) {
     val limits by MediaEqOptions.limits.collectAsState()
     val maxDb = limits.maxDb
+    val cellWidth = if (motion) animateDpAsState(width, tween(165), label = "eqWidth").value else width
     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-        for (band in bands) {
+        for (band in bands) androidx.compose.runtime.key(band.hz) {
             val hz = "${band.hz} Hz"
-            Column(Modifier.width(width).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(cellWidth).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.wm_eq_db, band.db),
                     color = if (band.db == 0f) ink else accent, fontSize = 13.sp, lineHeight = 17.sp)
                 // Give the slider real vertical bounds, including touch and accessibility.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     val gesture = rememberEqGainGesture(band)
                     Slider(
-                        value = band.db.toFloat(),
+                        value = displayedGain(band, gesture, motion),
                         onValueChange = gesture::preview,
                         onValueChangeFinished = gesture::finish,
                         steps = 0,
@@ -364,7 +376,7 @@ private fun BandPad(
     val db = manualDb ?: bands.gainAt(hz.toIntOrNull())
     val changedElsewhere = original != null && original !in bands
     val limits by MediaEqOptions.limits.collectAsState()
-    val error = MediaEqProfile.validate(hz, db.toString(), bands, original?.hz, limits)
+    val error = MediaEqProfile.validate(hz, db.toString(), bands, original?.hz, limits.forManualEdit())
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

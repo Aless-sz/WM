@@ -54,7 +54,7 @@ private data class GraphMove(
 internal fun ColumnScope.BandGraph(
     bands: List<MediaEqBand>, accent: Color, ink: Color, surface: Color,
     selected: Int, select: (Int) -> Unit,
-    update: (List<MediaEqBand>) -> Unit, edit: (MediaEqBand) -> Unit,
+    update: (List<MediaEqBand>) -> Unit, motion: Boolean, edit: (MediaEqBand) -> Unit,
 ) {
     val context = LocalContext.current
     val active = bands.firstOrNull { it.hz == selected } ?: bands.first { it.quick }
@@ -67,6 +67,15 @@ internal fun ColumnScope.BandGraph(
     val xs = remember(bands.size) { FloatArray(bands.size) }
     var undo by remember { mutableStateOf<GraphMove?>(null) }
     var dragging by remember { mutableStateOf(false) }
+    // Read the animated value only while drawing. Pointer input and audio always
+    // see the real curve. Discard animations as soon as a gesture starts.
+    val levels = if (!motion || dragging) null else bands.map { band ->
+        androidx.compose.runtime.key(band.hz) {
+            androidx.compose.animation.core.animateFloatAsState(
+                band.db, androidx.compose.animation.core.tween(145), label = "eqCurve",
+            )
+        }
+    }
     fun gain(db: Float) {
         if (MediaEqState.bands.value != bands) return
         val next = bands.map { if (it == active) it.copy(db = db.tenth(maxDb)) else it }
@@ -169,30 +178,29 @@ internal fun ColumnScope.BandGraph(
         if (w <= 0 || h <= 0) return@Canvas
         for (i in bands.indices) xs[i] = m + w * MediaEqProfile.position(bands[i].hz)
         fun y(db: Float) = m + h * (maxDb - db) / (2f * maxDb)
+        fun level(i: Int) = levels?.get(i)?.value ?: bands[i].db
         val selectedIndex = bands.indexOf(active)
-        val center = Offset(xs[selectedIndex], y(active.db))
+        val center = Offset(xs[selectedIndex], y(level(selectedIndex)))
         if (h > 55.dp.toPx()) {
             val style = TextStyle(color = ink.copy(alpha = .68f), fontSize = 10.sp)
             for ((title, db) in ticks) {
-                if (bands.indices.any { xs[it] < m + 12.dp.toPx() && abs(y(bands[it].db) - y(db.toFloat())) < 12.dp.toPx() }) continue
+                if (bands.indices.any { xs[it] < m + 12.dp.toPx() && abs(y(level(it)) - y(db.toFloat())) < 12.dp.toPx() }) continue
                 val label = labels.measure(title, style)
                 drawText(label, topLeft = Offset(0f, y(db.toFloat()) - label.size.height / 2f))
             }
         }
         curve.apply {
             reset()
-            moveTo(m, y(bands.first().db))
+            moveTo(m, y(level(0)))
             // Rounded links stay between their endpoints. This is the editable
             // profile, not a measured response or a calculated Q curve.
-            lineTo(xs.first(), y(bands.first().db))
+            lineTo(xs.first(), y(level(0)))
             for (index in 1 until bands.size) {
-                val left = bands[index - 1]
-                val right = bands[index]
                 val dx = (xs[index] - xs[index - 1]) * .38f
-                cubicTo(xs[index - 1] + dx, y(left.db), xs[index] - dx, y(right.db),
-                    xs[index], y(right.db))
+                cubicTo(xs[index - 1] + dx, y(level(index - 1)), xs[index] - dx, y(level(index)),
+                    xs[index], y(level(index)))
             }
-            lineTo(m + w, y(bands.last().db))
+            lineTo(m + w, y(level(bands.lastIndex)))
         }
         drawPath(curve, accent, style = Stroke(width = 2.5.dp.toPx(), join = StrokeJoin.Round))
         curve.lineTo(m + w, m + h)
@@ -201,7 +209,7 @@ internal fun ColumnScope.BandGraph(
         drawPath(curve, fill)
         for (i in bands.indices) {
             if (i == selectedIndex) continue
-            val at = Offset(xs[i], y(bands[i].db))
+            val at = Offset(xs[i], y(level(i)))
             drawCircle(accent, 6.dp.toPx(), at)
             drawCircle(surface, 3.dp.toPx(), at)
         }

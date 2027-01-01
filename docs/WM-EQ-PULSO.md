@@ -586,3 +586,7 @@ Aless informó que tras unas dos horas bloqueado tuvo que desactivar y reactivar
 ### 570 · Punto de recuperación en QA · 1 ene 2027
 
 Aless autorizó implementar los acuerdos. Integrados el acordeón y el lápiz de presets, confirmación de reemplazo, decimales en la curva, adaptación 3–20 con referencia de sesión, navegación al menú de origen y ajustes rápidos con avisos de temperatura. Se añaden fuentes GPU con identificación explícita y lectura más tolerante del resumen de RAM. Continúa la validación. La primera ejecución local de las 12 suites EQ registró 95 pruebas correctas. Aún sin APK verificada. Probar en el REDMAGIC el desbloqueo tras dos horas, tanto con el candado de Recientes como sin él. No asumir que Android relanzará un servicio detenido por el fabricante.
+
+### 570 · Segunda integración
+
+Se añade control directo de cantidad en el acordeón y en Configuración, sin impedir altas manuales al alcanzar el límite antiguo. Separa la interpolación visual de la ganancia aplicada. El código de navegación real compilado superó las cinco pruebas JUnit. Dos pruebas del filtro de RAM compiladas con Gradle y ejecutadas con JUnit pasaron en Linux. No se dispuso de todas las dependencias del entorno de pruebas de IME sin conexión, por lo que se incluyen ambas tareas completas en Actions. Se incorpora un caso del actualizador 569 → 570. Verificar esta revisión antes de entregar.

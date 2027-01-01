@@ -91,3 +91,7 @@ Los identificadores incluyen subtítulos. Las cifras no cuentan funcionalidades 
 ### Pendientes
 
 Quedan las familias del inventario anterior salvo los cambios expresos de 567 y 568. En particular, no se ha portado el sistema general de animaciones, la opción de mantener Mayús tras enviar, la gestión de herramientas dentro de la app ni la separación del botón flotante de otras ventanas. Los archivos de sonido importados siguen sin formar parte de la copia JSON. La siguiente integración debe conservar los cambios propios de EQ, las restricciones de campos privados y los ajustes existentes, y medir el comportamiento en hardware antes de afirmar paridad.
+
+## Revisión 570 · 1 de enero de 2027
+
+En la QA de Pulso siguen pasando las 37 pruebas seleccionadas de Ajustes (registro, herramientas flotantes y preferencias) y las tres de partes de palabras. Atrás conserva el origen de Apps, carpeta y desplazamiento. Abrir un acceso directo sigue permitiendo volver a las teclas. No se cambió la reacción al tocar el campo de texto. Las animaciones de EQ son locales. Siguen pendientes los componentes generales de WM-ES enumerados en la revisión anterior.

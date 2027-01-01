@@ -225,7 +225,7 @@ class MediaEqAdvancedTest {
 
     @Test fun curveComparisonPreservesBothSidesAndRaisesNecessaryLimits() {
         val original = MediaEqProfile.flat
-        val wide = List(20) { MediaEqBand(10000 + it, -20, quick = it < 3) }
+        val wide = List(20) { MediaEqBand(10000 + it, if (it == 0) -20f else -19.7f, quick = it < 3) }
         MediaEqOptions.compare(context, true)
         assertEquals(original, MediaEqState.bands.value)
         MediaEqState.update(context, wide)
@@ -242,7 +242,7 @@ class MediaEqAdvancedTest {
 
     @Test fun exportAndImportRejectMalformedAndConflictingFilesAtomically() {
         val store = NamedEqPresets.open(context).also { it.load("Mi sonido") }
-        val twenty = List(20) { MediaEqBand(10000 + it, -20, quick = it < 3) }
+        val twenty = List(20) { MediaEqBand(10000 + it, if (it == 0) -20f else -19.7f, quick = it < 3) }
         assertTrue(store.saveNew("Día", twenty))
         assertTrue(store.saveNew("Noche", MediaEqProfile.flat))
         val bytes = MediaEqArchive.export(context)

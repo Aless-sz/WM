@@ -36,6 +36,10 @@ data class MediaEqLimits(val maxBands: Int = 8, val maxDb: Int = 6) {
         require(maxBands in bandChoices && maxDb in gainChoices)
     }
 
+    // The stored legacy ceiling follows a growing curve. It must not disable
+    // manual insertion now that the count control resizes the curve directly.
+    internal fun forManualEdit() = copy(maxBands = bandChoices.last())
+
     fun including(bands: List<MediaEqBand>): MediaEqLimits {
         val peak = bands.maxOfOrNull { kotlin.math.ceil(abs(it.db.tenth())).toInt() } ?: 0
         return MediaEqLimits(

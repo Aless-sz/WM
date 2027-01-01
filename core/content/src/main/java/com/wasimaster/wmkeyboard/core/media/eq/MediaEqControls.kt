@@ -27,6 +27,9 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +54,8 @@ import kotlin.math.roundToInt
  * the user leaves the panel before the slider can dispatch its finish event. */
 internal class EqGainGesture(private val hz: Int, private val quick: Boolean, private val save: () -> Unit) {
     private var pending = false
+    var dragging by mutableStateOf(false)
+        private set
     private var expected: List<MediaEqBand>? = null
 
     fun preview(gain: Float) {
@@ -64,6 +69,7 @@ internal class EqGainGesture(private val hz: Int, private val quick: Boolean, pr
         next[i] = current[i].copy(db = db)
         if (MediaEqState.previewMove(current, next)) {
             pending = true
+            dragging = true
             expected = next
         }
     }
@@ -71,9 +77,23 @@ internal class EqGainGesture(private val hz: Int, private val quick: Boolean, pr
     fun finish() {
         if (!pending) return
         pending = false
+        dragging = false
         expected = null
         save()
     }
+}
+
+// A pointer owns its slider until release. Interpolation only changes display,
+// never the live band or the effect.
+@Composable
+internal fun displayedGain(band: MediaEqBand, gesture: EqGainGesture, motion: Boolean): Float {
+    val direct = gesture.dragging || !motion
+    val visual by animateFloatAsState(
+        targetValue = band.db,
+        animationSpec = if (direct) snap() else tween(145),
+        label = "eqGain",
+    )
+    return if (direct) band.db else visual
 }
 
 @Composable
@@ -149,7 +169,7 @@ fun MediaEqControls(
                     }
                     val gesture = rememberEqGainGesture(band)
                     Slider(
-                        band.db.toFloat(),
+                        displayedGain(band, gesture, !reduceMotion),
                         onValueChange = gesture::preview,
                         onValueChangeFinished = gesture::finish,
                         valueRange = -limits.maxDb.toFloat()..limits.maxDb.toFloat(),
@@ -188,7 +208,7 @@ private fun SettingsBandEditor(
     var editSpec by rememberSaveable { mutableStateOf<IntArray?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val editing = editSpec?.let { MediaEqBand(it[0], it[1] / 10f, quick = it[2] == 1) }
-    val hasRoom = bands.size < limits.maxBands
+    val hasRoom = bands.size < MediaEqLimits.bandChoices.last()
     val dismiss: () -> Unit = { editSpec = null; adding = false }
     val edit: (MediaEqBand) -> Unit = {
         editSpec = intArrayOf(it.hz, (it.db * 10).roundToInt(), if (it.quick) 1 else 0)
@@ -214,13 +234,13 @@ private fun SettingsBandEditor(
             Modifier.fillMaxWidth().height(232.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (graph) BandGraph(bands, accent, textColor, surface, selected, { selected = it }, update, edit)
-            else VerticalBands(bands, width, accent, textColor, edit)
+            if (graph) BandGraph(bands, accent, textColor, surface, selected, { selected = it }, update, !reduceMotion, edit)
+            else VerticalBands(bands, width, accent, textColor, !reduceMotion, edit)
         }
     }
-    if (!hasRoom) Text(MediaEqProfile.InvalidBand.FULL.message(limits), color = textColor)
+    if (!hasRoom) Text(MediaEqProfile.InvalidBand.FULL.message(limits.forManualEdit()), color = textColor)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.wm_eq_usage, bands.size, limits.maxBands, limits.maxDb),
+        Text(stringResource(R.string.wm_eq_usage, bands.size, MediaEqLimits.bandChoices.last(), limits.maxDb),
             Modifier.weight(1f), color = textColor, style = MaterialTheme.typography.labelMedium)
         TextButton(enabled = hasRoom, onClick = { editSpec = null; adding = true }) {
             Text(stringResource(R.string.wm_eq_add), color = if (hasRoom) accent else textColor.copy(alpha = .42f))
@@ -245,7 +265,7 @@ private fun SettingsBandEditor(
             val current = MediaEqState.bands.value
             if (editing != null && current.firstOrNull { it.hz == editing.hz } != editing) return@commit
             if (replacement != null && MediaEqProfile.validate(
-                    replacement.hz.toString(), replacement.db.toString(), current, editing?.hz, MediaEqOptions.limits.value,
+                    replacement.hz.toString(), replacement.db.toString(), current, editing?.hz, MediaEqOptions.limits.value.forManualEdit(),
                 ) != null
             ) return@commit
             val withoutPrevious = current.filterNot { it.hz == editing?.hz }
@@ -278,7 +298,7 @@ private fun EqBandEditor(
             2200, 2700, 4000, 5000, 6000, 7000, 9000, 10000, 14000, 16000,
         ).firstOrNull { candidateHz -> bands.none { it.hz == candidateHz } }
     } else null
-    val error = MediaEqProfile.validate(hz, db, bands, band?.hz, limits)
+    val error = MediaEqProfile.validate(hz, db, bands, band?.hz, limits.forManualEdit())
     val next = if (error == null) MediaEqBand(hz.toInt(), checkNotNull(db.readGain()), quick = fixed) else null
     val showError = error != null && (error != MediaEqProfile.InvalidBand.EMPTY || frequencyTouched)
     AlertDialog(
@@ -291,7 +311,7 @@ private fun EqBandEditor(
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (band == null) Text(stringResource(R.string.wm_eq_custom, limits.maxBands, limits.maxDb), color = textColor)
+                if (band == null) Text(stringResource(R.string.wm_eq_custom, MediaEqLimits.bandChoices.last(), limits.maxDb), color = textColor)
                 if (!editFrequency) {
                     TextButton(onClick = { editFrequency = true }) { Text(stringResource(R.string.wm_eq_change_hz)) }
                 } else {

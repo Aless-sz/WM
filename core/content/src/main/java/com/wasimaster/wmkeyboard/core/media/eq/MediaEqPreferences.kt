@@ -68,7 +68,7 @@ internal fun EqPreferences(bands: List<MediaEqBand>) {
     Text(stringResource(R.string.wm_eq_max_bands), spacing, style = heading)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         TextButton(enabled = bands.size > 3, onClick = { MediaEqState.resize(context, bands.size - 1) }) { Text("−") }
-        TextButton(enabled = false, onClick = {}) { Text(bands.size.toString(), color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface) }
+        Text(bands.size.toString(), Modifier.padding(vertical = 12.dp), style = heading)
         TextButton(enabled = bands.size < 20, onClick = { MediaEqState.resize(context, bands.size + 1) }) { Text("+") }
         for (n in listOf(5, 8, 10, 15, 20)) {
             FilterChip(
