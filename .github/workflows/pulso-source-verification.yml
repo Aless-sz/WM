@@ -166,3 +166,20 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+      - name: Record handoff for the next Pulso verification
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, xml.etree.ElementTree as ET
+          root = pathlib.Path
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as report:
+              print('## Pulso ARM64 · verificación de código', file=report)
+              print('Commit', os.environ['GITHUB_SHA'], file=report)
+              for module, task in [('core/content','testDebugUnitTest'), ('core/settings','testDebugUnitTest'),
+                                   ('core/language','testDebugUnitTest'), ('app','testIntlDebugUnitTest')]:
+                  reports = (root(module)/'build/test-results'/task).glob('TEST-*.xml')
+                  count = sum(int(ET.parse(f).getroot().get('tests')) for f in reports)
+                  assert count > 0, module
+                  print(f'- {module} · {count} pruebas', file=report)
+              print('\nAPK sin firma para verificar. La versión instalable se distribuye en Releases.\n', file=report)
+              print('    ' + root('out/unsigned/SHA256SUMS').read_text().strip(), file=report)
+          PY
