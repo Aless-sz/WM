@@ -594,3 +594,32 @@ Se añade control directo de cantidad en el acordeón y en Configuración, sin i
 ### 570 · Recuperación del 1 de enero de 2027
 
 La ejecución 53160226071 se detuvo al exigir que Agregar banda se bloqueara con ocho bandas. El editor ya permite altas hasta veinte. Se amplía la prueba de interfaz para añadir una novena banda a 777 Hz, verificar su ganancia y comprobar el bloqueo al llegar a veinte. Se conserva la verificación de frecuencia duplicada. En la ronda local anterior pasaron 126 pruebas de app, incluidas la recuperación simulada del servicio y la selección de 570 desde 569. La tarea Gradle del módulo shell no resolvió collection-jvm 1.4.2 sin conexión. Sus dos pruebas compiladas pasaron mediante JUnit.
+
+### 570 · Validación de la candidata ARM64 del 1 de enero de 2027
+
+La fuente de la APK es [a011900598](https://github.com/Aless-sz/WM/commit/a011900598c991b4838704446f28a7ac34aad6a0), rama `qa/pulso-arm64`. El punto de control posterior solo incluye documentación y pruebas. La compilación local usa `:app:assembleIntlFast`, sin conexión, con los mismos parámetros de Pulso que la [ejecución 53196054293](https://github.com/Aless-sz/WM/actions/runs/53196054293). La firma se aplica en privado.
+
+#### Pruebas reproducibles de curvas
+
+- Se ejecutaron los dos casos nuevos de `MediaEqCompatibilityTest` con JUnit 4.13.2 contra las clases de lanzamiento. La primera prueba genera 1.800 perfiles con el formato entero de la 569, incluidas bandas rápidas reubicadas, y comprueba que la 570 los lee y guarda sin cambios. No se usaron datos personales.
+- La segunda prueba cubre 648 conversiones entre 3 y 20 bandas para dos familias de curvas. Se compara el nivel del editor en una malla logarítmica de 257 puntos más las frecuencias originales, sin duplicados. Las 342 conversiones a igual o mayor cantidad conservaron todos los niveles muestreados. Para cada perfil se promedian los errores absolutos de sus 153 reducciones.
+
+| Curva | Media de las reducciones | Máximo puntual | Media al pasar de 8 a 5 |
+| --- | ---: | ---: | ---: |
+| Suave, amplitud de 3,5 dB | 0,490 dB | 4,6 dB | 0,259 dB |
+| Alternada entre ±5,7 dB | 2,455 dB | 8,9 dB | 2,137 dB |
+
+Estos resultados describen el modelo por tramos antes del procesamiento de Android. La reducción puede perder picos. Para conservar una curva compleja, guardar el preset antes de reducir. Volver a la cantidad inicial en la misma sesión y sin editar recupera la curva de referencia.
+
+#### Firma y comprobaciones locales
+
+- Variante `intlFast` sin depuración, `com.wasimaster.wmkeyboard.eqpulso`, código 570, versión `0.6.9rc1-EQ.11`. ABI exclusiva `arm64-v8a`. Se conservan paquete y certificado documentados para 569. Sin cambios en los manifiestos fuente ni en la configuración Gradle de la app respecto a 569.
+- Firma v2 y v3 con un solo firmante. SHA-256 del certificado `14a4b92aebf7725b6a928367f446ab495b6fc99eafdaafd79080a8981508329a`. Alineación de 16 KiB, ZIP y notas de 570 comprobados. Se revisaron el servicio IME, el ecualizador, el monitor y las clases de navegación. Las 5.458 entradas se compararon byte a byte antes y después de firmar. Hay 14 archivos DEX y 7 bibliotecas nativas.
+- SHA-256 local sin firma `912bd0b5f8fc313419f8febee5526d0c5f708ee928e996f1046837c914322891`.
+- Entrega privada en la conversación de Aless, `WM-Keyboard-EQ-570-arm64.apk`, 263.683.415 bytes. SHA-256 firmado `ef7a40352e8163712f228e0b935fd705796e189d04093ceff87f634d14ad6ba3`. No se creó una publicación de GitHub. El artefacto sin firma de Actions no sirve para instalar.
+- Con las clases compiladas para la candidata pasaron 5 pruebas de navegación, 2 de procesamiento de RAM y 101 del actualizador, incluida la selección de 570 desde 569. El propio verificador de Pulso reconoció la ABI y el código del archivo firmado. Parte de estas suites se solapa con las de Actions.
+- Actions aprobó las etapas de EQ, ajustes e idioma, navegación, RAM y las pruebas de app, incluidos indicadores y actualizador. Al cerrar la entrega privada seguía el empaquetado independiente sin firma en el servidor. Consultar la ejecución enlazada para su estado final.
+
+#### Pendiente en REDMAGIC 11 Pro
+
+Instalar encima de 569 sin desinstalar. Revisar los presets existentes antes de guardar cambios. Probar el lápiz, el alta de una novena banda y el retorno a Apps. Activar indicadores, bloquear durante dos horas y comprobar si reaparecen al desbloquear sin abrir Recursos. Las pruebas simuladas de recuperación llaman a `recover()` y no garantizan que el fabricante reinicie el servicio. Al revisar el código se identificó un caso límite pendiente de reproducir. Si Detener llega a un proceso nuevo con el contexto de sesión aún nulo, la selección puede permanecer guardada aunque el servicio se detiene con `START_NOT_STICKY`. Comprobar también Ocultar, Detener y la retirada del permiso de superposición. Pendientes la lectura física de GPU y RAM con Shizuku, la respuesta acústica real y la fluidez en el dispositivo.
