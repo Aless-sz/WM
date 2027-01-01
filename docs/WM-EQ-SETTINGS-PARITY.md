@@ -69,3 +69,25 @@ Las preferencias `key_sound`, `key_sound_style`, `key_sound_volume`, `key_sound_
 ### Siguiente etapa
 
 El análisis de archivos desde el ancestro común muestra 2.346 rutas de archivo modificadas por ES y 105 por Pulso 566, con solo 30 rutas de archivo que ambos modificaron. No equivale a 30 conflictos garantizados; son 30 superficies que requieren inspección manual, entre ellas WMKeyboardService, KeyboardScreen, SettingsRepository, MainActivity, manifest/build.gradle, actualizador, herramientas flotantes y multimedia. La paridad completa requiere una integración de base WM-ES 0.6.9 en una rama aislada, no copiar botones sin sus motores; demostrar conservación de EQ, Shizuku optativo, firma, datos, copia de seguridad, ajustes y pruebas reales. 567 queda como candidata estrecha y verificable.
+
+## Revisión 568 · 1 de enero de 2027
+
+Se tomó la entrega 567 de `6667299fce7de8779abd8a51394e9579b0df6214`. La referencia de WM-ES sigue en `4cd589f8e12297cafaa384187a432fbac1cea69a`. Se compararon los literales de rutas, las referencias de cadenas de búsqueda y las claves de DataStore en ambos árboles. Se comprobó que ninguno de estos tres conjuntos pierde entradas de la 567.
+
+| Medida estática | WM-ES | 567 | 568 | Solo en ES frente a 568 |
+| --- | ---: | ---: | ---: | ---: |
+| Rutas de SettingsRoutes | 199 | 198 | 198 | 1 |
+| Identificadores de SettingsSearch | 3810 | 3712 | 3718 | 97 |
+| Claves tipadas literales en SettingsRepository | 1763 | 1731 | 1734 | 29 |
+
+Los identificadores incluyen subtítulos. Las cifras no cuentan funcionalidades ni demuestran equivalencia visual. La única ruta nueva pendiente sigue siendo `appearance/animations`. Se mantienen los ajustes de chips, visibilidad y sugerencias de Dot Lux y la retirada de Subir/Bajar de las burbujas.
+
+### Cambios selectivos de WM-ES
+
+- De `0a924b560` se incorporaron `toolbox_add_cell` y `toolbox_strip_row` con sus controles, búsquedas, persistencia y comportamiento del teclado. Por defecto se conserva el botón + cuando quedan herramientas disponibles y se oculta la fila opcional. El arrastre admite herramientas integradas y botones propios, conserva los botones ocultos y permite ordenar ambos lados de las sugerencias.
+- De `959bb4717` se incorporó `auto_capitalize_word_parts` con el reconocimiento de separadores y el uso en pulsación y dictado. Está desactivado de inicio y depende de iniciar cada palabra con mayúscula. La lectura adicional de los dos caracteres anteriores se evita si el campo es de contraseña, dirección, URL o filtro. Se revisaron las rutas de dictado que vuelven a aplicar mayúsculas al corregir texto.
+- Se adaptaron las entradas de búsqueda a los archivos de Pulso, los diez textos nuevos al español y la lectura del estado de mayúsculas al ámbito componible. No se importaron los recursos completos de ES ni su configuración de empaquetado.
+
+### Pendientes
+
+Quedan las familias del inventario anterior salvo los cambios expresos de 567 y 568. En particular, no se ha portado el sistema general de animaciones, la opción de mantener Mayús tras enviar, la gestión de herramientas dentro de la app ni la separación del botón flotante de otras ventanas. Los archivos de sonido importados siguen sin formar parte de la copia JSON. La siguiente integración debe conservar los cambios propios de EQ, las restricciones de campos privados y los ajustes existentes, y medir el comportamiento en hardware antes de afirmar paridad.
