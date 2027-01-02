@@ -35,6 +35,32 @@ class MonitorSessionTest {
         ShadowSettings.setCanDrawOverlays(false)
     }
 
+    @Test fun stableTextSkipsRepaintButAlertsAndOpenHistoryStillRefresh() {
+        val badge = MonitorBadge(context, Gauge.GPU_TEMP)
+        val config = Badge(style = DisplayStyle.VALUE, warning = 45)
+        val shadow = shadowOf(badge)
+        var points = emptyList<Reading>()
+        fun paint(v: Double, style: DisplayStyle = DisplayStyle.VALUE): Boolean {
+            points = points.appendReading(Reading(points.size.toLong(), v))
+            shadow.clearWasInvalidated()
+            badge.render(config.copy(style = style), android.graphics.Color.WHITE, points)
+            return shadow.wasInvalidated()
+        }
+        assertTrue(paint(44.8))
+        assertFalse(paint(44.9))
+        val before = badge.contentDescription
+        assertTrue(paint(45.0))
+        assertNotEquals(before, badge.contentDescription)
+        assertFalse(paint(45.1))
+        badge.reveal = 1f
+        assertTrue(paint(45.1))
+        badge.reveal = 0f
+        for (style in listOf(DisplayStyle.LINE, DisplayStyle.ARC)) {
+            paint(45.1, style)
+            assertTrue(paint(45.1, style))
+        }
+    }
+
     @Test fun stickyRestartRecoversOnlyCommittedBadgesAfterLongLock() {
         val saved = start.copy(x = .8f, y = .6f, size = 80)
         session.save(context, ram, saved, true)
