@@ -56,4 +56,51 @@ class PhoneRamTest {
             assertNull(RamBreakdown.parse(input))
         }
     }
+
+    @Test fun linuxAvailabilityDoesNotSubtractFileCacheTwice() {
+        val linux = checkNotNull(LinuxRam.parse(sequenceOf(
+            "MemTotal:       16000000 kB", "MemFree:        1000000 kB",
+            "MemAvailable:    8958400 kB", "Buffers: 6000 kB", "Cached: 8000000 kB",
+            "SwapCached: 0 kB",
+        )))
+        assertEquals(44.01, linux.usedPercent, 1e-8)
+        assertEquals(1000000L, linux.freeKiB)
+        assertEquals(8000000L, linux.fileCacheKiB)
+        assertEquals(50.0, PhoneRam(16000000, 8000000, false, null).usedPercent)
+    }
+
+    @Test fun incompleteKernelDataNeverBecomesFakeUsage() {
+        assertNull(LinuxRam.parse(emptySequence()))
+        assertNull(LinuxRam.parse(sequenceOf("MemTotal: 10 kB", "MemFree: 4 kB", "Cached: 1 kB")))
+        for (bad in listOf("-3 kB", "11 kB", "4 MB", "5", "3.5 kB", "1".repeat(80) + " kB")) {
+            assertNull(LinuxRam.parse(sequenceOf("MemTotal: 10 kB", "MemAvailable: $bad")))
+        }
+        assertNull(LinuxRam.parse(sequenceOf("MemTotal: 0 kB", "MemAvailable: 0 kB")))
+        assertEquals("—", Gauge.LINUX_RAM.label(null))
+        assertNull(Gauge.LINUX_RAM.valid(101.0))
+    }
+
+    @Test fun optionalFieldsAndUnrelatedCountersCannotChangeTheReading() {
+        for (available in listOf(0, 10)) {
+            val sample = checkNotNull(LinuxRam.parse(sequenceOf(
+                "MemAvailable:\t$available kB", "SwapCached: 7 kB", "MemTotal: 10 kB", "MemFree: 11 kB",
+            )))
+            assertNull(sample.fileCacheKiB)
+            assertNull(sample.freeKiB)
+            assertEquals(100.0 - 10.0 * available, sample.usedPercent, 0.0)
+        }
+    }
+
+    @Test fun boundedReadStopsEarlyAndNewBubbleHasItsOwnPosition() {
+        var reads = 0
+        val rows = listOf("MemTotal: 30 kB", "MemFree: 1 kB", "MemAvailable: 10 kB", "Cached: 9 kB")
+        assertNotNull(LinuxRam.parse((rows + "Other: 1 kB").asSequence().onEach { reads++ }))
+        assertEquals(4, reads)
+        reads = 0
+        assertNull(LinuxRam.parse(generateSequence { reads++; "Unrelated: 42 kB" }))
+        assertEquals(16, reads)
+        assertTrue(Gauge.LINUX_RAM.phone)
+        assertNotEquals(Badge.defaultFor(Gauge.RAM), Badge.defaultFor(Gauge.LINUX_RAM))
+        assertNotEquals(Badge.defaultFor(Gauge.AVAILABLE), Badge.defaultFor(Gauge.LINUX_RAM))
+    }
 }

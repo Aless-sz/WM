@@ -52,7 +52,7 @@ internal fun MonitorEntry(onOpen: () -> Unit) {
             )
         }
         item {
-            WmRow("Comparar RAM", subtitle = "Memoria del teléfono y lectura de la burbuja",
+            WmRow("Comparar RAM", subtitle = "Android y Linux · Sin permisos extra",
                 onClick = { compare = true })
         }
     }

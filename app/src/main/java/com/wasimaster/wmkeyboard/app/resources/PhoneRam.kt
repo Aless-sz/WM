@@ -41,3 +41,51 @@ internal data class RamBreakdown(
         }
     }
 }
+
+/** An independent unprivileged sample. MemAvailable already accounts for reclaimable pages. */
+internal class LinuxRam private constructor(
+    val totalKiB: Long,
+    val availableKiB: Long,
+    val freeKiB: Long?,
+    val fileCacheKiB: Long?,
+) {
+    val usedPercent get() = 100.0 * (totalKiB - availableKiB) / totalKiB
+
+    companion object {
+        fun read(): LinuxRam? = try {
+            java.io.File("/proc/meminfo").inputStream().reader(Charsets.US_ASCII)
+                .buffered(1024).use { parse(it.lineSequence()) }
+        } catch (_: java.io.IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+
+        private fun kib(line: String): Long? {
+            val field = line.substringAfter(':').trim()
+            if (!field.endsWith(" kB")) return null
+            val digits = field.dropLast(3).trimEnd()
+            if (digits.length !in 1..12 || digits.any { it !in '0'..'9' }) return null
+            return digits.toLong()
+        }
+
+        fun parse(lines: Sequence<String>): LinuxRam? {
+            var total: Long? = null
+            var available: Long? = null
+            var free: Long? = null
+            var cached: Long? = null
+            for (line in lines.take(16)) {
+                when {
+                    line.startsWith("MemTotal:") -> total = kib(line) ?: return null
+                    line.startsWith("MemAvailable:") -> available = kib(line) ?: return null
+                    line.startsWith("MemFree:") -> free = kib(line)
+                    line.startsWith("Cached:") -> cached = kib(line)
+                }
+                if (total != null && available != null && free != null && cached != null) break
+            }
+            val capacity = total?.takeIf { it > 0 } ?: return null
+            val usable = available?.takeIf { it <= capacity } ?: return null
+            return LinuxRam(capacity, usable, free?.takeIf { it <= capacity }, cached?.takeIf { it <= capacity })
+        }
+    }
+}

@@ -31,14 +31,15 @@ internal enum class Gauge(val tag: String, val title: String, val unit: String, 
     EQ("WM EQ", "EQ y sesiones de audio", "", "Muestra las sesiones directas. «Global ?» indica que Android recibió la solicitud global, sin confirmar el resultado audible."),
     // Append to preserve the default positions of every existing gauge.
     AVAILABLE("DISP.", "RAM disponible", "GiB", "Estimación de Android. Incluye memoria recuperable y puede superar la RAM libre."),
+    LINUX_RAM("RAM L", "RAM Linux", "%", "Uso según MemAvailable del sistema. Es independiente de Shizuku. Si el teléfono restringe la lectura, aparece un guion."),
     ;
 
-    val phone get() = ordinal < PSS.ordinal || this == AVAILABLE
+    val phone get() = ordinal < PSS.ordinal || this == AVAILABLE || this == LINUX_RAM
     val temperature get() = unit == "°C"
     // A missing source is not a zero. WM process CPU can exceed 100% on multiple cores.
     fun valid(value: Double?): Double? = value?.takeIf { v ->
         v.isFinite() && when (this) {
-            BAT, RAM, CPU, CORE, JANK -> v in 0.0..100.0
+            BAT, RAM, LINUX_RAM, CPU, CORE, JANK -> v in 0.0..100.0
             HZ, PSS, NATIVE, GRAPHICS -> v > 0
             GLOBAL_FPS -> false
             BAT_TEMP -> v in -100.0..150.0
@@ -126,8 +127,11 @@ internal data class Badge(
 
     companion object {
         fun defaultFor(g: Gauge) = Badge(
-            y = if (g == Gauge.AVAILABLE) .96f else .07f + .085f * (g.ordinal % 11),
-            x = if (g.phone) 0f else 1f,
+            y = when (g) {
+                Gauge.AVAILABLE, Gauge.LINUX_RAM -> .96f
+                else -> .07f + .085f * (g.ordinal % 11)
+            },
+            x = if (g.phone && g != Gauge.LINUX_RAM) 0f else 1f,
         )
 
         fun decode(g: Gauge, raw: String?): Badge = runCatching {

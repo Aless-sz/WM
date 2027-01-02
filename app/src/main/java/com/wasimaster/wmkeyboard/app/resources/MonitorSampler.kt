@@ -26,11 +26,14 @@ internal object SharedResources {
         }
     }
     private val phone = Recent<PhoneRam>()
-    fun phoneRam(context: Context) = phone.sample {
+    fun phoneRam(context: Context) = phone.sample { readPhoneRam(context) }
+
+    // A manual comparison needs a fresh reading alongside /proc/meminfo.
+    fun readPhoneRam(context: Context): PhoneRam {
         val info = ActivityManager.MemoryInfo()
         context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
         val advertised = if (Build.VERSION.SDK_INT >= 34) info.advertisedMem.takeIf { it > 0 } else null
-        PhoneRam(info.totalMem, info.availMem, info.lowMemory, advertised)
+        return PhoneRam(info.totalMem, info.availMem, info.lowMemory, advertised)
     }
     private val ram = Recent<ResourceProbe.Memory>()
     private val services = Recent<List<String>>()
@@ -137,6 +140,7 @@ internal class MonitorSampler(private val context: Context) {
                     Gauge.HZ -> context.getSystemService(DisplayManager::class.java)
                         ?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate?.toDouble()
                     Gauge.RAM -> phone.usedPercent
+                    Gauge.LINUX_RAM -> LinuxRam.read()?.usedPercent
                     Gauge.AVAILABLE -> phone.availableGiB
                     Gauge.CPU_TEMP -> readThermal(zones[metric].orEmpty())
                     Gauge.GPU_TEMP -> gpuTemperature()

@@ -35,13 +35,17 @@ internal fun PhoneRamDialog(close: () -> Unit) {
     var advanced by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(true) }
     var info by remember { mutableStateOf<PhoneRam?>(null) }
+    var linux by remember { mutableStateOf<LinuxRam?>(null) }
     var details by remember { mutableStateOf<RamBreakdown?>(null) }
     var failure by remember { mutableStateOf<ShellAccess.RamFailure?>(null) }
     LaunchedEffect(request) {
         val compare = advanced
-        info = withContext(Dispatchers.IO) {
-            runCatching { SharedResources.phoneRam(context) }.getOrNull()?.takeIf { it.valid }
+        val (androidSample, linuxSample) = withContext(Dispatchers.IO) {
+            val android = runCatching { SharedResources.readPhoneRam(context) }.getOrNull()?.takeIf { it.valid }
+            android to LinuxRam.read()
         }
+        info = androidSample
+        linux = linuxSample
         if (compare) {
             val result = ShellAccess.readRamSummary(context)
             failure = result.failure
@@ -54,6 +58,7 @@ internal fun PhoneRamDialog(close: () -> Unit) {
         busy = true
         failure = null
         details = null
+        linux = null
         info = null
         advanced = compare
         request++
@@ -64,7 +69,7 @@ internal fun PhoneRamDialog(close: () -> Unit) {
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Lectura puntual del teléfono", style = MaterialTheme.typography.titleSmall)
+                Text("RAM · Android", style = MaterialTheme.typography.titleSmall)
                 val sample = info
                 if (sample != null) {
                     Text(decimal(checkNotNull(sample.usedPercent)) + " % · " + gib(sample.total - sample.available),
@@ -77,6 +82,20 @@ internal fun PhoneRamDialog(close: () -> Unit) {
                     Text("La burbuja RAM resta la memoria disponible del total accesible y redondea el porcentaje. DISP. muestra la disponible, que puede incluir memoria recuperable.",
                         style = MaterialTheme.typography.bodySmall)
                 } else if (!busy) Text("Android no proporcionó una lectura válida.")
+                val kernel = linux
+                if (kernel != null) {
+                    Text("RAM L · Linux", style = MaterialTheme.typography.titleSmall)
+                    Text(decimal(kernel.usedPercent) + " % · " + kibToGiB(kernel.totalKiB - kernel.availableKiB),
+                        style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                    Text("Disponible · " + kibToGiB(kernel.availableKiB))
+                    Text("Total · " + kibToGiB(kernel.totalKiB))
+                    kernel.freeKiB?.let { Text("Libre · " + kibToGiB(it)) }
+                    kernel.fileCacheKiB?.let { Text("Caché de archivos · " + kibToGiB(it)) }
+                    Text("Linux estima lo disponible sin usar intercambio. Ya considera parte de la caché. Las dos lecturas se toman una tras otra y pueden diferir de Ajustes.",
+                        style = MaterialTheme.typography.bodySmall)
+                } else if (!busy) {
+                    Text("El teléfono no proporcionó la lectura de Linux. Puedes seguir usando la burbuja RAM.")
+                }
                 if (busy) Text("Midiendo…")
                 val extra = details
                 if (extra != null) {
@@ -86,7 +105,7 @@ internal fun PhoneRamDialog(close: () -> Unit) {
                     Text("Procesos en caché · " + kibToGiB(extra.cachedProcessesKiB))
                     Text("Caché del kernel · " + kibToGiB(extra.cachedKernelKiB))
                     Text("Libre · " + kibToGiB(extra.freeKiB))
-                    Text("Esta estimación descuenta ambas cachés y la RAM libre del total del diagnóstico. Las dos lecturas son consecutivas y pueden diferir de Ajustes.",
+                    Text("Esta estimación descuenta ambas cachés y la RAM libre del total del diagnóstico. Las lecturas son consecutivas y pueden diferir de Ajustes.",
                         style = MaterialTheme.typography.bodySmall)
                 } else if (advanced && !busy) {
                     Text(when (failure) {
@@ -102,7 +121,7 @@ internal fun PhoneRamDialog(close: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall)
                     TextButton(enabled = !busy, onClick = { measure(true) }) { Text("Comparar con Shizuku") }
                 } else if (ShellFeatures.offered) {
-                    Text("El desglose de caché es opcional y requiere Shizuku autorizado en Privacidad. Las burbujas funcionan sin él.",
+                    Text("Opcional · Para comparar también los procesos en caché, puedes autorizar Shizuku en Privacidad.",
                         style = MaterialTheme.typography.bodySmall)
                 }
             }

@@ -657,3 +657,14 @@ Fuente [f55565914b](https://github.com/Aless-sz/WM/commit/f55565914b52667e99d966
 - SHA-256 sin firmar `32f683326bb12dd8728c8ca59a94ab1e99c64e4290a94dafd8614049290a5853`. APK firmada guardada en privado para Aless como `WM-Keyboard-EQ-572-arm64.apk`, 263.687.511 bytes. SHA-256 `32d4350313412efcdd73a02ec0f06482d5aed452ec8104475e2b8d1dbe362c8c`. No recompilar para distribuir bajo el mismo código.
 
 Pendiente en el teléfono instalar sobre 570, probar la sensación del centro, los tonos de alerta, la fluidez, audio real y la recuperación tras bloqueo largo. No se aplicó una corrección artificial de RAM.
+
+## Pulso 573 · RAM sin Shizuku · 2 de enero de 2027
+
+Base 3f6ae9573e454a005ecc30c32311cec10df78751, rama qa/pulso-arm64. En la captura del Motor del sistema, RAM mostró 50 % y REDMAGIC 44,01 %. Son 5,99 puntos entre los valores visibles. El redondeo y el momento de muestreo limitan la comparación. La fórmula del fabricante sigue sin confirmarse. No aplicar una resta fija ni inferir el consumo del teclado de estos porcentajes.
+
+- RAM mantiene el porcentaje sobre la memoria accesible de Android con totalMem y availMem. DISP. sigue mostrando la disponible. Comparar RAM evita reutilizar la muestra de hasta 450 ms de las burbujas y consulta ambas fuentes consecutivamente fuera del hilo de interfaz.
+- RAM Linux (RAM L) es una burbuja independiente, desactivada inicialmente. Solo se lee /proc/meminfo al solicitar la comparación o al vencer el intervalo de esa burbuja visible. Se calcula 100 × (MemTotal − MemAvailable) / MemTotal. MemFree y Cached se muestran por separado si están disponibles. No se vuelve a descontar la caché. Falta de acceso o datos inválidos dejan la lectura sin valor. Sin cambios de permisos, root, datos por aplicación ni accesos de red para esta medición.
+- Shizuku sigue siendo opcional. Solo el botón de comparación avanzada autorizado solicita el resumen de procesos en caché. Su fallo no altera los otros resultados. No se ha probado el servicio en este dispositivo.
+- Referencias de implementación en [Android MemoryInfo](https://developer.android.com/reference/android/app/ActivityManager.MemoryInfo), [política de Android 16](https://android.googlesource.com/platform/system/sepolicy/+/android16-qpr1-release/private/app.te) y [MemAvailable en Linux](https://docs.kernel.org/filesystems/proc.html). La política del fabricante puede variar.
+- Pruebas iniciales en JVM, 30 de PhoneRam y MonitorModel correctas y 100 muestras locales de Linux válidas. La prueba que reproduce ambos porcentajes usa entradas sintéticas. No identifica el cálculo del fabricante.
+- Pendiente en el REDMAGIC con Shizuku apagado, activar RAM y RAM Linux, abrir el Motor del sistema y contrastar las tres cifras en reposo y tras abrir aplicaciones. En Recursos → Comparar RAM revisar también el detalle y Actualizar. Confirmar que tras apagar la pantalla no hay sondeo de las burbujas y que al desbloquear vuelven a funcionar.
