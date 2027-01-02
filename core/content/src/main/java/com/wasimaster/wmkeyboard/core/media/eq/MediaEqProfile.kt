@@ -117,16 +117,21 @@ object MediaEqProfile {
     fun dragged(
         original: MediaEqBand, others: List<MediaEqBand>, across: Float, down: Float,
         maxDb: Int = 6,
-    ): MediaEqBand {
-        val target = frequency(position(original.hz) + across)
-        val hz = if (others.none { it.hz == target }) target else {
-            val towardStart = if (target > original.hz) -1 else 1
+    ): MediaEqBand = original.copy(
+        hz = draggedHz(original.hz, others, across),
+        db = dragGain(original.db, down, maxDb),
+    )
+
+    internal fun draggedHz(startHz: Int, others: List<MediaEqBand>, across: Float): Int {
+        if (across == 0f) return startHz
+        val target = frequency(position(startHz) + across)
+        return if (others.none { it.hz == target }) target else {
+            val towardStart = if (target > startHz) -1 else 1
             (1..others.size + 1).firstNotNullOfOrNull { distance ->
                 val candidate = target + distance * towardStart
                 candidate.takeIf { it in MIN_HZ..MAX_HZ && others.none { other -> other.hz == it } }
-            } ?: original.hz
+            } ?: startHz
         }
-        return original.copy(hz = hz, db = dragGain(original.db, down, maxDb))
     }
 
     fun dragGain(initial: Number, fractionDown: Float, maxDb: Int = 6): Float =

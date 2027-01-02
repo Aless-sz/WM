@@ -24,6 +24,7 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
     private var accent = Color.WHITE
     private var readings = emptyList<Reading>()
     private var valueText = "—"
+    private var alertLevel: AlertLevel? = null
     var historyOnLeft = false
     var reveal = 0f
         set(value) {
@@ -46,12 +47,19 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
     fun render(config: Badge, color: Int, values: List<Reading>) {
         if (badge == config && color == accent && readings === values) return
         val resize = config.shape != badge.shape || config.size != badge.size
+        val value = values.lastOrNull()?.value
+        val text = metric.label(value)
+        val level = config.alert(metric, value)
+        // Keep every sample even when nothing visible changed. The same rounded
+        // temperature may cross an alert threshold, so compare the level too.
+        readings = values
+        if (config.style == DisplayStyle.VALUE && reveal == 0f && contentDescription != null &&
+            config == badge && color == accent && text == valueText && level == alertLevel
+        ) return
         badge = config
         accent = color
-        readings = values
-        val text = metric.label(values.lastOrNull()?.value)
-        val level = config.alert(metric, values.lastOrNull()?.value)
         valueText = text
+        alertLevel = level
         val description = metric.title + " · " + text + (level?.let { " · " + it.label } ?: "")
         if (contentDescription != description) contentDescription = description
         if (resize) requestLayout()
@@ -66,7 +74,7 @@ internal class MonitorBadge(context: Context, val metric: Gauge) : View(context)
         val w = minOf(width, badgeWidth).toFloat()
         val h = height.toFloat()
         val value = readings.lastOrNull()?.value
-        val alert = badge.alert(metric, value)
+        val alert = alertLevel
         val color = when (alert) {
             AlertLevel.EARLY -> badge.earlyTint
             AlertLevel.HIGH -> badge.highTint

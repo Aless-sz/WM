@@ -60,6 +60,7 @@ private fun reduceBands(bands: List<MediaEqBand>, count: Int): List<MediaEqBand>
     }
     cost[0][0] = 0.0
     for (end in 1..n) {
+        val logEdge = ln(bands[end - 1].hz.toDouble()) - low
         var w = 0.0
         var sum = 0.0
         var squares = 0.0
@@ -74,7 +75,7 @@ private fun reduceBands(bands: List<MediaEqBand>, count: Int): List<MediaEqBand>
                 // Never merge away the leftmost control. The rightmost edge
                 // is already kept by construction.
                 if (k == 1 && end != 1) continue
-                val distance = ln(bands[end - 1].hz.toDouble()) - low - span * (k - 1) / (count - 1)
+                val distance = logEdge - span * (k - 1) / (count - 1)
                 val next = cost[k - 1][start] + error + 1e-9 * distance * distance
                 if (next < cost[k][end]) {
                     cost[k][end] = next

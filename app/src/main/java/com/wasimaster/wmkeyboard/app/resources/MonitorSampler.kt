@@ -116,7 +116,7 @@ internal class MonitorSampler(private val context: Context) {
             ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)?.takeUnless { it == Int.MIN_VALUE } }
         val usage by lazy {
             proc?.useLines { lines ->
-                lines.takeWhile { it.startsWith("cpu") }.associate { it.substringBefore(' ') to cpuCounters(it) }
+                requestedCpuTicks(lines, Gauge.CPU in due, due[Gauge.CORE]?.core)
             }
         }
         val processMs by lazy { ResourceProbe.processCpuMs() }

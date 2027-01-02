@@ -194,6 +194,29 @@ class MediaEqAdvancedTest {
         compose.runOnIdle { assertEquals(MediaEqProfile.flat, MediaEqState.bands.value) }
     }
 
+    @Test fun eightToFiveToTenUsesOriginalDbByFrequencyAndRestoresTheProfile() {
+        val hz = listOf(31, 63, 125, 250, 1000, 2000, 4000, 16000)
+        val db = listOf(3.2f, 2.4f, 1.1f, -1.2f, -.5f, .7f, 1.3f, 2f)
+        val source = hz.mapIndexed { i, f -> MediaEqBand(f, db[i], i in listOf(2, 4, 7)) }
+        MediaEqState.update(context, source)
+        fun resize(count: Int): List<MediaEqBand> {
+            val preview = MediaEqState.adapted(MediaEqState.bands.value, count)
+            MediaEqState.resize(context, count)
+            assertEquals(preview, MediaEqState.bands.value)
+            assertEquals(preview, MediaEqProfile.decode(prefs.getString("bands", null)))
+            return preview
+        }
+        // Reference computed over all 20 anchored partitions in 0.1 dB steps.
+        val five = resize(5)
+        assertEquals(listOf(31, 125, 1000, 4000, 16000), five.map { it.hz })
+        assertEquals(listOf(3.2f, 1.8f, -.7f, 1f, 2f), five.map { it.db })
+        val ten = resize(10)
+        assertEquals(listOf(31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000), ten.map { it.hz })
+        assertEquals(listOf(3.2f, 2.4f, 1.1f, -1.2f, -.5f, -.5f, .7f, 1.3f, 2f, 2f), ten.map { it.db })
+        for (f in 20..16000) assertEquals(source.gainAt(f), ten.gainAt(f))
+        assertEquals(source, resize(8))
+    }
+
     @Test fun resizingIsReversibleUntilTheNextRealEdit() {
         val source = adaptBands(MediaEqProfile.flat, 8).mapIndexed { i, b -> b.copy(db = i * .5f) }
         MediaEqState.update(context, source)

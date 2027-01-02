@@ -334,14 +334,16 @@ internal class MonitorService : Service() {
                 previous = rates
                 if (rates.isEmpty()) return@collectLatest
                 while (isActive) {
-                    if (!Settings.canDrawOverlays(this@MonitorService)) {
-                        MonitorSession.failed()
-                        break
-                    }
                     val now = SystemClock.elapsedRealtime()
                     val due = active.value.filterKeys { (next[it] ?: Long.MAX_VALUE) <= now }
                     if (due.isNotEmpty()) {
-                        val results = withContext(Dispatchers.IO) { sampler.sample(due) }
+                        val results = withContext(Dispatchers.IO) {
+                            if (Settings.canDrawOverlays(this@MonitorService)) sampler.sample(due) else null
+                        }
+                        if (results == null) {
+                            MonitorSession.failed()
+                            break
+                        }
                         val history = MonitorSession.history.value.toMutableMap()
                         for ((g, value) in results) {
                             if (active.value[g]?.core != due[g]?.core) continue

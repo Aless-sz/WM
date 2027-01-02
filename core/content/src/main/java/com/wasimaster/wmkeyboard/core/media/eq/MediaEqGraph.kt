@@ -1,6 +1,8 @@
 package com.wasimaster.wmkeyboard.core.media.eq
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -67,6 +69,12 @@ internal fun ColumnScope.BandGraph(
     val limits by MediaEqOptions.limits.collectAsState()
     val maxDb = limits.maxDb
     val ticks = remember(maxDb) { listOf("+$maxDb" to maxDb, "0" to 0, "−$maxDb" to -maxDb) }
+    val density = LocalDensity.current
+    val tickLabels = remember(labels, ticks, ink, density, LocalLayoutDirection.current) {
+        val style = TextStyle(color = ink.copy(alpha = .68f), fontSize = 10.sp)
+        ticks.map { (title, db) -> labels.measure(title, style) to db.toFloat() }
+    }
+    val stroke = remember(density) { Stroke(with(density) { 2.5.dp.toPx() }, join = StrokeJoin.Round) }
     val xs = remember(bands.size) { FloatArray(bands.size) }
     var undo by remember { mutableStateOf<GraphMove?>(null) }
     var dragging by remember { mutableStateOf(false) }
@@ -152,9 +160,10 @@ internal fun ColumnScope.BandGraph(
                             if (abs(delta.y) >= 1.dp.toPx()) vertical = true
                             val raw = original.db - 2f * maxDb * delta.y / h
                             val db = if (vertical) touchGain(raw, previous.db, maxDb) else original.db
-                            val moved = MediaEqProfile.dragged(original, others,
-                                if (horizontal) delta.x / w else 0f, 0f, maxDb).copy(db = db)
-                            if (moved != previous) {
+                            val hz = if (horizontal) MediaEqProfile.draggedHz(original.hz, others, delta.x / w)
+                                else original.hz
+                            if (hz != previous.hz || db != previous.db) {
+                                val moved = original.copy(hz = hz, db = db)
                                 // All stationary points already have the right order.
                                 val index = others.indexOfFirst { it.hz > moved.hz }
                                 val next = ArrayList<MediaEqBand>(initial.size)
@@ -192,11 +201,11 @@ internal fun ColumnScope.BandGraph(
         val selectedIndex = bands.indexOf(active)
         val center = Offset(xs[selectedIndex], y(level(selectedIndex)))
         if (h > 55.dp.toPx()) {
-            val style = TextStyle(color = ink.copy(alpha = .68f), fontSize = 10.sp)
-            for ((title, db) in ticks) {
-                if (bands.indices.any { xs[it] < m + 12.dp.toPx() && abs(y(level(it)) - y(db.toFloat())) < 12.dp.toPx() }) continue
-                val label = labels.measure(title, style)
-                drawText(label, topLeft = Offset(0f, y(db.toFloat()) - label.size.height / 2f))
+            val gap = 12.dp.toPx()
+            for ((label, db) in tickLabels) {
+                val at = y(db)
+                if (bands.indices.any { xs[it] < m + gap && abs(y(level(it)) - at) < gap }) continue
+                drawText(label, topLeft = Offset(0f, at - label.size.height / 2f))
             }
         }
         curve.apply {
@@ -212,7 +221,7 @@ internal fun ColumnScope.BandGraph(
             }
             lineTo(m + w, y(level(bands.lastIndex)))
         }
-        drawPath(curve, accent, style = Stroke(width = 2.5.dp.toPx(), join = StrokeJoin.Round))
+        drawPath(curve, accent, style = stroke)
         curve.lineTo(m + w, m + h)
         curve.lineTo(m, m + h)
         curve.close()

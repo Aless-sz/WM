@@ -4,6 +4,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MonitorModelTest {
+    @Test fun cpuStopsReadingAfterRequestedCounters() {
+        val lines = listOf("cpu  5 1 4 20", "cpu0 1 1 1 5", "cpu1 3 0 0 5", "cpu2 1 0 3 10", "intr 2")
+        var visits = 0
+        fun rows() = lines.asSequence().onEach { visits++ }
+        assertEquals(mapOf("cpu" to CpuTicks(10, 30)), requestedCpuTicks(rows(), true, null))
+        assertEquals(1, visits)
+        visits = 0
+        assertEquals(mapOf("cpu" to CpuTicks(10, 30), "cpu1" to CpuTicks(3, 8)), requestedCpuTicks(rows(), true, 1))
+        assertEquals(3, visits)
+        assertTrue(requestedCpuTicks(rows(), false, 7).isEmpty())
+        assertEquals(mapOf("cpu2" to CpuTicks(4, 14)), requestedCpuTicks(rows(), false, 2))
+    }
+
+    @Test fun newSamplesKeepThePreviousExportAndTheLatestWindow() {
+        val previous = List(HISTORY_LIMIT) { Reading(it.toLong(), it.toDouble()) }
+        val copy = previous.toList()
+        val next = previous.appendReading(Reading(120L, null))
+        assertEquals(copy, previous)
+        assertEquals(HISTORY_LIMIT, next.size)
+        assertEquals(previous.drop(1), next.dropLast(1))
+        assertNull(next.last().value)
+    }
+
     @Test fun globalRequestDoesNotCountAsAnAttachedSession() {
         assertEquals("Global ?", Gauge.EQ.label(-3.0))
         assertEquals("En espera", Gauge.EQ.label(0.0))

@@ -206,9 +206,26 @@ internal data class CpuTicks(val busy: Long, val total: Long) {
     }
 }
 
+private val counterSeparator = Regex("""\s+""")
+
+// Keep only requested rows. In particular, CPU alone needs the first line.
+internal fun requestedCpuTicks(lines: Sequence<String>, total: Boolean, core: Int?): Map<String, CpuTicks?> {
+    val name = core?.let { "cpu$it" }
+    val needed = (if (total) 1 else 0) + (if (core != null) 1 else 0)
+    if (needed == 0) return emptyMap()
+    val result = HashMap<String, CpuTicks?>(2)
+    for (line in lines) {
+        if (!line.startsWith("cpu")) break
+        val key = line.takeWhile { !it.isWhitespace() }
+        if ((total && key == "cpu") || key == name) result[key] = cpuCounters(line)
+        if (result.size == needed) break
+    }
+    return result
+}
+
 /** guest and guest_nice are already included in user and nice. */
 internal fun cpuCounters(line: String): CpuTicks? {
-    val ticks = line.trim().split(Regex("\\s+")).drop(1).take(8).map {
+    val ticks = line.trim().split(counterSeparator).drop(1).take(8).map {
         it.toLongOrNull()?.takeIf { n -> n >= 0 } ?: return null
     }
     if (ticks.size < 4) return null
@@ -233,7 +250,14 @@ internal enum class GpuSource(val status: String) {
 
 internal data class Reading(val elapsed: Long, val value: Double?, val gpuSource: GpuSource? = null)
 internal const val HISTORY_LIMIT = 120
-internal fun List<Reading>.appendReading(point: Reading) = takeLast(HISTORY_LIMIT - 1) + point
+internal fun List<Reading>.appendReading(point: Reading): List<Reading> {
+    // Keep published snapshots immutable for the chart and simultaneous CSV exports.
+    val start = (size - HISTORY_LIMIT + 1).coerceAtLeast(0)
+    val next = ArrayList<Reading>(size - start + 1)
+    for (i in start until size) next.add(this[i])
+    next.add(point)
+    return next
+}
 
 internal fun monitorCsv(history: Map<Gauge, List<Reading>>) = buildString {
     appendLine("metric,elapsed_ms,value,unit")
