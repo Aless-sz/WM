@@ -76,8 +76,8 @@ class PhoneRamTest {
             assertNull(LinuxRam.parse(sequenceOf("MemTotal: 10 kB", "MemAvailable: $bad")))
         }
         assertNull(LinuxRam.parse(sequenceOf("MemTotal: 0 kB", "MemAvailable: 0 kB")))
-        assertEquals("—", Gauge.LINUX_RAM.label(null))
-        assertNull(Gauge.LINUX_RAM.valid(101.0))
+        assertEquals("—", Gauge.RAM.label(null))
+        assertNull(Gauge.RAM.valid(101.0))
     }
 
     @Test fun optionalFieldsAndUnrelatedCountersCannotChangeTheReading() {
@@ -91,7 +91,7 @@ class PhoneRamTest {
         }
     }
 
-    @Test fun boundedReadStopsEarlyAndNewBubbleHasItsOwnPosition() {
+    @Test fun boundedReadStopsEarly() {
         var reads = 0
         val rows = listOf("MemTotal: 30 kB", "MemFree: 1 kB", "MemAvailable: 10 kB", "Cached: 9 kB")
         assertNotNull(LinuxRam.parse((rows + "Other: 1 kB").asSequence().onEach { reads++ }))
@@ -99,8 +99,43 @@ class PhoneRamTest {
         reads = 0
         assertNull(LinuxRam.parse(generateSequence { reads++; "Unrelated: 42 kB" }))
         assertEquals(16, reads)
-        assertTrue(Gauge.LINUX_RAM.phone)
-        assertNotEquals(Badge.defaultFor(Gauge.RAM), Badge.defaultFor(Gauge.LINUX_RAM))
-        assertNotEquals(Badge.defaultFor(Gauge.AVAILABLE), Badge.defaultFor(Gauge.LINUX_RAM))
+    }
+
+    @Test fun onlyOnePhoneRamPercentageAndOptInDiagnostics() {
+        assertFalse(Gauge.entries.any { it.name == "LINUX_RAM" })
+        val rows = sequenceOf("MemTotal: 10 kB", "MemAvailable: 5 kB", "MemFree: 2 kB", "Cached: 4 kB",
+            "Active: 6 kB", "Inactive(anon): 2 kB", "Shmem: 21 kB", "Other: 3 kB")
+        assertTrue(checkNotNull(LinuxRam.parse(rows)).counters.isEmpty())
+        val detailed = checkNotNull(LinuxRam.parse(rows, true))
+        assertEquals(mapOf("Active" to 6L, "Inactive(anon)" to 2L), detailed.counters)
+        assertEquals(50.0, detailed.usedPercent, 0.0)
+    }
+
+    @Test fun timerReadsEachSourceOnceOnlyAfterDelay() = kotlinx.coroutines.runBlocking {
+        val events = mutableListOf<String>()
+        for (timed in listOf(true, false)) {
+            events.clear()
+            val result = captureRam(timed, {
+                events.add("Android")
+                PhoneRam(100, 41, false, null)
+            }, { detailed ->
+                events.add("Linux:$detailed")
+                null
+            }, { ms -> events.add("wait:$ms") })
+            val expected = if (timed) listOf("wait:10000", "Android", "Linux:true") else listOf("Android", "Linux:false")
+            assertEquals(expected, events)
+            assertEquals(59.0, result.android?.usedPercent)
+            assertNull(result.linux)
+        }
+    }
+
+    @Test fun closingTimerPreventsBothReads() = kotlinx.coroutines.runBlocking {
+        try {
+            captureRam(true, { error("unexpected Android") }, { error("unexpected Linux") },
+                { throw kotlinx.coroutines.CancellationException() })
+            fail("cancelled measurement returned")
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            // The dialog owns the timer.
+        }
     }
 }

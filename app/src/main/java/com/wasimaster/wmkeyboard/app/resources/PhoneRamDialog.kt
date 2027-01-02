@@ -34,18 +34,21 @@ internal fun PhoneRamDialog(close: () -> Unit) {
     var request by remember { mutableIntStateOf(0) }
     var advanced by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(true) }
+    var timed by remember { mutableStateOf(false) }
+    var measuredAt by remember { mutableStateOf<String?>(null) }
     var info by remember { mutableStateOf<PhoneRam?>(null) }
     var linux by remember { mutableStateOf<LinuxRam?>(null) }
     var details by remember { mutableStateOf<RamBreakdown?>(null) }
     var failure by remember { mutableStateOf<ShellAccess.RamFailure?>(null) }
     LaunchedEffect(request) {
         val compare = advanced
-        val (androidSample, linuxSample) = withContext(Dispatchers.IO) {
-            val android = runCatching { SharedResources.readPhoneRam(context) }.getOrNull()?.takeIf { it.valid }
-            android to LinuxRam.read()
+        val delayed = timed
+        val snapshot = withContext(Dispatchers.IO) {
+            captureRam(delayed, { SharedResources.readPhoneRam(context) })
         }
-        info = androidSample
-        linux = linuxSample
+        measuredAt = java.text.SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(java.util.Date(snapshot.time))
+        info = snapshot.android
+        linux = snapshot.linux
         if (compare) {
             val result = ShellAccess.readRamSummary(context)
             failure = result.failure
@@ -53,13 +56,15 @@ internal fun PhoneRamDialog(close: () -> Unit) {
         }
         busy = false
     }
-    fun measure(compare: Boolean) {
+    fun measure(compare: Boolean, later: Boolean = false) {
         if (busy) return
         busy = true
         failure = null
         details = null
         linux = null
         info = null
+        timed = later
+        measuredAt = null
         advanced = compare
         request++
     }
@@ -69,6 +74,11 @@ internal fun PhoneRamDialog(close: () -> Unit) {
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(enabled = !busy, onClick = { measure(false, later = true) }) { Text("Medir en 10 s") }
+                if (busy && timed) {
+                    Text("Abre el panel del sistema desde Recientes y vuelve después de 10 segundos. Cerrar este cuadro cancela la medición.")
+                }
+                measuredAt?.let { Text("Medición · " + it, style = MaterialTheme.typography.bodySmall) }
                 Text("RAM · Android", style = MaterialTheme.typography.titleSmall)
                 val sample = info
                 if (sample != null) {
@@ -84,19 +94,22 @@ internal fun PhoneRamDialog(close: () -> Unit) {
                 } else if (!busy) Text("Android no proporcionó una lectura válida.")
                 val kernel = linux
                 if (kernel != null) {
-                    Text("RAM L · Linux", style = MaterialTheme.typography.titleSmall)
+                    Text("Detalle de Linux", style = MaterialTheme.typography.titleSmall)
                     Text(decimal(kernel.usedPercent) + " % · " + kibToGiB(kernel.totalKiB - kernel.availableKiB),
                         style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
                     Text("Disponible · " + kibToGiB(kernel.availableKiB))
                     Text("Total · " + kibToGiB(kernel.totalKiB))
                     kernel.freeKiB?.let { Text("Libre · " + kibToGiB(it)) }
                     kernel.fileCacheKiB?.let { Text("Caché de archivos · " + kibToGiB(it)) }
+                    kernel.counters.forEach { (name, value) ->
+                        Text(name + " · " + kibToGiB(value), style = MaterialTheme.typography.bodySmall)
+                    }
                     Text("Linux estima lo disponible sin usar intercambio. Ya considera parte de la caché. Las dos lecturas se toman una tras otra y pueden diferir de Ajustes.",
                         style = MaterialTheme.typography.bodySmall)
                 } else if (!busy) {
                     Text("El teléfono no proporcionó la lectura de Linux. Puedes seguir usando la burbuja RAM.")
                 }
-                if (busy) Text("Midiendo…")
+                if (busy && !timed) Text("Midiendo…")
                 val extra = details
                 if (extra != null) {
                     Text("Sin procesos en caché · " + decimal(extra.activePercent) + " %",

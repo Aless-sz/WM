@@ -74,7 +74,16 @@ internal object MonitorSession {
             prefs(context).edit().remove(RUNNING).apply()
             return
         }
-        val saved = prefs(context).getStringSet(RUNNING, null).orEmpty()
+        val store = prefs(context)
+        val saved = store.getStringSet(RUNNING, null).orEmpty().toMutableSet()
+        // A sticky restart from 573 may name both RAM badges. Keep the user's primary style.
+        if (saved.remove("LINUX_RAM")) {
+            val edit = store.edit()
+            if (saved.add(Gauge.RAM.name) && !store.contains(Gauge.RAM.name)) {
+                store.getString("LINUX_RAM", null)?.let { edit.putString(Gauge.RAM.name, it) }
+            }
+            edit.putStringSet(RUNNING, saved).apply()
+        }
         val restored = Gauge.entries.filter { it != Gauge.GLOBAL_FPS && it.name in saved }
             .associateWith { load(context, it) }
         app = context.applicationContext

@@ -140,7 +140,6 @@ internal class MonitorSampler(private val context: Context) {
                     Gauge.HZ -> context.getSystemService(DisplayManager::class.java)
                         ?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate?.toDouble()
                     Gauge.RAM -> phone.usedPercent
-                    Gauge.LINUX_RAM -> LinuxRam.read()?.usedPercent
                     Gauge.AVAILABLE -> phone.availableGiB
                     Gauge.CPU_TEMP -> readThermal(zones[metric].orEmpty())
                     Gauge.GPU_TEMP -> gpuTemperature()

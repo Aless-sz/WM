@@ -48,13 +48,14 @@ internal class LinuxRam private constructor(
     val availableKiB: Long,
     val freeKiB: Long?,
     val fileCacheKiB: Long?,
+    val counters: Map<String, Long>,
 ) {
     val usedPercent get() = 100.0 * (totalKiB - availableKiB) / totalKiB
 
     companion object {
-        fun read(): LinuxRam? = try {
+        fun read(detailed: Boolean = false): LinuxRam? = try {
             java.io.File("/proc/meminfo").inputStream().reader(Charsets.US_ASCII)
-                .buffered(1024).use { parse(it.lineSequence()) }
+                .buffered(1024).use { parse(it.lineSequence(), detailed) }
         } catch (_: java.io.IOException) {
             null
         } catch (_: SecurityException) {
@@ -69,23 +70,48 @@ internal class LinuxRam private constructor(
             return digits.toLong()
         }
 
-        fun parse(lines: Sequence<String>): LinuxRam? {
+        fun parse(lines: Sequence<String>, detailed: Boolean = false): LinuxRam? {
             var total: Long? = null
             var available: Long? = null
             var free: Long? = null
             var cached: Long? = null
-            for (line in lines.take(16)) {
+            val counters = mutableMapOf<String, Long>()
+            for (line in lines.take(if (detailed) 64 else 16)) {
                 when {
                     line.startsWith("MemTotal:") -> total = kib(line) ?: return null
                     line.startsWith("MemAvailable:") -> available = kib(line) ?: return null
                     line.startsWith("MemFree:") -> free = kib(line)
                     line.startsWith("Cached:") -> cached = kib(line)
+                    detailed -> {
+                        val field = line.substringBefore(':')
+                        when (field) {
+                            "Active", "Inactive(anon)", "AnonPages", "Shmem", "SReclaimable", "Buffers" ->
+                                kib(line)?.let { counters[field] = it }
+                        }
+                    }
                 }
-                if (total != null && available != null && free != null && cached != null) break
+                if (!detailed && total != null && available != null && free != null && cached != null) break
             }
             val capacity = total?.takeIf { it > 0 } ?: return null
             val usable = available?.takeIf { it <= capacity } ?: return null
-            return LinuxRam(capacity, usable, free?.takeIf { it <= capacity }, cached?.takeIf { it <= capacity })
+            return LinuxRam(capacity, usable, free?.takeIf { it <= capacity }, cached?.takeIf { it <= capacity },
+                counters.filterValues { it <= capacity })
         }
     }
+}
+
+internal data class RamSnapshot(val time: Long, val android: PhoneRam?, val linux: LinuxRam?)
+
+// One cancellable sample scoped to the dialog. Stamp the read on the worker,
+// even when Android delays delivery to the activity after switching apps.
+internal suspend fun captureRam(
+    timed: Boolean,
+    android: () -> PhoneRam,
+    linux: (Boolean) -> LinuxRam? = { LinuxRam.read(it) },
+    waitFor: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+): RamSnapshot {
+    if (timed) waitFor(10_000L)
+    val time = System.currentTimeMillis()
+    val sample = runCatching { android() }.getOrNull()?.takeIf { it.valid }
+    return RamSnapshot(time, sample, linux(timed))
 }

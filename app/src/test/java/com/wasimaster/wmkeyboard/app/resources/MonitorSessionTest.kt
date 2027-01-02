@@ -339,4 +339,30 @@ class MonitorSessionTest {
         gate.wake()
         assertTrue(windows.isEmpty())
     }
+
+    @Test fun both573BadgesBecomeOneAndKeepAndroidPosition() {
+        val original = start.copy(y = .4f, size = 72)
+        val prefs = context.getSharedPreferences("wm_indicators", Context.MODE_PRIVATE)
+        prefs.edit().putStringSet("running_indicators", setOf("RAM", "LINUX_RAM", "GPU_TEMP"))
+            .putString("RAM", original.encode()).putString("LINUX_RAM", start.encode()).apply()
+        session.recover(context)
+        assertEquals(setOf(ram, Gauge.GPU_TEMP), session.shown.value.keys)
+        assertEquals(original, session.shown.value[ram])
+        assertEquals(setOf("RAM", "GPU_TEMP"), prefs.getStringSet("running_indicators", null))
+    }
+
+    @Test fun linuxOnlyMigratesOnceAndRespectsOverlayDenial() {
+        val old = start.copy(x = 1f, y = .64f, size = 84)
+        val prefs = context.getSharedPreferences("wm_indicators", Context.MODE_PRIVATE)
+        prefs.edit().putStringSet("running_indicators", setOf("LINUX_RAM"))
+            .putString("LINUX_RAM", old.encode()).apply()
+        session.recover(context)
+        assertEquals(mapOf(ram to old), session.shown.value)
+        assertEquals(setOf("RAM"), prefs.getStringSet("running_indicators", null))
+        session.reset(context)
+        prefs.edit().putStringSet("running_indicators", setOf("LINUX_RAM")).apply()
+        ShadowSettings.setCanDrawOverlays(false)
+        session.recover(context)
+        assertTrue(session.shown.value.isEmpty())
+    }
 }

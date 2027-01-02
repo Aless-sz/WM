@@ -186,14 +186,16 @@ class MediaEqPanelTest {
         var ticks = 0
         var saves = 0
         val gesture = EqGainGesture(160, true, onZero = { ticks++ }) { saves++ }
-        gesture.preview(3f)
-        gesture.preview(.25f)
-        gesture.preview(-.4f)
-        gesture.preview(.3f)
-        assertEquals(0f, MediaEqState.bands.value.first().db, 0f)
-        assertEquals(1, ticks)
-        gesture.preview(-3f)
-        gesture.preview(-.2f)
+        for (sign in listOf(1f, -1f)) {
+            for (i in listOf(1, 2, 3, 4, 5, 4, 3, 2, 1)) {
+                gesture.preview(sign * i / 10f)
+                assertEquals(sign * i / 10f, MediaEqState.bands.value.first().db, 0f)
+            }
+            gesture.preview(.035f * sign)
+            for (jitter in listOf(.06f, -.07f, .05f, -.04f, 0f)) gesture.preview(jitter)
+            assertEquals(0f, MediaEqState.bands.value.first().db, 0f)
+            assertEquals(if (sign > 0) 1 else 2, ticks)
+        }
         gesture.finish()
         assertEquals(2, ticks)
         assertEquals(1, saves)

@@ -19,12 +19,17 @@ data class MediaEqBand(
 internal fun Float.tenth(limit: Int = MediaEqProfile.MAX_DB): Float =
     if (isFinite()) (coerceIn(-limit.toFloat(), limit.toFloat()) * 10).roundToInt() / 10f else 0f
 
-// Snap only continuous touch edits. The release zone is wider so small
-// movements at lift-off do not knock the control out of the center.
+// Keep the detent narrower than one step, regardless of the display range.
+// Approach zero inside 0.04 dB, release at 0.08. A small Schmitt band around
+// each other midpoint prevents jitter and symmetric rounding avoids a sign bias.
 internal fun touchGain(raw: Float, previous: Float, maxDb: Int): Float {
-    val radius = maxOf(.35f, maxDb * .05f)
-    val threshold = if (previous == 0f) radius * 1.6f else radius
-    return if (abs(raw) <= threshold) 0f else raw.tenth(maxDb)
+    if (!raw.isFinite()) return previous
+    val level = raw.coerceIn(-maxDb.toFloat(), maxDb.toFloat())
+    val magnitude = abs(level)
+    if (magnitude <= .04f || previous == 0f && magnitude < .08f) return 0f
+    if (previous != 0f && abs(previous) <= maxDb && abs(level - previous) < .06f) return previous
+    val tenths = (magnitude * 10f).roundToInt().coerceAtLeast(1)
+    return (if (level < 0f) -tenths else tenths) / 10f
 }
 
 private val gainPattern = Regex("""[+-]?[0-9]{1,3}(?:[.,][0-9])?""")

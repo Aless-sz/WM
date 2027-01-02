@@ -46,14 +46,34 @@ class MediaEqCenterTest {
         }
     }
 
-    @Test fun zeroIsEasierToHoldThanToEnterAndManualTenthsStillWork() {
-        for (max in MediaEqLimits.gainChoices) for (sign in listOf(1f, -1f)) {
-            val radius = maxOf(.35f, .05f * max)
-            assertEquals(0f, touchGain(sign * radius, 2f, max), 0f)
-            assertEquals(0f, touchGain(sign * radius * 1.4f, 0f, max), 0f)
-            assertNotEquals(0f, touchGain(sign * radius * 1.4f, 2f, max), 0f)
-            assertNotEquals(0f, touchGain(sign * radius * 1.7f, 0f, max), 0f)
-            assertEquals(sign * .1f, (sign * .1f).tenth(max), 0f)
+    @Test fun everyTenthIsReachableInBothDirectionsAndRanges() {
+        for (limit in MediaEqLimits.gainChoices) for (sign in listOf(1f, -1f)) {
+            var last = 0f
+            for (i in (1..limit * 10) + (limit * 10 - 1 downTo 0)) {
+                val target = sign * i / 10f
+                last = touchGain(target, last, limit)
+                assertEquals(target, last, 0f)
+            }
+            assertEquals(0f, touchGain(.079f * sign, 0f, limit), 0f)
+            assertEquals(.1f * sign, touchGain(.08f * sign, 0f, limit), 0f)
+            assertEquals(.1f * sign, touchGain(.041f * sign, .1f * sign, limit), 0f)
+            assertEquals(0f, touchGain(.04f * sign, .1f * sign, limit), 0f)
+            assertEquals(.1f * sign, touchGain(.155f * sign, .1f * sign, limit), 0f)
+            assertEquals(.2f * sign, touchGain(.145f * sign, .2f * sign, limit), 0f)
+        }
+    }
+
+    @Test fun continuousSweepIsMonotonicAcrossZeroAndNeverSkipsATenth() {
+        for (limit in MediaEqLimits.gainChoices) for (sign in listOf(1f, -1f)) {
+            var previous = -sign
+            var entries = 0
+            for (i in -1000..1000) {
+                val next = touchGain(sign * i / 1000f, previous, limit)
+                assertTrue((next - previous) * sign in 0f..0.10001f)
+                if (next == 0f && previous != 0f) entries++
+                previous = next
+            }
+            assertEquals(1, entries)
         }
     }
 }

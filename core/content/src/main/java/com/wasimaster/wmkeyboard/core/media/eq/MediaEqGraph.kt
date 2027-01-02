@@ -149,6 +149,7 @@ internal fun ColumnScope.BandGraph(
                     // Ignore a little lateral finger wobble during vertical-only adjustments.
                     val threshold = 3.dp.toPx()
                     var horizontal = false
+                    val verticalThreshold = minOf(1.dp.toPx(), .08f * h / (2f * maxDb))
                     var vertical = false
                     dragging = true
                     try {
@@ -157,7 +158,7 @@ internal fun ColumnScope.BandGraph(
                             if (event.isConsumed || bounds != size) break
                             val delta = event.position - down.position
                             if (abs(delta.x) >= threshold) horizontal = true
-                            if (abs(delta.y) >= 1.dp.toPx()) vertical = true
+                            if (abs(delta.y) >= verticalThreshold) vertical = true
                             val raw = original.db - 2f * maxDb * delta.y / h
                             val db = if (vertical) touchGain(raw, previous.db, maxDb) else original.db
                             val hz = if (horizontal) MediaEqProfile.draggedHz(original.hz, others, delta.x / w)
